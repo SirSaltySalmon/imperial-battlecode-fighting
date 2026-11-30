@@ -142,7 +142,7 @@ pub enum Template {
     /// A small bot to grow from: walks into range and attacks
     #[default]
     Starter,
-    /// A reference bot (random for Rust; the starter for C++)
+    /// A reference bot to learn from (bots/random for Rust, bots/cpp-starter for C++)
     Example,
 }
 
@@ -171,19 +171,22 @@ pub fn bot_files(name: &str, lang: Lang, template: Template) -> Vec<(String, Str
                 ("src/main.rs".into(), fill(tpl("rust/main.rs"), &vars)),
             ]
         }
-        Lang::Cpp => vec![
-            (
-                "src/main.cpp".into(),
-                fill(
-                    tpl("cpp/starter.cpp"),
-                    &[("name", name), ("type", "Player")],
+        Lang::Cpp => {
+            let main = match template {
+                Template::Starter => tpl("cpp/starter.cpp"),
+                Template::Example => file("bots/cpp-starter/src/main.cpp"),
+            };
+            vec![
+                (
+                    "src/main.cpp".into(),
+                    fill(main, &[("name", name), ("type", "Player")]),
                 ),
-            ),
-            (
-                "compile_flags.txt".into(),
-                tpl("cpp/compile_flags.txt").to_string(),
-            ),
-        ],
+                (
+                    "compile_flags.txt".into(),
+                    tpl("cpp/compile_flags.txt").to_string(),
+                ),
+            ]
+        }
     }
 }
 
