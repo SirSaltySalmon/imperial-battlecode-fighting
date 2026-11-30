@@ -77,18 +77,20 @@ load_patch() {
   stack_log "patch $(str engine "$version")/$(str ruleset_hash "$version"), no maps"
 }
 
-# The language `ibc build` would build bots/NAME as (rust or cpp), or nothing if it is neither.
+# The language `ibc build` would build bots/NAME as (rust, cpp or python), or nothing if it is none of them.
 bot_language() {
   if [ -f "bots/$1/Cargo.toml" ]; then
     echo rust
   elif compgen -G "bots/$1/src/*.cpp" >/dev/null; then
     echo cpp
+  elif [ -f "bots/$1/src/main.py" ]; then
+    echo python
   fi
 }
 
 # Build every reference bot in bots/ with IBC and set BOTS to the names of those built. A Rust bot that fails
 # to build stops the stack; a bot in another language is skipped when it does not build (its toolchain may
-# be missing: `ibc toolchain install` for C++), and so is a directory `ibc build` cannot build at all.
+# be missing: `ibc toolchain install` for C++ and Python), and so is a directory `ibc build` cannot build at all.
 build_bots() {
   local ibc="$1" dir name lang
   BOTS=()
