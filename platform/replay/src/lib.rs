@@ -74,7 +74,7 @@ pub struct MatchResult {
     pub finished: bool,
 }
 
-/// One text the rules were parsed from (`Rules::sources`; for the shooter, `rules/<name>.toml`).
+/// One text the rules were parsed from (`Rules::sources`; for Duel, `rules/duel.toml`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuleSource {
     pub name: String,
@@ -108,7 +108,7 @@ pub struct Header {
     pub ruleset_hash: String,
     /// Hex: `Game::scenario_hash` of `scenario`.
     pub scenario_hash: String,
-    /// The text of the scenario the match was played in (`Game::new`; for the shooter, the map).
+    /// The text of the scenario the match was played in (`Game::new`; a map, or empty for a game without maps such as Duel).
     pub scenario: String,
     pub seed: u64,
     /// Wasmtime version that executed the bots ("" if none, e.g. a native simulation).

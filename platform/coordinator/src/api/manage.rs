@@ -278,7 +278,7 @@ pub struct MapQuery {
     in_pool: Option<bool>,
 }
 
-/// Body: the `.ibcmap` text. The coordinator is patch-agnostic and does not parse maps; a map the engine
+/// Body: the map's text. The coordinator is patch-agnostic and does not parse maps; a map the engine
 /// rejects shows up as dead-lettered jobs, so check it with `ibc` before uploading.
 pub async fn upload_map(
     State(app): AppState,

@@ -44,7 +44,7 @@ pub struct Config {
     /// Largest accepted blob upload (replays) and request body in general.
     pub max_blob_bytes: usize,
     pub max_map_bytes: usize,
-    /// Whether every game is played on a map of the pool (the shooter) or games are played without maps.
+    /// Whether every game is played on a map of the pool or games are played without maps (Duel: `None`).
     pub scenarios: Scenarios,
 
     /// Games of unranked series (scrims) a team may request per rolling 24 h.

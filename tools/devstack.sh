@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
-# The whole online loop on this machine: a coordinator, two workers, eight reference bots as teams, and the
-# ranked scheduler playing round after round. Proof that games run online repeatedly, and a local server to
-# point `ibc` and the web front end at.
+# The whole online loop on this machine: a coordinator playing Duel without maps, two workers, every
+# reference bot in bots/ as a team, and the ranked scheduler playing round after round. Once every team has
+# played its ranked series it prints the ladder, then plays an unranked scrim and a single elimination
+# tournament to the end. Proof that games run online repeatedly, and a local server to point `ibc` and the
+# web front end at.
 #
-#   tools/devstack.sh [PORT] [--rounds N] [--exit] [--interval SECS]
+#   tools/devstack.sh [PORT] [--rounds N] [--exit] [--interval SECS] [--release]
 #
 #   PORT          coordinator port on 127.0.0.1 (default 18016)
 #   --rounds N    wait until every team has played N ranked series, then print the ladder (default 3)
-#   --exit        stop everything after that; without it the stack keeps running until Ctrl-C
+#   --exit        stop everything after the scrim and the tournament; without it the stack keeps running
+#                 until Ctrl-C
 #   --interval S  seconds between full ranked scheduler rounds (default 30); between them the scheduler
 #                 tops the queue up whenever the workers run low, until each team reaches its series cap
 #                 (5 per 15 minutes). Until it has timed games it assumes 2 core-seconds per game.
+#   --release     build release binaries instead of debug ones
 #
-# Builds natively in debug (honours CARGO_TARGET_DIR). Starts from an empty out/devstack/ every time; logs
-# and the data directory stay there afterwards. Needs bash, curl and the wasm32-wasip1 Rust target.
+# Builds natively (honours CARGO_TARGET_DIR). Starts from an empty out/devstack/ every time; logs and the
+# data directory stay there afterwards. Needs bash, curl and the wasm32-wasip1 Rust target; a C++ bot is
+# skipped unless its toolchain is installed (`ibc toolchain install`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,131 +26,60 @@ PORT=18016
 ROUNDS=3
 EXIT=0
 INTERVAL=30
+PROFILE=debug
 while [ $# -gt 0 ]; do
   case "$1" in
     --rounds) ROUNDS="$2"; shift 2 ;;
     --exit) EXIT=1; shift ;;
     --interval) INTERVAL="$2"; shift 2 ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    --release) PROFILE=release; shift ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     [0-9]*) PORT="$1"; shift ;;
     *) echo "devstack: unknown argument $1 (see --help)" >&2; exit 2 ;;
   esac
 done
 
-BOTS=(rusher holder utility sapper retaker lurker saver forcer)
+STACK_NAME=devstack
 GAMES=2 # games per ranked series
 OUT=out/devstack
 URL="http://127.0.0.1:$PORT"
 ADMIN=devstack-admin
 TRUSTED=devstack-trusted
-EXE=""
-case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) EXE=".exe" ;; esac
-TARGET_BIN="${CARGO_TARGET_DIR:-target}/debug"
 BIN="$OUT/bin"
+# shellcheck source=tools/lib/stack.sh
+. tools/lib/stack.sh
 IBC="$BIN/ibc$EXE"
-
-log() { printf '[devstack] %s\n' "$*" >&2; }
+log() { stack_log "$@"; }
 
 PIDS=()
-stop_all() {
-  for pid in "${PIDS[@]}"; do
-    # Windows: kill the whole tree (workers keep `ibc run-batch` children); elsewhere SIGTERM drains.
-    if [ -r "/proc/$pid/winpid" ] && command -v taskkill >/dev/null 2>&1; then
-      taskkill //T //F //PID "$(cat "/proc/$pid/winpid")" >/dev/null 2>&1 || true
-    else
-      kill "$pid" 2>/dev/null || true
-    fi
-  done
-  wait 2>/dev/null || true
-}
 trap stop_all EXIT
 trap 'exit 130' INT TERM
 
-# --- JSON without jq: the coordinator's answers are flat enough for sed ---
-str() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"$2" | head -n1; }
-num() { sed -n "s/.*\"$1\":\(-\{0,1\}[0-9][0-9.]*\).*/\1/p" <<<"$2" | head -n1; }
-api() { # METHOD PATH [curl args...]: as the organisers
-  local method="$1" path="$2"
-  shift 2
-  curl -fsS -X "$method" -H "Authorization: Bearer $ADMIN" "$URL$path" "$@"
-}
-
 rm -rf "$OUT"
-mkdir -p "$OUT/bin"
-# Run copies, not the target directory's binaries: another build sharing CARGO_TARGET_DIR may replace
-# those while the stack is up.
-log "building ibc, ibc-worker, ibc-coordinator (debug) into $OUT/bin"
-cargo build -q -p ibc-cli -p ibc-worker -p ibc-server &&
-  cp "$TARGET_BIN/ibc$EXE" "$TARGET_BIN/ibc-worker$EXE" "$TARGET_BIN/ibc-coordinator$EXE" "$OUT/bin/"
+mkdir -p "$OUT"
+build_binaries "$PROFILE" "$BIN"
+build_bots "$IBC"
 
-for bot in "${BOTS[@]}"; do
-  log "ibc build bots/$bot"
-  "$IBC" build "bots/$bot" >"$OUT/build-$bot.log" 2>&1 || { cat "$OUT/build-$bot.log" >&2; exit 1; }
-done
+log "coordinator on $URL (data $OUT/data, log $OUT/coordinator.log)"
+start_coordinator "$BIN" IBC_REGISTRATION_TOKEN=devstack-untrusted IBC_TRUSTED_REGISTRATION_TOKEN="$TRUSTED" \
+  IBC_RANKED_INTERVAL_SECS="$INTERVAL" IBC_RANKED_GAMES="$GAMES"
+load_patch "$IBC"
+seed_teams
 
-log "coordinator on $URL (data $OUT/coordinator, log $OUT/coordinator.log)"
-IBC_DATA="$OUT/coordinator" IBC_LISTEN="127.0.0.1:$PORT" IBC_ADMIN_TOKEN="$ADMIN" \
-  IBC_REGISTRATION_TOKEN=devstack-untrusted IBC_TRUSTED_REGISTRATION_TOKEN="$TRUSTED" \
-  IBC_RANKED_INTERVAL_SECS="$INTERVAL" IBC_RANKED_GAMES="$GAMES" \
-  "$BIN/ibc-coordinator$EXE" >"$OUT/coordinator.log" 2>&1 &
-PIDS+=($!)
-for _ in $(seq 100); do
-  curl -fsS "$URL/healthz" >/dev/null 2>&1 && break
-  sleep 0.2
-done
-curl -fsS "$URL/healthz" >/dev/null || { cat "$OUT/coordinator.log" >&2; exit 1; }
-
-VERSION="$("$IBC" version --json)"
-api POST /v1/admin/patch -H 'Content-Type: application/json' \
-  -d "{\"engine\":\"$(str engine "$VERSION")\",\"ruleset_hash\":\"$(str ruleset_hash "$VERSION")\",\"wasmtime\":\"$(str wasmtime "$VERSION")\"}" >/dev/null
-MAPS=0
-for map in maps/*.ibcmap; do
-  api PUT "/v1/admin/maps/$(basename "$map" .ibcmap)" --data-binary "@$map" >/dev/null
-  MAPS=$((MAPS + 1))
-done
-log "patch $(str engine "$VERSION")/$(str ruleset_hash "$VERSION"), $MAPS maps"
-
-for bot in "${BOTS[@]}"; do
-  team="$(api POST /v1/admin/teams -H 'Content-Type: application/json' -d "{\"name\":\"$bot\"}")"
-  curl -fsS -X POST -H "Authorization: Bearer $(str token "$team")" --data-binary "@bots/$bot/.ibc/bot.wasm" \
-    "$URL/v1/submissions?language=rust&live=true" >/dev/null
-done
-log "${#BOTS[@]} teams with live submissions: ${BOTS[*]}"
-
-for i in 1 2; do
-  "$BIN/ibc-worker$EXE" --coordinator "$URL" --registration-token "$TRUSTED" --name "devstack-$i" \
-    --runner "$IBC" --cache "$OUT/worker-$i" --concurrency 2 --poll-ms 2000 \
-    >"$OUT/worker-$i.log" 2>&1 &
-  PIDS+=($!)
-done
+start_workers "$BIN" "$IBC" "$TRUSTED" 2
 log "2 workers (logs $OUT/worker-*.log); ranked scheduler every ${INTERVAL}s, $GAMES games per series"
 
-ladder() { curl -fsS "$URL/v1/ladder"; }
 # Ranked games of the team that has played least (0 until every team is on the ladder).
 fewest_games() {
   local body counts
-  body="$(ladder)"
+  body="$(curl -fsS "$URL/v1/ladder")"
   counts="$(grep -o '"games":[0-9]*' <<<"$body" | cut -d: -f2 || true)"
   if [ "$(grep -c . <<<"$counts" || true)" -lt "${#BOTS[@]}" ]; then echo 0; return; fi
   sort -n <<<"$counts" | head -n1
 }
 
-print_ladder() {
-  printf '\n%-5s %-12s %7s %-11s %6s %5s %7s %6s\n' rank team rating tier games wins losses draws
-  ladder | tr '{' '\n' | { grep '"rank"' || true; } | while IFS= read -r row; do
-    name="$(str name "$row")"
-    [ -n "$name" ] || name="$(str team_name "$row")"
-    rating="$(num rating "$row")"
-    tier="$(str tier "$row")"
-    # A provisional team is still placing its live submission: a rating but no tier yet.
-    grep -q '"provisional":true' <<<"$row" && tier="Provisional"
-    printf '%-5s %-12s %7s %-11s %6s %5s %7s %6s\n' "$(num rank "$row")" "$name" "${rating:--}" "${tier:--}" \
-      "$(num games "$row")" "$(num wins "$row")" "$(num losses "$row")" "$(num draws "$row")"
-  done
-}
-
 print_matches() {
-  printf '\n%-9s %-10s %-10s %-10s %-6s %s\n' kind map "side A" "side B" score winner
+  printf '\n%-10s %-12s %-12s %-8s %s\n' kind "side A" "side B" score winner
   # One match per line: array elements are the only objects that follow "},".
   curl -fsS "$URL/v1/matches?limit=12" | awk '{ gsub(/\},\{/, "}\n{"); print }' |
     { grep '"match_id"' || true; } | while IFS= read -r row; do
@@ -154,9 +88,21 @@ print_matches() {
       b="$(sed -n 2p <<<"$names")"
       score="$(sed -n 's/.*"score":\[\([0-9]*\),\([0-9]*\)\].*/\1-\2/p' <<<"$row")"
       case "$(str outcome "$row")" in a) winner="$a" ;; b) winner="$b" ;; *) winner="$(str outcome "$row")" ;; esac
-      printf '%-9s %-10s %-10s %-10s %-6s %s\n' "$(str kind "$row")" "$(str map "$row")" "$a" "$b" \
-        "${score:--}" "${winner:--}"
+      printf '%-10s %-12s %-12s %-8s %s\n' "$(str kind "$row")" "$a" "$b" "${score:--}" "${winner:--}"
     done
+}
+
+# wait_until WHAT SECONDS COMMAND...: poll COMMAND every second until it succeeds, or fail after SECONDS.
+wait_until() {
+  local what="$1" limit="$2" start=$SECONDS
+  shift 2
+  until "$@"; do
+    if [ $((SECONDS - start)) -gt "$limit" ]; then
+      log "timed out after $limit s waiting for $what; see $OUT/*.log"
+      exit 1
+    fi
+    sleep 1
+  done
 }
 
 WANT=$((ROUNDS * GAMES))
@@ -178,6 +124,39 @@ done
 log "$ROUNDS ranked series per team played in $((SECONDS - START)) s"
 print_ladder
 print_matches
+echo
+
+# An unranked scrim: the first team challenges the second, three games, as a team would with `ibc scrim`.
+SCRIM="$(curl -fsS -X POST -H "Authorization: Bearer ${TEAM_TOKENS[0]}" -H 'Content-Type: application/json' \
+  -d "{\"opponent_team_id\":\"${TEAM_IDS[1]}\",\"games\":3}" "$URL/v1/scrims")"
+SCRIM_ID="$(str series_id "$SCRIM")"
+log "scrim $SCRIM_ID: ${BOTS[0]} vs ${BOTS[1]}, 3 games"
+# `state` sorts after `matches`, so its last value is the series' own, not a game's.
+scrim_done() { [ "$(last_str state "$(curl -fsS "$URL/v1/series/$SCRIM_ID")")" = done ]; }
+wait_until "the scrim" 300 scrim_done
+SERIES="$(curl -fsS "$URL/v1/series/$SCRIM_ID")"
+log "scrim done: ${BOTS[0]} $(num wins_a "$SERIES") - $(num wins_b "$SERIES") ${BOTS[1]}, $(num draws "$SERIES") drawn"
+
+# A single elimination tournament of every team, three games per pairing (no maps: `games` instead).
+CUP="$(api POST /v1/admin/tournaments -H 'Content-Type: application/json' \
+  -d '{"name":"devstack cup","format":"single","games":3}')"
+CUP_ID="$(str id "$CUP")"
+api POST "/v1/admin/tournaments/$CUP_ID/lock" >/dev/null
+api POST "/v1/admin/tournaments/$CUP_ID/start" >/dev/null
+log "tournament $CUP_ID: ${#BOTS[@]} entrants, single elimination, 3 games per pairing"
+cup_done() { grep -q '"status":"finished"' <<<"$(curl -fsS "$URL/v1/tournaments/$CUP_ID")"; }
+wait_until "the tournament" 600 cup_done
+api POST "/v1/admin/tournaments/$CUP_ID/reveal" >/dev/null
+api POST "/v1/admin/tournaments/$CUP_ID/resume-ranked" >/dev/null
+CUP="$(curl -fsS "$URL/v1/tournaments/$CUP_ID")"
+# `winner` sorts after `rounds`, so its last value is the tournament's own.
+CHAMPION="$(last_str winner "$CUP")"
+entrant() { tr '{' '\n' <<<"$CUP" | grep '"seed"' | grep "\"team_id\":\"$1\"" | head -n1; }
+log "tournament finished: champion $(str name "$(entrant "$CHAMPION")")"
+tr '{' '\n' <<<"$CUP" | { grep '"series_id":"' || true; } | while IFS= read -r p; do
+  won="$(sed -n 's/.*"games_won":\[\([0-9.]*\),\([0-9.]*\)\].*/\1-\2/p' <<<"$p")"
+  printf '  %-12s %-7s %-12s (decided by %s)\n' "$(str a_name "$p")" "$won" "$(str b_name "$p")" "$(str decided_by "$p")"
+done
 echo
 
 if [ "$EXIT" = 1 ]; then

@@ -1,5 +1,5 @@
-//! Views of a replay that hide a team's private data: its private inputs (for the shooter, its memory
-//! writes), its memory hashes, its records (logs, per-turn fuel, debug drawings) and which module it fielded
+//! Views of a replay that hide a team's private data: its private inputs (a game's own choice; Duel has
+//! none), its memory hashes, its records (logs, per-turn fuel, debug drawings) and which module it fielded
 //! (the header's bot name and hash, which would let others count a team's versions). Public inputs, faults
 //! and the world hash stay, so every view re-simulates to the same world and still verifies.
 

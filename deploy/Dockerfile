@@ -57,8 +57,10 @@ COPY --from=build /out/bin/ibc-coordinator /usr/local/bin/
 COPY --from=sites /out/viewer /srv/viewer
 COPY --from=sites /out/web /srv/web
 COPY --from=build --chown=65532:65532 /out/data /data
+# Duel is played without maps (docs/JOBS.md, "Matches without a map").
 ENV IBC_DATA=/data \
     IBC_LISTEN=0.0.0.0:8080 \
+    IBC_SCENARIOS=none \
     IBC_VIEWER_DIR=/srv/viewer \
     IBC_WEB_DIR=/srv/web
 VOLUME /data

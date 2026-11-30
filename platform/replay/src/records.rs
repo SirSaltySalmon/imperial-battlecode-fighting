@@ -13,8 +13,8 @@ use serde_json::{json, Value};
 ///  "mem":   [[tick, unit, ...fields], ...]}      (only with `private_inputs`)
 /// ```
 ///
-/// `mem` lists the private inputs, each with the fields `G::recorded_json` gives it (for the shooter, whose
-/// private inputs are its memory writes: `scope, off, "hex bytes"`). An error if `G` cannot read one.
+/// `mem` lists the private inputs, each with the fields `G::recorded_json` gives it (Duel has none: every
+/// input it records is a public action). An error if `G` cannot read one.
 ///
 /// `tick` is the tick the bots were playing, i.e. records of tick `t` belong with frame `t` (the state the
 /// bots saw), not with the frame after the step.
