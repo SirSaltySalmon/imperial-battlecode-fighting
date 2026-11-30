@@ -12,8 +12,8 @@ mod report_text;
 mod rules_text;
 
 pub use participant_kit::{
-    bot_files, cpp_headers, default_map, doc_files, maps, sdk_files, starting_files, Template,
-    GUIDE, MAP_EXT, SDK_CRATES, SDK_DIRS,
+    bot_files, cpp_headers, default_map, doc_files, maps, python_prelude, python_runtime,
+    sdk_files, starting_files, Template, GUIDE, MAP_EXT, SDK_CRATES, SDK_DIRS,
 };
 
 use crate::view::{Request, Response};

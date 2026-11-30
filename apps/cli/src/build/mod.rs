@@ -5,6 +5,7 @@
 //! `build(dir, release) -> Result<PathBuf>` function that returns the freshly built wasm.
 
 pub(crate) mod cpp;
+mod python;
 mod rust;
 
 use crate::game::TheGame;
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 pub enum Language {
     Rust,
     Cpp,
+    Python,
 }
 
 impl Language {
@@ -22,6 +24,7 @@ impl Language {
         match self {
             Language::Rust => "rust",
             Language::Cpp => "cpp",
+            Language::Python => "python",
         }
     }
 }
@@ -43,7 +46,10 @@ pub fn detect(bot_dir: &Path) -> Result<Language> {
     if cpp::is_cpp_bot(bot_dir) {
         return Ok(Language::Cpp);
     }
-    bail!("{}: cannot tell the bot's language (expected a Cargo.toml for a Rust bot or src/*.cpp for a C++ bot)", bot_dir.display())
+    if python::is_python_bot(bot_dir) {
+        return Ok(Language::Python);
+    }
+    bail!("{}: cannot tell the bot's language (expected a Cargo.toml for a Rust bot, src/*.cpp for a C++ bot or src/main.py for a Python bot)", bot_dir.display())
 }
 
 /// Name of the custom section that declares a module's language; the coordinator checks an upload's
@@ -81,6 +87,7 @@ pub fn build_bot(bot_dir: &Path, release: bool) -> Result<BuiltBot> {
     let artifact = match language {
         Language::Rust => rust::build(bot_dir, release)?,
         Language::Cpp => cpp::build(bot_dir, release)?,
+        Language::Python => python::build(bot_dir, release)?,
     };
     let wasm = std::fs::read(&artifact).with_context(|| format!("reading {}", artifact.display()))?;
     let wasm = with_language_section(wasm, language);
