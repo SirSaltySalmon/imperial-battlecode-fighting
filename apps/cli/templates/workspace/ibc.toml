@@ -6,6 +6,7 @@
 version = "{{version}}"
 
 [run]
-# `ibc run BOT` plays BOT against `opponent` on `map` when the second bot or --map is left out.
+# `ibc run BOT` plays BOT against `opponent` when the second bot is left out, and on `map` (for a game
+# played on maps) when --map is.
 map = "{{map}}"
 opponent = "{{opponent}}"

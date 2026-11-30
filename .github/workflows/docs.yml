@@ -1,18 +1,17 @@
 name: Docs
 
 # The generated handbook (docs/generated/) must match its sources. Runs only when something it is generated
-# from changed: the ruleset, the ABI, the engine code that loads and hashes the ruleset, the SDK, the docs
-# bundled into llm.md, the generator, or the toolchain and lockfile it is built with.
+# from changed: the ruleset, the ABI, the engine, the seam and replay formats, the SDKs, the docs bundled
+# into llm.md, the generator, or the toolchain and lockfile it is built with.
 on:
   pull_request:
     paths:
       - "rules/**"
       - "game/abi/**"
-      - "game/engine/src/lib.rs"
-      - "game/engine/src/rules.rs"
-      - "game/engine/src/economy/**"
+      - "game/engine/src/**"
+      - "platform/game/**"
       - "platform/replay/**"
-      - "sdk/rust/src/**"
+      - "sdk/**"
       - "docs/**"
       - "xtask/**"
       - "Cargo.lock"
@@ -23,11 +22,10 @@ on:
     paths:
       - "rules/**"
       - "game/abi/**"
-      - "game/engine/src/lib.rs"
-      - "game/engine/src/rules.rs"
-      - "game/engine/src/economy/**"
+      - "game/engine/src/**"
+      - "platform/game/**"
       - "platform/replay/**"
-      - "sdk/rust/src/**"
+      - "sdk/**"
       - "docs/**"
       - "xtask/**"
       - "Cargo.lock"

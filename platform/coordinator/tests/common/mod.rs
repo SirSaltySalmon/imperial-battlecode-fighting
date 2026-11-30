@@ -22,7 +22,7 @@ pub const TRUSTED_REG: &str = "trusted-reg-secret";
 /// Memory a bot of the harness's game may have, before its language's row: 64 pages.
 pub const MEMORY_BYTES: i32 = 4 << 20;
 
-/// The game the harness's ladder plays, which is not the shooter: bots import the platform's functions of
+/// The game the harness's ladder plays, which is not Duel: bots import the platform's functions of
 /// module `ibc` and no others, and the `default` and `rust` rows are both x1.
 pub fn game() -> GameInfo {
     let x1 = |name: &str| LanguageRules {

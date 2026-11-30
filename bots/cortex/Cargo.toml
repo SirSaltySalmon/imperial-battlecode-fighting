@@ -1,0 +1,19 @@
+[package]
+name = "cortex"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Reference bot: the predictor. Models the opponent from the history and plays a mixed counter."
+
+# Standalone: build with `ibc build bots/cortex`.
+[workspace]
+
+[dependencies]
+ibc = { path = "../../sdk/rust" }
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

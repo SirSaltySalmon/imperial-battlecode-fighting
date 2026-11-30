@@ -225,6 +225,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bulwark"
+version = "0.1.0"
+dependencies = [
+ "ibc",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -344,6 +351,13 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
+name = "cortex"
+version = "0.1.0"
+dependencies = [
+ "ibc",
+]
 
 [[package]]
 name = "cpp_demangle"
@@ -795,6 +809,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gyro"
+version = "0.1.0"
+dependencies = [
+ "ibc",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1040,9 +1061,13 @@ dependencies = [
 name = "ibc-sim"
 version = "0.1.0"
 dependencies = [
+ "bulwark",
+ "cortex",
+ "gyro",
  "ibc",
  "ibc-engine",
  "idle",
+ "piston",
  "random",
 ]
 
@@ -1401,6 +1426,13 @@ name = "pin-project-lite"
 version = "0.2.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+
+[[package]]
+name = "piston"
+version = "0.1.0"
+dependencies = [
+ "ibc",
+]
 
 [[package]]
 name = "pkg-config"

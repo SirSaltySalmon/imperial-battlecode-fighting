@@ -15,6 +15,6 @@ sha2 = "0.11"
 wasmparser = { version = "0.263", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-# The tests record and verify a game of their own, so the platform's tests need no real game. The shooter's
-# inputs in a replay are tested where the two meet, in ibc-cli's game/cli/tests/shooter_replay.rs.
+# The tests record and verify a game of their own, so the platform's tests need no real game. A real game's
+# inputs in a replay are tested in that game's crates (for Duel, game/engine).
 ibc-testgame = { workspace = true }

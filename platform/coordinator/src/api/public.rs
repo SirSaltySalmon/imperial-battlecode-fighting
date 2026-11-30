@@ -251,7 +251,7 @@ pub async fn maps(State(app): AppState) -> ApiResult<Json<Value>> {
     Ok(Json(json!({"maps": maps})))
 }
 
-/// The `.ibcmap` text of a pool map (`ibc maps pull`).
+/// The text of a pool map (`ibc maps pull`).
 pub async fn map_text(State(app): AppState, Path(name): Path<String>) -> ApiResult<Response> {
     let (_, sha256) = app.db.tx(|tx| scrims::pool_map(tx, &name))?;
     let mut res = blob_response(app, sha256).await?;

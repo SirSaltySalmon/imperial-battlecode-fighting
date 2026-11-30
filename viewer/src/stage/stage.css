@@ -1,0 +1,331 @@
+/* The stage. Placeholder art: robots are boxes. Positions and motion come from inline styles set by
+   Robot.tsx; nothing here animates on its own except the bars easing to their new width. */
+
+.stage {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.huds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.hud {
+  border-left: 6px solid;
+  padding: 4px 8px;
+}
+
+.hud.side-1 {
+  border-left: none;
+  border-right: 6px solid;
+  text-align: right;
+}
+
+.hud-name {
+  margin-bottom: 4px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.badge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.badge.win {
+  background: var(--good);
+}
+
+.badge.warn {
+  background: var(--warn);
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 28px 1fr 64px;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+  font-size: 12px;
+}
+
+.hud.side-1 .bar {
+  grid-template-columns: 64px 1fr 28px;
+}
+
+.hud.side-1 .bar-label {
+  order: 3;
+}
+
+.hud.side-1 .bar-value {
+  order: 1;
+}
+
+.hud.side-1 .bar-track {
+  order: 2;
+  transform: scaleX(-1);
+}
+
+.bar-track {
+  height: 12px;
+  background: #e4e4e7;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  transition: width 0.2s ease-out;
+}
+
+.bar-hp .bar-fill {
+  background: var(--good);
+}
+
+.bar-energy .bar-fill {
+  background: #ca8a04;
+}
+
+.hud-reboot {
+  font-size: 12px;
+  color: var(--reboot);
+  font-weight: 600;
+}
+
+.banner {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: center;
+  margin: 8px 0;
+  padding: 4px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.banner.tone-clash {
+  background: #fef3c7;
+}
+
+.banner.tone-hit {
+  background: #fee2e2;
+}
+
+.banner.tone-end {
+  background: #dcfce7;
+}
+
+.banner-turn,
+.banner-phase {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.arena {
+  position: relative;
+  height: 230px;
+  overflow: hidden;
+}
+
+.tiles {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--tiles), 1fr);
+  height: 24px;
+}
+
+.tile {
+  border: 1px solid var(--line);
+  background: #fafafa;
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 22px;
+}
+
+.robot {
+  position: absolute;
+  bottom: 0;
+  margin-bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 2px;
+}
+
+.robot-action {
+  font-weight: 700;
+  font-size: 13px;
+  padding: 1px 6px;
+  background: var(--text);
+  color: #fff;
+  border-radius: 3px;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.robot-feedback {
+  min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.fb {
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tone-good {
+  color: var(--good);
+}
+
+.tone-bad {
+  color: var(--bad);
+}
+
+.tone-warn {
+  color: var(--warn);
+}
+
+.tone-neutral {
+  color: var(--muted);
+}
+
+.robot-figure {
+  width: 64px;
+  max-width: 100%;
+  height: 100px;
+}
+
+.flash-hit .drawing {
+  outline: 3px solid var(--bad);
+}
+
+.flash-block .drawing {
+  outline: 3px solid var(--info);
+}
+
+.flash-ko .drawing {
+  opacity: 0.5;
+}
+
+/* Placeholder drawing. */
+
+.drawing {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.ph-head {
+  position: absolute;
+  left: 16px;
+  top: 0;
+  width: 32px;
+  height: 26px;
+  background: var(--body);
+  border: 2px solid #000;
+}
+
+.ph-head-dome {
+  border-radius: 16px 16px 4px 4px;
+}
+
+.ph-eye {
+  position: absolute;
+  right: 2px;
+  top: 7px;
+  background: var(--accent);
+}
+
+.ph-eye-visor {
+  width: 18px;
+  height: 6px;
+}
+
+.ph-eye-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ph-body {
+  position: absolute;
+  left: 8px;
+  top: 28px;
+  width: 48px;
+  height: 72px;
+  background: var(--body);
+  border: 2px solid #000;
+  display: grid;
+  place-items: center;
+}
+
+.ph-pose {
+  font-size: 10px;
+  color: #fff;
+}
+
+.side-1 .ph-pose {
+  transform: scaleX(-1);
+}
+
+.ph-arm {
+  position: absolute;
+  left: 40px;
+  top: 46px;
+  width: 26px;
+  height: 10px;
+  background: var(--accent);
+  border: 2px solid #000;
+}
+
+.ph-arm-blade {
+  height: 6px;
+  width: 34px;
+}
+
+.ph-shield {
+  position: absolute;
+  left: 58px;
+  top: 30px;
+  width: 8px;
+  height: 56px;
+  background: var(--info);
+}
+
+.pose-down {
+  transform: rotate(80deg) translate(40px, 0);
+}
+
+.pose-rebooting .ph-body {
+  filter: grayscale(1);
+}
+
+.pose-stagger {
+  transform: rotate(-8deg);
+}
