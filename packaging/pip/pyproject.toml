@@ -1,0 +1,28 @@
+# `pip install imperial-battlecode` puts the `ibc` binary on PATH and the replay viewer, map pool and docs
+# under <prefix>/share/imperial-battlecode/ (where `ibc view` finds the viewer). No Python code, no Python
+# ABI, one wheel per platform (maturin `bindings = "bin"`).
+# Build one locally:  cargo xtask dist pip-data && cd packaging/pip && maturin build --release --locked
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "imperial-battlecode"
+description = "Imperial Battlecode: build bots, run matches locally and verify replays (the `ibc` command)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.8"
+# The version is the version of the ibc-cli crate, which is the engine version.
+dynamic = ["version"]
+classifiers = [
+  "Programming Language :: Rust",
+  "Environment :: Console",
+  "Topic :: Games/Entertainment :: Simulation",
+]
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "../../apps/cli/Cargo.toml"
+strip = true
+# Staged by `cargo xtask dist pip-data` (gitignored): wheel-data/data/share/imperial-battlecode/...
+data = "wheel-data"

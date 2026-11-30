@@ -1,0 +1,99 @@
+{
+  "patch": {
+    "engine": "0.4.0",
+    "ruleset_hash": "03b745e5b1c47d09",
+    "abi": 1
+  },
+  "cases": [
+    {
+      "name": "crossfire-rusher-holder-s1",
+      "map": "maps/crossfire.ibcmap",
+      "seed": 1,
+      "a": "rusher",
+      "b": "holder",
+      "finished": true,
+      "winner": 1,
+      "score": [
+        5,
+        7
+      ],
+      "ticks": 1337,
+      "final_state_hash": "ef63abfee4e4b342"
+    },
+    {
+      "name": "crossfire-holder-rusher-s2",
+      "map": "maps/crossfire.ibcmap",
+      "seed": 2,
+      "a": "holder",
+      "b": "rusher",
+      "finished": true,
+      "winner": 1,
+      "score": [
+        4,
+        7
+      ],
+      "ticks": 1303,
+      "final_state_hash": "24fbd69d723139a1"
+    },
+    {
+      "name": "tunnels-rusher-holder-s1",
+      "map": "maps/tunnels.ibcmap",
+      "seed": 1,
+      "a": "rusher",
+      "b": "holder",
+      "finished": true,
+      "winner": 0,
+      "score": [
+        7,
+        1
+      ],
+      "ticks": 749,
+      "final_state_hash": "da963b98dcd9c235"
+    },
+    {
+      "name": "tunnels-holder-rusher-s2",
+      "map": "maps/tunnels.ibcmap",
+      "seed": 2,
+      "a": "holder",
+      "b": "rusher",
+      "finished": true,
+      "winner": 1,
+      "score": [
+        2,
+        7
+      ],
+      "ticks": 652,
+      "final_state_hash": "7dc4c26562e6acd0"
+    },
+    {
+      "name": "crossfire-rusher-rusher-s3",
+      "map": "maps/crossfire.ibcmap",
+      "seed": 3,
+      "a": "rusher",
+      "b": "rusher",
+      "finished": true,
+      "winner": null,
+      "score": [
+        9,
+        9
+      ],
+      "ticks": 1059,
+      "final_state_hash": "161d10bd26ac9060"
+    },
+    {
+      "name": "tunnels-holder-idle-s4",
+      "map": "maps/tunnels.ibcmap",
+      "seed": 4,
+      "a": "holder",
+      "b": "idle",
+      "finished": true,
+      "winner": 0,
+      "score": [
+        7,
+        0
+      ],
+      "ticks": 550,
+      "final_state_hash": "c0f82f8877d40c94"
+    }
+  ]
+}

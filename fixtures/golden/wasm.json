@@ -1,0 +1,63 @@
+{
+  "patch": {
+    "engine": "0.4.0",
+    "ruleset_hash": "03b745e5b1c47d09",
+    "wasmtime": "51.0.0",
+    "abi": 1
+  },
+  "bots": {
+    "holder": "bab0f8f1917689ed4877c1239a22f573a03370c2c92568b1a9cb13d5b87f6445",
+    "idle": "0e7140f9ce2975afa7e688099f8939f85aef7e22f16c52d71bd0a01669f7fef8",
+    "rusher": "4f6b1429f6115213223515408c76a7125862635789b584db46dede72f6583d7a"
+  },
+  "cases": [
+    {
+      "name": "crossfire-rusher-holder-s1",
+      "map": "maps/crossfire.ibcmap",
+      "seed": 1,
+      "a": "rusher",
+      "b": "holder",
+      "finished": true,
+      "winner": 1,
+      "score": [
+        5,
+        7
+      ],
+      "ticks": 1337,
+      "final_state_hash": "ef63abfee4e4b342",
+      "replay_sha256": "f9fd7eb4dbe9d092da81fb1f8de63b654703a62a8fa322a6560e32a9ec8b85ec"
+    },
+    {
+      "name": "tunnels-holder-rusher-s2",
+      "map": "maps/tunnels.ibcmap",
+      "seed": 2,
+      "a": "holder",
+      "b": "rusher",
+      "finished": true,
+      "winner": 1,
+      "score": [
+        2,
+        7
+      ],
+      "ticks": 652,
+      "final_state_hash": "7dc4c26562e6acd0",
+      "replay_sha256": "a464ec5465c6334224c923356844ca3f688935fe96903f04904909c360b1c9af"
+    },
+    {
+      "name": "crossfire-idle-rusher-s5",
+      "map": "maps/crossfire.ibcmap",
+      "seed": 5,
+      "a": "idle",
+      "b": "rusher",
+      "finished": true,
+      "winner": 1,
+      "score": [
+        0,
+        7
+      ],
+      "ticks": 583,
+      "final_state_hash": "3e6e4103797e0c0c",
+      "replay_sha256": "13f034f6ab6ca5c52d5a0e70a42e9377b4c207f202bb9d515b312e710b9aa307"
+    }
+  ]
+}

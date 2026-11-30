@@ -1,0 +1,13 @@
+# Build context for deploy/Dockerfile is the repository root; keep it to sources.
+target
+target-*
+out
+.git
+.claude
+**/target
+**/.ibc
+**/node_modules
+viewer/dist
+deploy/release
+web/dist
+packaging/pip/wheel-data

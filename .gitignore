@@ -1,0 +1,12 @@
+target/
+target-*/
+out/
+node_modules/
+dist/
+*.wasm
+!fixtures/**/*.wasm
+.ibc/
+.claude/
+.gstack/
+deploy/release/
+packaging/pip/wheel-data/
