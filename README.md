@@ -1,49 +1,75 @@
-# imperial-battlecode-proto
+# imperial-battlecode-fighting
 
-Concept build for Imperial Battlecode: a Battlecode-style competition platform and its game, a deterministic 2D
-attackers-vs-defenders tactical shooter in which every unit runs its own bot.
+A bot competition for a short contest (an hour or two): teams write bots for **Duel**, a deterministic 1v1
+fighting game between two robots, and the platform plays them against each other on a ladder and in a
+tournament. The platform is the Imperial Battlecode technology: bots are WebAssembly modules metered by fuel,
+and matches are dispatched to workers, replayed, verified and rated.
 
-- Writing a bot with the `ibc` kit (`ibc init`, `ibc new`): [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md)
-- The game: [docs/RULES.md](docs/RULES.md)
-- What bots see and do: [docs/ABI.md](docs/ABI.md)
-- How matches are dispatched to workers: [docs/JOBS.md](docs/JOBS.md)
-- Signing in, submitting and scrimming from the command line: [docs/CLI.md](docs/CLI.md)
-- Putting another game on the platform: [docs/FORKING.md](docs/FORKING.md)
-- Working conventions (people and agents): [CLAUDE.md](CLAUDE.md)
-- What is left to do: [docs/TODO.md](docs/TODO.md)
+In Duel two robots stand on a line of tiles. Every turn each bot picks one action (idle, attack, block,
+feint, charged attack, charged feint, forward, back) and both happen at once. Block beats attack, feint
+beats block, attack beats feint. Energy pays for actions, and a robot that runs out reboots for a few
+turns. A robot wins by taking the other's HP to 0, or by having more HP when the turns run out.
+[docs/RULES.md](docs/RULES.md) has the full rules.
 
-## Quick start
+## For participants
 
-Installing and running test games:
+1. Install `ibc` and, for a Rust bot, the wasm target: `rustup target add wasm32-wasip1`.
+2. Make a workspace and play a first match:
+
+   ```
+   ibc init my-workspace
+   cd my-workspace
+   ibc build bots/starter
+   ibc run bots/starter bots/starter --seed 1
+   ```
+
+3. Read [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md): the loop, reading a match, strategy, comparing bots
+   fairly and submitting. Bots can be written in Rust, C++ or Python.
+
+| Page | What it is |
+|---|---|
+| [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md) | Writing a bot, from nothing to a submission |
+| [docs/RULES.md](docs/RULES.md) | The game |
+| [docs/ABI.md](docs/ABI.md) | What a bot sees and does each turn |
+| [sdk/rust/README.md](sdk/rust/README.md), [sdk/cpp/README.md](sdk/cpp/README.md) | The SDKs |
+| [docs/CLI.md](docs/CLI.md) | Signing in, submitting and scrimming from the command line |
+
+## For maintainers
+
+From a checkout, with Rust and the `wasm32-wasip1` target:
+
 ```
-rustup target add wasm32-wasip1
-cargo build --release -p ibc-cli
-target/release/ibc run bots/rusher bots/holder --map maps/crossfire.ibcmap --seed 1 -o out/demo
-target/release/ibc replay verify out/demo/replay.ibcr
-cargo run --release -p ibc-sim -- league --maps maps --seeds 3     # native, unmetered (unlimited fuel): quick look
-tools/bench.sh league --seeds 3                                     # wasm, fuel metered: numbers you report
+cargo build --release -p ibc-cli                              # the ibc binary, target/release/ibc
+cargo test -p ibc-engine                                      # the rules
+cargo run -p ibc-sim --release -- league --seeds 20           # reference bots, natively, in seconds
+target/release/ibc build bots/random
+target/release/ibc build bots/idle
+target/release/ibc run bots/random bots/idle --seed 1 -o out/e2e
+target/release/ibc replay verify out/e2e/replay.ibcr          # re-simulates and compares every state hash
 ```
 
-Booting the platform and interacting with it, from submitting bots to watching live games:
-```
-bash tools/webstack.sh
-```
-After your first run, use faster version below
-```
-bash tools/webstack.sh --no-build   
-```
-The same platform with every reference bot as a team, playing ranked games on its own so you can watch the ladder
-fill in:
-```
-bash tools/webstack_full.sh [--no-build]
-```
+`tools/webstack.sh` boots the platform on this machine (coordinator, a worker, the web front end) for
+trying the site; [docs/DEPLOY.md](docs/DEPLOY.md) puts it on a server and [docs/CONTEST.md](docs/CONTEST.md)
+runs an event on it.
 
-## How it fits together
+Duel has no maps: the coordinator runs it with `--scenarios none`. Platform features for games with maps
+(the map pool, `ibc maps pull`, map pickers) stay in the platform and are unused here.
 
-Bots are WebAssembly modules metered by Wasmtime fuel, so a match is a pure function of (engine version, ruleset,
-map, bots, seed) and gives the same result on any machine. That makes match jobs idempotent, cacheable and
-verifiable, which is what lets one coordinator hand work to any mix of owned and rented machines.
+## Layout
 
-The code is in three directories: `platform/` (the game-free crates: runner, replays, coordinator, worker,
-ratings), `game/` (the shooter: engine, bot ABI, native harness, tools) and `apps/` (the `ibc` and
-`ibc-coordinator` binaries, which put the game on the platform).
+| Path | What it is |
+|---|---|
+| `platform/` | Everything that serves any bot game and names none: the seam (`ibc-game`), the runner, replays, the coordinator library, the worker, ratings, a test game |
+| `game/` | Duel: the bot ABI, the engine, its browser build, the native harness (`ibc-sim`) and the CLI's game module |
+| `apps/` | The binaries that put Duel on the platform: `ibc` (`apps/cli`) and `ibc-coordinator` (`apps/coordinator`) |
+| `sdk/`, `bots/`, `rules/`, `viewer/` | Bot SDKs, reference bots, the ruleset (`rules/duel.toml`: every number of the game), and the browser replay viewer |
+| `web/`, `deploy/`, `packaging/`, `tools/` | The web front end, deployment files, the pip package, scripts |
+| `docs/` | Everything else: [docs/README.md](docs/README.md) is the index |
+
+Because bots are metered by fuel and the engine uses integers only, a match is a pure function of (engine
+version, ruleset, bots, seed) and gives the same result on any machine. That makes match jobs idempotent,
+cacheable and verifiable, which is what lets one coordinator hand work to any mix of owned and rented
+machines.
+
+Working conventions for people and agents are in [CLAUDE.md](CLAUDE.md); the words every page uses are in
+[docs/GLOSSARY.md](docs/GLOSSARY.md); what is left to do is in [docs/TODO.md](docs/TODO.md).
