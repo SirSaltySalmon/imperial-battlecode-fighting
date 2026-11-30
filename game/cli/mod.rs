@@ -7,6 +7,9 @@
 #[cfg(test)]
 mod cpp_sdk_tests;
 mod participant_kit;
+mod report;
+mod report_text;
+mod rules_text;
 
 pub use participant_kit::{
     bot_files, cpp_headers, default_map, doc_files, maps, sdk_files, starting_files, Template,
@@ -14,7 +17,7 @@ pub use participant_kit::{
 };
 
 use crate::view::{Request, Response};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The game: `the-game` in the workspace's Cargo.toml.
 pub type TheGame = the_game::Entry;
@@ -22,13 +25,60 @@ pub type TheGame = the_game::Entry;
 /// The game's own commands, beside the platform's.
 #[derive(clap::Subcommand)]
 pub enum Command {
-    /// Print the rules of this build as JSON: every number of the game, the fuel and memory limits
-    Rules,
+    /// Print the rules of this build: action costs and damage, arena, HP, energy, reboot, turn limit, fuel
+    /// and memory limits, language multipliers
+    Rules {
+        /// Print the rules as one JSON object instead
+        #[arg(long)]
+        json: bool,
+    },
+    /// Re-simulate a replay and print it turn by turn (actions, outcomes, damage, positions, HP, energy,
+    /// fuel), then the totals of the match
+    Report {
+        /// The replay; `ibc run` writes out/run/replay.ibcr by default
+        #[arg(default_value = "out/run/replay.ibcr")]
+        replay: PathBuf,
+        /// Print one JSON object instead of tables
+        #[arg(long)]
+        json: bool,
+        /// Only these turns of the table, both included: A..B, A.., ..B or N (the totals stay whole)
+        #[arg(long, value_parser = report::parse_turns)]
+        turns: Option<std::ops::RangeInclusive<u32>>,
+        /// Tell it from one robot's side: its columns are `me`, the other's `opponent`
+        #[arg(long, value_enum)]
+        perspective: Option<report::Side>,
+    },
 }
 
 pub fn run(command: Command) -> anyhow::Result<()> {
     match command {
-        Command::Rules => println!("{}", the_game::rules_json(&the_game::Ruleset::builtin())),
+        Command::Rules { json } => {
+            let rules = the_game::Ruleset::builtin();
+            match json {
+                true => println!("{}", the_game::rules_json(&rules)),
+                false => print!("{}", rules_text::text(&rules)),
+            }
+        }
+        Command::Report {
+            replay,
+            json,
+            turns,
+            perspective,
+        } => {
+            if !replay.exists() {
+                anyhow::bail!(
+                    "{}: no such replay (play a match with `ibc run`, or name a replay file)",
+                    replay.display()
+                );
+            }
+            let r = crate::load_replay(&replay)?;
+            let report = report::build(&r, turns, perspective)
+                .map_err(|e| anyhow::anyhow!("{}: {e}", replay.display()))?;
+            match json {
+                true => println!("{}", report_text::json(&report)),
+                false => print!("{}", report_text::text(&report)),
+            }
+        }
     }
     Ok(())
 }

@@ -50,7 +50,7 @@ names the game".
    | Item | Used for |
    |---|---|
    | `pub type TheGame = the_game::Entry;` | every match, replay and upload check of `ibc` |
-   | `pub enum Command` (`clap::Subcommand`) and `pub fn run(Command) -> anyhow::Result<()>` | the game's own subcommands, beside the platform's (Duel's is `ibc rules`) |
+   | `pub enum Command` (`clap::Subcommand`) and `pub fn run(Command) -> anyhow::Result<()>` | the game's own subcommands, beside the platform's (Duel's are `ibc rules` and `ibc report`) |
    | `pub fn scenario_name(text: &str) -> String` | the name `ibc view`'s replay library lists for a scenario |
    | `pub struct ViewArgs` (`clap::Args`) and `pub struct ViewRoutes` (`Default`, `new(&ViewArgs, root: &Path) -> anyhow::Result<Self>`, `page() -> Option<&'static str>`, `notes() -> Vec<String>`, `get(&self, path: &str) -> Option<view::Response>`, `post(&self, &view::Request) -> Option<view::Response>`) | the options and routes the game adds to `ibc view` (Duel adds none) |
    | `pub fn sdk_files() -> Vec<embedded::KitFile>`, `pub const SDK_DIRS`, `pub const SDK_CRATES` | what `ibc init` writes under `.ibc/`, and the crate names no bot may take |
