@@ -1,14 +1,105 @@
-# Notes for coding agents
+# Brief for a coding agent
 
-This is a Duel workspace: bots for a deterministic 1v1 robot fighting game. Each bot is a directory under
-`bots/`, compiled to WebAssembly by `ibc build`. Read these before writing code:
+This is a workspace for Duel, a deterministic 1v1 fighting game between two robots. Your job is to write a
+bot that wins. Each bot is a directory under `bots/`; `ibc build` compiles it to WebAssembly and `ibc run`
+plays it against another bot.
 
-- `docs/PARTICIPANTS.md`: the workflow (build, run, view, submit).
-- `docs/RULES.md`: the game, and `rules/duel.toml`: its numbers.
-- `docs/ABI.md`: what a bot sees and can do each turn, and the fuel each call costs.
-- `docs/SDK-RUST.md` / `docs/SDK-CPP.md`: the SDK API. The SDK source is in `.ibc/sdk/rust` and
-  `.ibc/include` (written by `ibc init`; do not edit, it is overwritten).
+## Read first
 
-Check your work with `ibc build bots/NAME` and `ibc run bots/NAME [OPPONENT] --seed N`; the result line
-and `out/run/summary.json` show what happened. Matches are deterministic: vary seeds and opponents, not
-reruns, and swap sides (`ibc run A B` and `ibc run B A`).
+1. [docs/RULES.md](docs/RULES.md): the game. Short; read all of it. Every number is in
+   [rules/duel.toml](rules/duel.toml), and `ibc rules` prints them as a table.
+2. [docs/SDK-RUST.md](docs/SDK-RUST.md) (or [docs/SDK-CPP.md](docs/SDK-CPP.md)): the API a bot uses.
+3. `bots/starter/src/lib.rs`: a working bot to start from. Its header comment lists ideas worth trying.
+4. [docs/ABI.md](docs/ABI.md) when you need the exact records, outcome flags or fuel prices.
+
+Do not edit `.ibc/` (the SDK; `ibc init` overwrites it) or `docs/` and `rules/` (reference copies; editing
+the rules file changes nothing, the engine has its own copy).
+
+## The loop
+
+```
+ibc build bots/NAME                      # compile; fix every error before going on
+ibc run bots/NAME bots/OTHER --seed 1    # one match; prints the winner, HP and the replay path
+ibc report                               # out/run/replay.ibcr turn by turn, then the match totals
+ibc view out/run/replay.ibcr             # the same match in the browser, for a human
+```
+
+`ibc run` writes `out/run/` (`-o DIR` for another directory): `replay.ibcr`, `summary.json` and each bot's
+log (`team-a.log`, `team-b.log`, written with `ibc::log!`). `ibc report [REPLAY]` reads `out/run/replay.ibcr`
+when given no file. Useful options:
+
+- `ibc report --perspective a` (or `b`): columns `me` and `opponent` instead of `a` and `b`.
+- `ibc report --turns 40..60`: only those turns, both included. The totals are always for the whole match.
+- `ibc report --json`: one JSON object (`turns`, `robots`, `winner`, `end`), easier to parse than the table.
+
+Bot A (the first bot named) is robot 0, on the left. In the report, `dmg` is damage taken that turn, and
+pos, hp and energy are after the turn.
+
+## Comparing two bots fairly
+
+One match says little. Matches are deterministic: the same bots and seed always give the same match, so a
+rerun teaches nothing. To learn something, vary the seed and the side:
+
+```
+ibc run bots/new bots/old --seed 1 -o out/n1      # new on the left
+ibc run bots/old bots/new --seed 1 -o out/o1      # new on the right
+```
+
+For many matches at once, write a manifest, one match per line (`botA botB seed outdir`, paths relative
+to the manifest file), and run it with `ibc run-batch`:
+
+```
+# vs.txt, in the workspace root
+bots/new bots/old 1 out/n1
+bots/old bots/new 1 out/o1
+bots/new bots/old 2 out/n2
+bots/old bots/new 2 out/o2
+```
+
+`ibc run-batch vs.txt` prints one result line per match (`A (new) wins 64-0 in 41 ticks`); each
+directory has its own `replay.ibcr` for `ibc report`. Play at least 10 seeds on each side before you
+decide a change helped, and count wins and losses, not single matches. Keep the old version of a bot
+(`ibc new old`, copy the code in) so you always have something to compare against.
+
+What else to test against: `ibc new rival --template example` makes a random bot, and the starter itself
+is a fair first opponent. The bot that beats only one opponent has learned that opponent, not the game.
+
+## Determinism
+
+The same bots and seed give the same match on every machine, so a bug you see once you can see again:
+rerun the same command, add `ibc::log!` lines, and read `team-a.log`. `ibc::random_below(n)` gives random
+numbers from the seed, so random play replays exactly too. There is no clock and no file or network
+access in a bot.
+
+## Limits
+
+- **Fuel**: 2,000,000 per turn (`ibc rules` has the current number), counted in wasm instructions plus
+  each host call's price (`state`, `history` and `rules` 200, `act` 100). Unused fuel is lost. A bot that
+  runs out is paused where it is and goes on next turn; if it had not chosen an action yet, its robot
+  idles. The report's `fuel` column and its `out-of-fuel turns` row show it. A simple bot uses about 1,000 a
+  turn, so reading the whole history every turn (up to 200 calls) is fine.
+- **Memory**: 16 MiB per bot, stack included. Store what you learn in the bot's struct: it lives for the
+  whole match.
+- **Crashes**: a bot that panics or traps idles for the rest of the match. The report marks the turn
+  `FAULT` and the log says why.
+
+## Common mistakes
+
+- **Acting while rebooting.** For the turns after its energy hits 0 a robot does nothing, whatever the bot
+  returns (`state.me.reboot > 0`). Do not count those turns as things your plan did.
+- **Spending to exactly 0 energy.** 0 energy starts a reboot: two lost turns in which the opponent hits
+  freely. Keep an action's cost below your energy, and remember a block that stops nothing costs
+  `rules.block_fail_cost` (14), so blocking on low energy can reboot you too.
+- **Standing on your wall.** With its wall behind it a robot is not knocked back, so it stays in range
+  and can be hit turn after turn. `state.room_behind(&rules)` is the room you have.
+- **Reading the wrong turn.** `ibc::history(t)` works for finished turns only, `0 .. state.turn - 1`;
+  the current turn returns `None`.
+- **Assuming the side.** Forward is +1 tile on the left (`side` 0) and -1 on the right. Use `Action::Forward`
+  and `Action::Back`, which are relative, and test from both sides.
+- **Changing two things at once.** Make one change, compare on many seeds and both sides, keep it only if
+  it wins more.
+
+## Submitting
+
+`ibc login`, then `ibc submit bots/NAME`; `ibc ladder` shows the standings. [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md)
+has the rest of the workflow.

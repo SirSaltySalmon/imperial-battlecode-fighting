@@ -21,15 +21,25 @@ starter bot, `bots/starter`.
 ```
 ibc build bots/starter                      # compile the bot to WebAssembly
 ibc run bots/starter bots/starter --seed 1  # play a match; prints the result
+ibc report                                  # the match turn by turn, then its totals
 ibc view out/run/replay.ibcr                # watch it in the browser
 ```
+
+`ibc report [REPLAY]` re-simulates a replay (`out/run/replay.ibcr` when given none) and prints every turn:
+both robots' actions, what came of them, damage, positions, HP, energy and fuel; then who won, how, and per
+robot how often it chose each action and what happened to it. `--perspective a` (or `b`) prints it as `me`
+and `opponent`, `--turns 40..60` prints only those turns (both included), and `--json` prints one JSON
+object for scripts and coding agents: `labels`, `bots`, `seed`, `winner`, `end` and `hp`, then `turns` (one
+object per turn with `actions`, `outcomes`, `damage`, `pos`, `hp`, `energy`, `reboot`, `fuel`, `out_of_fuel`
+and `fault`, each a pair in `labels` order) and `robots` (the totals per robot). `ibc rules` prints every
+number of the game.
 
 `ibc run` writes into `out/run/`:
 
 | File | |
 |---|---|
 | `summary.json` | who won, each robot's HP, how often each robot chose each action and what came of it, fuel used |
-| `replay.ibcr` | the whole match; `ibc view` plays it, `ibc replay dump` prints one JSON object per turn |
+| `replay.ibcr` | the whole match; `ibc report` prints it as a table, `ibc view` plays it, `ibc replay dump` prints one JSON object per turn |
 | `team-a.log`, `team-b.log` | what each bot logged |
 
 Make a second bot to fight (`ibc new rival`), change one, and run again. A match is deterministic: the same
@@ -87,4 +97,4 @@ ibc submit bots/starter
 ibc ladder
 ```
 
-[CLI.md](CLI.md) covers the remote commands: submissions, the ladder, scrims and replays of your matches.
+`ibc --help` lists the remote commands: submissions, the ladder, scrims and replays of your matches.
