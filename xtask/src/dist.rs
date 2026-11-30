@@ -6,8 +6,8 @@
 //!
 //! Builds the release binaries that exist in this checkout (`ibc`, plus the worker and coordinator when
 //! their crates are present), stripped, and packs them into `dist/ibc-<version>-<target>.tar.gz` (`.zip`
-//! for Windows) with everything a participant needs offline (`dist_contents`: the built viewer, the map
-//! pool, the docs, the README) and a `PATCH.json` with the patch identity, then rewrites
+//! for Windows) with everything a participant needs offline (`dist_contents`: the built viewer, the ruleset,
+//! the docs, generated ones included, the README) and a `PATCH.json` with the patch identity, then rewrites
 //! `dist/distribution.json` (`distribution`). `sums` writes `SHA256SUMS` over everything in the directory,
 //! in the format `sha256sum -c` reads. `pip-data` stages the same participant files for the wheel
 //! (`packaging/pip/wheel-data`, installed under `<prefix>/share/imperial-battlecode/`).
