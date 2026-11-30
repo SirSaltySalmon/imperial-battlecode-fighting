@@ -22,7 +22,7 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
 |---|---|
 | HP | Starts at the maximum. At 0 the robot is knocked out. |
 | Energy | Starts at the maximum. Actions cost energy; a robot regains some at the end of every turn, up to the maximum. |
-| Rebooting | A robot whose energy reaches 0 reboots: it loses its next turns (two, by default), then comes back with its energy refilled. |
+| Rebooting | A robot whose energy reaches 0 reboots: it loses its next turns (two, by default), then comes back with part of its energy (`reboot_energy`). |
 
 ## Actions
 
@@ -60,8 +60,8 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
    (their cost is still paid) and a block fails.
 4. **Damage and knockback.** A robot that is hit loses HP and is pushed one tile back. With its own wall
    directly behind it, it is not pushed, so its opponent is still in range next turn.
-5. **Energy again.** A robot whose energy is now 0 starts rebooting. A robot whose reboot just ended has its
-   energy refilled. Every other robot regains energy.
+5. **Energy again.** A robot whose energy is now 0 starts rebooting. A robot whose reboot just ended comes
+   back with `reboot_energy`. Every other robot regains energy.
 
 A rebooting robot can be hit and knocked back like any other.
 
