@@ -1,7 +1,7 @@
 //! The smallest deterministic game behind `ibc_game::Game`, for the platform's own tests: the runner, the
-//! replay container and the coordinator play it instead of a real game, so a fork that deletes the shooter
+//! replay container and the coordinator play it instead of a real game, so a fork that replaces Duel
 //! keeps them. It has one of each thing those tests drive through the seam, under its own import module and
-//! versions, so a test that passes on it assumes nothing of the shooter.
+//! versions, so a test that passes on it assumes nothing of Duel.
 //!
 //! Two teams of `units` units stand on a line `width` long (the scenario: `width = <n>`, or nothing for
 //! `DEFAULT_WIDTH`), each at a place drawn from the seed. Unit ids are team A's, then team B's; every tick

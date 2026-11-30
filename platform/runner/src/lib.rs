@@ -71,7 +71,7 @@ pub fn language_of(wasm: &[u8]) -> String {
 
 pub struct MatchConfig<G: Game> {
     pub rules: G::Rules,
-    /// The text of the scenario the match is played in (`Game::new`; for the shooter, a map).
+    /// The text of the scenario the match is played in (`Game::new`; a map, or empty for a game without maps such as Duel).
     pub scenario: String,
     pub seed: u64,
     /// Team A, team B.

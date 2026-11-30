@@ -26,3 +26,11 @@ ureq = { version = "2.12", default-features = false, features = ["tls", "json"] 
 
 [dev-dependencies]
 wat = "1"
+
+[[test]]
+name = "duel_host_calls"
+path = "../../game/cli/tests/duel_host_calls.rs"
+
+[[test]]
+name = "duel_replay"
+path = "../../game/cli/tests/duel_replay.rs"

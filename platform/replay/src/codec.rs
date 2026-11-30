@@ -21,7 +21,7 @@
 //! ```
 //!
 //! An input's bytes are the game's (`Game::take_recorded`); nothing here reads them. Versions 1 and 2 are not
-//! read: their events were the shooter's actions and memory writes in a layout of their own, and version 1
+//! read: their events were an earlier game's actions and memory writes in a layout of their own, and version 1
 //! has one combined state hash per tick, which cannot be split. Re-run the match.
 
 use crate::{Event, Header, Record, Replay, TickRecord, FORMAT_VERSION, MAGIC};

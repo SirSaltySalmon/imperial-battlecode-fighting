@@ -29,7 +29,7 @@ const match = (over: Partial<Match> = {}): Match => ({
   series_id: "s1",
   index: 0,
   kind: "ranked",
-  map: "crossfire",
+  map: "arena",
   seed: 1,
   bot_a: { team_id: "a", name: "Alpha" },
   bot_b: { team_id: "b", name: "Beta" },

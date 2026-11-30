@@ -12,10 +12,10 @@ start_gap = 2
 max_hp = 100
 max_energy = 100
 # Energy regained at the end of every turn by a robot that is not rebooting.
-energy_regen = 6
+energy_regen = 5
 # A robot whose energy reaches 0 reboots: it loses this many turns, then has reboot_energy.
 reboot_turns = 2
-reboot_energy = 100
+reboot_energy = 50
 
 [match]
 # The match ends after this many turns; the robot with more HP wins.

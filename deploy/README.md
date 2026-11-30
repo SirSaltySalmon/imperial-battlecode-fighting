@@ -52,7 +52,7 @@ Knobs (flags, or env in `/etc/ibc-worker/env`): `IBC_WORKER_CONCURRENCY` (defaul
 cargo xtask dist --target x86_64-unknown-linux-musl     # dist/ibc-<version>-x86_64-unknown-linux-musl.tar.gz
 ```
 
-The archive holds `ibc`, `ibc-worker` and `ibc-worker.service` (and the coordinator, viewer, maps and docs)
+The archive holds `ibc`, `ibc-worker` and `ibc-worker.service` (and the coordinator, viewer and docs)
 in one top-level directory; `cloud-init.yaml` unpacks it with `--strip-components=1`. The tagged release
 builds it for six targets (`docs/release.md`).
 
@@ -95,7 +95,7 @@ Workers are built for instances that vanish:
 
 ## Security model
 
-- **Workers see only compiled wasm and maps.** No source, no team identities (bot names in replays are hash
+- **Workers see only compiled wasm (and maps, for a game that has them; Duel has none).** No source, no team identities (bot names in replays are hash
   prefixes), no credentials other than their own token. Bot code runs inside the runner's wasmtime sandbox
   with fuel limits; the worker never executes anything else it downloads (unless `--allow-runner-fetch`).
 - **Everything is addressed by SHA-256.** A download is verified before it is given a name in the cache and
@@ -118,7 +118,7 @@ Workers are built for instances that vanish:
 ## Measured, and what it costs
 
 Measured on the dev machine on 2026-11-27 (i7-12700H laptop: 6 two-thread performance cores and 8
-efficiency cores, Windows 11), `ibc` 0.2.0, 200 rusher-vs-holder matches on `crossfire` and `quarry` kept N
+efficiency cores, Windows 11), `ibc` 0.2.0 of the previous game (before Duel), 200 matches between two of its reference bots kept N
 in flight through `ibc run-batch --jsonl`, at high priority because the box was shared with other builds; 3
 repeats, ranges in brackets. These are from just before the runner stopped deflating each replay twice
 (`docs/TODO.md`, section 2), which made every row about 20% cheaper (16 to 34%, paired interleaved runs).

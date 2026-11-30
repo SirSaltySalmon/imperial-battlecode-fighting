@@ -172,19 +172,13 @@ impl Drop for Mock {
     }
 }
 
-/// A match job as the coordinator would describe it.
-pub fn match_job(
-    job_id: &str,
-    patch: &Value,
-    bot_a: &str,
-    bot_b: &str,
-    map: &str,
-    seed: u64,
-) -> Value {
+/// A match job as the coordinator would describe it. It names no map: the game these tests play, Duel, has
+/// none (docs/JOBS.md, "Matches without a map").
+pub fn match_job(job_id: &str, patch: &Value, bot_a: &str, bot_b: &str, seed: u64) -> Value {
     json!({
         "job_id": job_id, "kind": "match", "patch": patch,
         "bot_a": {"sha256": bot_a, "language": "rust"}, "bot_b": {"sha256": bot_b, "language": "rust"},
-        "map": {"sha256": map}, "seed": seed,
+        "seed": seed,
     })
 }
 

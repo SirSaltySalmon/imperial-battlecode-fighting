@@ -95,11 +95,11 @@ describe("client", () => {
 
   it("reads list endpoints from their key", async () => {
     const { fetch } = fakeFetch({
-      "GET /v1/maps": [200, { maps: [{ name: "crossfire", sha256: "ab", in_pool: true }] }],
+      "GET /v1/maps": [200, { maps: [{ name: "arena", sha256: "ab", in_pool: true }] }],
       "GET /v1/admin/audit": [200, { entries: [{ seq: 1 }] }],
     });
     const api = new Api({ fetch });
-    expect((await api.maps()).map((m) => m.name)).toEqual(["crossfire"]);
+    expect((await api.maps()).map((m) => m.name)).toEqual(["arena"]);
     expect(await api.adminAudit()).toEqual([{ seq: 1 }]);
   });
 

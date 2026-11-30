@@ -17,10 +17,8 @@ const REG: &str = "registration-secret";
 struct Fixture {
     runner: PathBuf,
     patch: Value,
-    rusher: Vec<u8>,
-    holder: Vec<u8>,
-    crossfire: Vec<u8>,
-    tunnels: Vec<u8>,
+    random: Vec<u8>,
+    idle: Vec<u8>,
 }
 
 /// `None` (after saying why) when the runner binary is not available.
@@ -31,13 +29,29 @@ fn fixture() -> Option<&'static Fixture> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let build = |bot: &str| {
             let dir = root.join("bots").join(bot);
-            let out = std::process::Command::new(&runner).arg("build").arg(&dir).output().expect("running `ibc build`");
-            assert!(out.status.success(), "`ibc build {}` failed:\n{}", dir.display(), String::from_utf8_lossy(&out.stderr));
+            let out = std::process::Command::new(&runner)
+                .arg("build")
+                .arg(&dir)
+                .output()
+                .expect("running `ibc build`");
+            assert!(
+                out.status.success(),
+                "`ibc build {}` failed:\n{}",
+                dir.display(),
+                String::from_utf8_lossy(&out.stderr)
+            );
             std::fs::read(dir.join(".ibc/bot.wasm")).expect("built bot.wasm")
         };
-        let map = |name: &str| std::fs::read(root.join("maps").join(name)).expect("map file");
-        let patch = serde_json::to_value(ibc_worker::runner::probe_version(&runner).expect("ibc version --json")).unwrap();
-        Some(Fixture { patch, rusher: build("rusher"), holder: build("holder"), crossfire: map("crossfire.ibcmap"), tunnels: map("tunnels.ibcmap"), runner })
+        let patch = serde_json::to_value(
+            ibc_worker::runner::probe_version(&runner).expect("ibc version --json"),
+        )
+        .unwrap();
+        Some(Fixture {
+            patch,
+            random: build("random"),
+            idle: build("idle"),
+            runner,
+        })
     })
     .as_ref()
 }
@@ -46,10 +60,8 @@ fn fixture() -> Option<&'static Fixture> {
 struct Rig {
     mock: Mock,
     cfg: Config,
-    rusher: String,
-    holder: String,
-    crossfire: String,
-    tunnels: String,
+    random: String,
+    idle: String,
 }
 
 fn config(f: &Fixture, url: &str, tag: &str) -> Config {
@@ -70,28 +82,19 @@ fn config(f: &Fixture, url: &str, tag: &str) -> Config {
 fn rig(f: &Fixture, tag: &str) -> Rig {
     let mock = Mock::start(0, REG);
     let cfg = config(f, &mock.url, tag);
-    let (rusher, holder) = (mock.add_blob(&f.rusher), mock.add_blob(&f.holder));
-    let (crossfire, tunnels) = (mock.add_blob(&f.crossfire), mock.add_blob(&f.tunnels));
+    let (random, idle) = (mock.add_blob(&f.random), mock.add_blob(&f.idle));
     Rig {
         mock,
         cfg,
-        rusher,
-        holder,
-        crossfire,
-        tunnels,
+        random,
+        idle,
     }
 }
 
 impl Rig {
     fn push(&self, f: &Fixture, id: &str, seed: u64) {
-        self.mock.push_job(match_job(
-            id,
-            &f.patch,
-            &self.rusher,
-            &self.holder,
-            &self.crossfire,
-            seed,
-        ));
+        self.mock
+            .push_job(match_job(id, &f.patch, &self.random, &self.idle, seed));
     }
 
     fn run(&self) -> Stats {
@@ -122,7 +125,7 @@ fn happy_path_runs_real_matches_and_identical_jobs_give_identical_replays() {
     let r = rig(f, "happy");
     r.push(f, "j1", 7);
     r.push(f, "j2", 7);
-    let mut j3 = match_job("j3", &f.patch, &r.holder, &r.rusher, &r.tunnels, u64::MAX);
+    let mut j3 = match_job("j3", &f.patch, &r.idle, &r.random, u64::MAX);
     j3["max_ticks"] = json!(40);
     j3["some_future_field"] = json!({"ignored": true});
     r.mock.push_job(j3);
@@ -183,7 +186,7 @@ fn happy_path_runs_real_matches_and_identical_jobs_give_identical_replays() {
         );
     }
     let gets = r.mock.state().blob_gets;
-    assert_eq!(gets, 4, "each distinct blob is downloaded once");
+    assert_eq!(gets, 2, "each distinct blob is downloaded once");
     r.push(f, "j4", 7);
     let mut again = r.cfg.clone();
     again.registration_token = None;
@@ -210,7 +213,7 @@ fn happy_path_runs_real_matches_and_identical_jobs_give_identical_replays() {
 fn artifact_with_wrong_hash_is_rejected() {
     let Some(f) = fixture() else { return };
     let r = rig(f, "corrupt");
-    r.mock.state().corrupt.insert(r.rusher.clone());
+    r.mock.state().corrupt.insert(r.random.clone());
     r.push(f, "j1", 1);
     assert_eq!(
         r.run(),
@@ -226,7 +229,7 @@ fn artifact_with_wrong_hash_is_rejected() {
     assert!(error.contains("hash mismatch") && *retryable, "{error}");
     assert!(st.completed.is_empty());
     assert!(
-        !r.cfg.cache_dir.join("blobs").join(&r.rusher).exists(),
+        !r.cfg.cache_dir.join("blobs").join(&r.random).exists(),
         "a bad download must not enter the cache"
     );
 }
@@ -240,21 +243,14 @@ fn missing_blob_is_failed_wrong_patch_and_unknown_kind_are_released() {
     r.mock.push_job(match_job(
         "missing",
         &f.patch,
-        &r.rusher,
+        &r.random,
         &"0".repeat(64),
-        &r.crossfire,
         1,
     ));
     let mut other = f.patch.clone();
     other["engine"] = json!("9.9.9");
-    r.mock.push_job(match_job(
-        "patch",
-        &other,
-        &r.rusher,
-        &r.holder,
-        &r.crossfire,
-        1,
-    ));
+    r.mock
+        .push_job(match_job("patch", &other, &r.random, &r.idle, 1));
     r.mock
         .push_job(json!({"job_id": "kind", "kind": "tournament-bracket", "anything": 1}));
     assert_eq!(
@@ -291,13 +287,13 @@ fn heartbeats_are_sent_while_a_job_is_in_hand() {
     let Some(f) = fixture() else { return };
     let mut r = rig(f, "heartbeat");
     r.cfg.heartbeat_interval = Duration::from_millis(40);
-    r.mock.state().blob_delay = Duration::from_millis(150); // three downloads keep the job in hand ~450 ms
+    r.mock.state().blob_delay = Duration::from_millis(250); // two downloads keep the job in hand ~500 ms
     r.push(f, "j1", 3);
     assert_eq!(r.run().completed, 1);
     let beats = r.mock.state().heartbeats["j1"];
     assert!(
         beats >= 4,
-        "expected a heartbeat every 40 ms over ~450 ms, saw {beats}"
+        "expected a heartbeat every 40 ms over ~500 ms, saw {beats}"
     );
 }
 
@@ -355,14 +351,8 @@ fn a_runner_failed_event_becomes_a_fail_and_the_next_job_still_runs() {
     let mut r = rig(f, "badwasm");
     r.cfg.concurrency = 1;
     let junk = r.mock.add_blob(b"this is not a wasm module");
-    r.mock.push_job(match_job(
-        "bad",
-        &f.patch,
-        &junk,
-        &r.holder,
-        &r.crossfire,
-        1,
-    ));
+    r.mock
+        .push_job(match_job("bad", &f.patch, &junk, &r.idle, 1));
     r.push(f, "good", 1);
     assert_eq!(
         r.run(),
@@ -401,10 +391,10 @@ fn coordinator_down_then_back_the_worker_backs_off_and_recovers() {
     );
 
     let mock = Mock::start(port, REG);
-    let ids = [&f.rusher, &f.holder, &f.crossfire].map(|b| mock.add_blob(b));
+    let ids = [&f.random, &f.idle].map(|b| mock.add_blob(b));
     // Come back flaky: the first two `complete` calls get a 503 and must be retried.
     mock.state().fail_completes = 2;
-    mock.push_job(match_job("j1", &f.patch, &ids[0], &ids[1], &ids[2], 5));
+    mock.push_job(match_job("j1", &f.patch, &ids[0], &ids[1], 5));
     assert_eq!(
         worker.join().unwrap().unwrap(),
         Stats {
@@ -429,7 +419,7 @@ fn drain_finishes_in_flight_work_and_leases_nothing_more() {
     r.cfg.once = false;
     r.cfg.concurrency = 1;
     r.cfg.drain_file = Some(drain_file.clone());
-    r.mock.state().blob_delay = Duration::from_millis(200); // the first job is in hand for ~600 ms
+    r.mock.state().blob_delay = Duration::from_millis(300); // the first job is in hand for ~600 ms
     for i in 0..5 {
         r.push(f, &format!("j{i}"), i);
     }
@@ -486,7 +476,10 @@ fn a_job_from_a_poll_open_when_the_drain_began_is_released_unstarted() {
         }
     );
     let st = r.mock.state();
-    assert_eq!(st.released, [("j1".to_string(), "worker shutting down".to_string())]);
+    assert_eq!(
+        st.released,
+        [("j1".to_string(), "worker shutting down".to_string())]
+    );
     assert_eq!(st.blob_gets, 0, "nothing was downloaded for it");
 }
 
@@ -502,8 +495,8 @@ fn sigterm_drains_the_worker_process_and_a_second_one_aborts() {
     let Some(f) = fixture() else { return };
     for (signals, completed, released) in [(1, 1, 0), (2, 0, 1)] {
         let r = rig(f, &format!("sigterm{signals}"));
-        // Three blobs at 400 ms each: the first job stays in hand for over a second.
-        r.mock.state().blob_delay = Duration::from_millis(400);
+        // Two blobs at 600 ms each: the first job stays in hand for over a second.
+        r.mock.state().blob_delay = Duration::from_millis(600);
         for i in 0..3 {
             r.push(f, &format!("j{i}"), i);
         }
@@ -533,7 +526,10 @@ fn sigterm_drains_the_worker_process_and_a_second_one_aborts() {
             if let Some(s) = child.try_wait().unwrap() {
                 break s;
             }
-            assert!(Instant::now() < deadline, "the worker did not exit after SIGTERM");
+            assert!(
+                Instant::now() < deadline,
+                "the worker did not exit after SIGTERM"
+            );
             std::thread::sleep(Duration::from_millis(50));
         };
         assert!(status.success(), "{signals} SIGTERM(s): exit {status}");

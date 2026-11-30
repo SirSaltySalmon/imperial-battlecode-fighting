@@ -14,9 +14,9 @@ length on success, a negative error code otherwise. Fuel is charged before the c
 
 | Import | Fuel | |
 |---|---|---|
-| `end_turn()` | | Finish this turn. Returns when the next turn starts. |
-| `fuel_remaining() -> i64` | | Fuel left this turn. |
-| `log(ptr, len) -> i32` | | Append bytes to this robot's log. |
+| `end_turn()` | free | Finish this turn. Returns when the next turn starts. |
+| `fuel_remaining() -> i64` | free | Fuel left this turn. |
+| `log(ptr, len) -> i32` | free | Append bytes to this robot's log. |
 | `state(ptr, cap) -> i32` | 200 | Write a `State` record. |
 | `history(turn, ptr, cap) -> i32` | 200 | Write the `TurnRecord` of a finished turn (`0 .. state.turn - 1`). |
 | `rules(ptr, cap) -> i32` | 200 | Write the `Rules` record. |
@@ -62,8 +62,8 @@ Records are sequences of little-endian `i32`.
 **`TurnRecord`**: `turn`, `my_action`, `opponent_action`, `my_outcome`, `opponent_outcome`, `my_damage`,
 `opponent_damage`, `my_pos`, `opponent_pos`.
 
-- The actions are what each robot chose. If the action did not happen, the outcome says why (`rebooting`,
-  `unaffordable`).
+- The actions are what each robot chose (idle if its bot never called `act`). If the action did not
+  happen, the outcome says why (`rebooting`, `unaffordable`).
 - Damage is what each robot took. Positions are after the turn.
 
 **`Rules`**: `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`,

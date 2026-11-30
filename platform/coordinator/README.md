@@ -16,7 +16,7 @@ from its game's built-in rules and hands it to `cli::run`.
 cargo build --release -p ibc-server
 target/release/ibc-coordinator --data /var/lib/ibc --listen 127.0.0.1:8080 \
     --admin-token "$ADMIN" --registration-token "$WORKER_SECRET" --trusted-registration-token "$TRUSTED_SECRET" \
-    --ranked-interval-secs 600 --rating-system weng-lin
+    --ranked-interval-secs 600 --rating-system weng-lin --scenarios none   # Duel has no maps
 ```
 
 It speaks plain HTTP; put a TLS-terminating reverse proxy (Caddy, nginx) in front and allow request bodies
@@ -27,7 +27,7 @@ Bring a league up (all with `Authorization: Bearer $ADMIN`):
 
 ```
 POST /v1/admin/patch            {"engine": "0.1.0", "ruleset_hash": "<16 hex>", "wasmtime": "51.0.0"}   # = `ibc version --json`
-PUT  /v1/admin/maps/tunnels     <bytes of maps/tunnels.ibcmap>          (?in_pool=false keeps it out of rotation)
+PUT  /v1/admin/maps/{name}      <map text>                              (only for a game with maps; ?in_pool=false keeps it out of rotation)
 POST /v1/admin/teams            {"name": "alpha"}                       -> {"team_id", "token"}  (token shown once)
 POST /v1/submissions            <wasm bytes>, with the team's token     (?language=rust; ?live=false; admin: ?team=alpha)
 POST /v1/admin/ranked-batch     {"pairings": [["alpha", "beta"]], "games": 2}     # or {} for the matchmaker
@@ -117,7 +117,7 @@ binary as a blob first): `{"engine": .., "ruleset_hash": .., "wasmtime": .., "ru
   what frequent uploads cost. A tournament lock pauses placement as it pauses the scheduler.
 - **Upload validation** is a light parser (`wasmparser`), not the runner: WebAssembly 2.0 plus exception
   handling in the standard (exnref) encoding, as the runner accepts (`wasmcheck::FEATURES`), size cap,
-  initial-memory cap, imports only from the game's import module (`ibc` for the shooter) and the WASI
+  initial-memory cap, imports only from the game's import module (`ibc` for Duel) and the WASI
   functions the runner provides, exports `_start` and `memory`. The game's imports come from its
   `ibc_game::GameInfo`, which the binary (`apps/coordinator/src/main.rs`) builds; the WASI list in
   `src/wasmcheck.rs` mirrors `ibc_runner::WASI_IMPORTS`, so keep the two in sync. A patch registered with
@@ -174,11 +174,11 @@ there. It is never migrated: a data directory made with another schema is not su
 ## Measured end to end
 
 Real coordinator, two real workers (`--concurrency 4` each, one trusted), the prebuilt `ibc` 0.1.0, four
-teams (rusher, holder, idle, rusher), three pool maps, all on the 20-thread Windows dev box: 968 ranked
+teams of the previous game's reference bots, three pool maps, all on the 20-thread Windows dev box: 968 ranked
 games (242 series) completed in 7.6 s, about **127 matches/s** for 8 runner slots (mean `wall_ms` 36 ms per
 match), plus 12 spot verifications, all confirmed. A worker killed with leases in hand: its jobs came back
 after the lease (`--lease-secs`) and were finished by the other worker. `cargo test -p ibc-worker --test e2e`
-(with `IBC_RUNNER` set) replays that scenario.
+(with `IBC_RUNNER` set) replays that scenario with Duel, without maps.
 
 ## Backup
 

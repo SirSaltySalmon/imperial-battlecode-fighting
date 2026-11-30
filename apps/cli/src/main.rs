@@ -107,7 +107,7 @@ enum Command {
     Admin(admin::AdminArgs),
     #[command(flatten)]
     Remote(remote::RemoteCommand),
-    /// Create a participant workspace (SDK, maps, docs, a starter bot), or refresh one after an update
+    /// Create a participant workspace (SDK, docs, a starter bot, maps if any), or refresh one after an update
     Init(init::InitArgs),
     /// Create bots/NAME in the current workspace from a template
     New(new::NewArgs),

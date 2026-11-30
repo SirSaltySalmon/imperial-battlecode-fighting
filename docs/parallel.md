@@ -6,14 +6,15 @@ carries the short form; this page has the reasons and the numbers.
 ## What went wrong
 
 Measured from the transcripts of 25 to 27 November 2026 (199 transcripts, 9,494 shell commands) on the
-development machine, which has 20 logical cores and 16 GB of RAM:
+development machine, which has 20 logical cores and 16 GB of RAM. The work then was on the code this
+repository was branched from, whose game and tools were larger; the causes are the same here.
 
 | Observation | Number |
 |---|---|
 | A plain `grep` or `cat`, machine quiet | about 1 s median |
 | The same, during a fan-out | 12 to 30 s median |
-| `cargo build --release -p ibc-cli -p ibc-sim -p ibc-bench`, one worker, cold target directory | 29 to 47 min |
-| `tools/bench.sh balance --seeds 5`, one worker (78 to 88 s for `--seeds 3` on a quiet machine) | 17 to 56 min |
+| A release build of the CLI and the native harnesses, one worker, cold target directory | 29 to 47 min |
+| A metered balance run over 5 seeds, one worker (78 to 88 s for 3 seeds on a quiet machine) | 17 to 56 min |
 | `cargo xtask docs`, one worker | 21 to 47 min |
 | `cargo xtask golden`, one worker | 6.6 min median, 21 min worst |
 | Foreground time spent in `until ...; do sleep` loops waiting for a build | about 3 h |
@@ -38,16 +39,16 @@ Stop at the lowest rung that proves the change.
 |---|---|---|---|
 | 1 | `cargo check -p <crate>` | only for `runner` and `cli` | every edit while iterating |
 | 2 | `cargo test -p <crate>` | as above | the crate you changed |
-| 3 | `cargo run -p ibc-sim --release -- league ...`, `ibc-bench ... --backend native` | no | match behaviour: mechanics, rules, bots |
+| 3 | `cargo run -p ibc-sim --release -- league ...` | no | match behaviour: mechanics, rules, bots |
 | 4 | `cargo xtask golden verify --native` | no | a mechanics change that must not move the goldens |
-| 5 | `ibc run` + `ibc replay verify`, `cargo xtask golden verify --wasm`, metered `ibc-bench` | yes, release | changes to the runner, the CLI, the ABI, the SDKs, fuel |
+| 5 | `ibc run` + `ibc replay verify`, `ibc run-batch`, `cargo xtask golden verify --wasm` | yes, release | changes to the runner, the CLI, the ABI, the SDKs, fuel |
 | 6 | `cargo xtask check`, `cargo test --workspace`, `cargo xtask docs`, full `golden verify`, the byte-identical replay check | yes | the integrated branch, once |
 
 Rungs 1 to 4 for an engine change compile the engine and a handful of small crates. Rung 5 compiles Wasmtime
 in release mode. Rung 6 belongs to whoever merges the workers' branches, not to the workers.
 
-A balance change still reports metered numbers (`docs/hillclimb.md`): iterate on the native backend, then run
-the metered `balance` once on the final version.
+A balance change iterates with `ibc-sim league` (rung 3). If the change can move fuel, run wasm matches
+(`ibc run-batch`, rung 5) once on the final version.
 
 ## Rules for the orchestrator
 
@@ -55,9 +56,8 @@ the metered `balance` once on the final version.
   machine keep the total near 8: for example four building workers with `CARGO_BUILD_JOBS=2`, or two with 4.
   Workers that only read, or only run rungs 1 to 3 on small crates, cost little and do not count the same way.
 - **Build shared things once.** Before starting workers, build the base commit's release binaries and run the
-  "before" bench once. Give every worker the paths: `IBC_BIN=<base>/release/ibc.exe` for baseline runs and the
-  `before` output directory for `tools/balance.sh compare`. Matches are deterministic, so a second copy of
-  either is wasted compute.
+  "before" league once. Give every worker the paths: `IBC_BIN=<base>/release/ibc.exe` for baseline runs and
+  the "before" table. Matches are deterministic, so a second copy of either is wasted compute.
 - **Give each worker** its own `CARGO_TARGET_DIR`, `RUSTC_WRAPPER=sccache` and its `CARGO_BUILD_JOBS`, and say
   which rung its change needs.
 - **Run rung 6 yourself**, once, after merging.

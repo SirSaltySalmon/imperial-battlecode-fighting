@@ -23,7 +23,8 @@ Wants=network-online.target
 
 [Service]
 Type=exec
-Environment=IBC_DATA=/var/lib/ibc-coordinator IBC_LISTEN=127.0.0.1:8080
+# Duel is played without maps (docs/JOBS.md, "Matches without a map").
+Environment=IBC_DATA=/var/lib/ibc-coordinator IBC_LISTEN=127.0.0.1:8080 IBC_SCENARIOS=none
 # Must set IBC_ADMIN_TOKEN. May set the registration tokens, IBC_RANKED_*, IBC_DISTRIBUTION, IBC_WEB_DIR,
 # IBC_VIEWER_DIR and every other flag's IBC_* variable (`ibc-coordinator --help`).
 EnvironmentFile=/etc/ibc-coordinator/env

@@ -35,7 +35,7 @@ function matchLinks(m: Match, ownTeam?: string): HTMLElement {
   );
 }
 
-/** One line per game: "Game 2 · crossfire · Alpha 7–4 Beta · won · Watch · Download" (no map part for a game
+/** One line per game: "Game 2 · arena · Alpha 7–4 Beta · won · Watch · Download" (no map part for a game
  * played without one). */
 export function gameList(matches: Match[], perspective?: string, ownTeam?: string): HTMLElement {
   if (matches.length === 0) return h("p", { class: "muted" }, "No games yet.");

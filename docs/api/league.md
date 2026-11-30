@@ -45,15 +45,15 @@ One row per team with a live submission, computed from the stored ratings on eac
   | Radiant | 1850 and up |
 
   Tiers are display only. The matchmaker pairs by rating and never looks at tiers.
-- `games` counts rated maps, `series` rated series; `wins`/`losses`/`draws` are maps.
+- `games` counts rated games (matches), `series` rated series; `wins`/`losses`/`draws` are games.
 
 ## How a ranked series is rated
 
-A ranked series is `IBC_RANKED_GAMES` maps (default 3), each a full first-to-7 match, between both teams'
-live bots at the time it is queued. Each map swaps attack and defence at half-time, and the A/B slot
-alternates map by map from a coin flip on the series id, so an odd count is as fair as an even one. A rematch
-prefers the maps the two teams have not just played against each other. Where games are played without maps
-(`IBC_SCENARIOS=none`), a series is the same games, slots alternating the same way, with no map.
+A ranked series is `IBC_RANKED_GAMES` games (default 3) between both teams' live bots at the time it is
+queued. The A/B slot alternates game by game from a coin flip on the series id, so an odd count is as fair
+as an even one, and each game has its own seed. Duel is played without maps (`IBC_SCENARIOS=none`); for a
+game played on maps, each game of a series is on a pool map and a rematch prefers the maps the two teams
+have not just played against each other.
 
 The scheduler runs a round every `IBC_RANKED_INTERVAL_SECS` (default 600; 0 turns it off;
 `POST admin/ranked-batch` runs a round by hand), and tops the queue up between rounds whenever the workers
@@ -63,10 +63,11 @@ ruled out. A team starts at most `IBC_RANKED_CAP_SERIES` (5) ranked series per `
 (900); when every team near its rating is at the cap, it may still play one of them, who then goes up to
 `IBC_RANKED_CAP_OVERFLOW` (5) past it. So a team plays at most 10 ranked series in any 15 minutes.
 
-When the series finishes, each map's Weng-Lin update is computed from the **pre-series** ratings and the
-mean shifts are summed and applied once (`ibc_rating::rate_series`). A drawn map counts a half, the order the
-maps finished in does not matter, a 3-0 moves more than a 2-1, and the round score inside a map is ignored.
-Uncertainty shrinks as after that many games. A map that could not be run or ended unfinished is left out.
+When the series finishes, each game's Weng-Lin update is computed from the **pre-series** ratings and the
+mean shifts are summed and applied once (`ibc_rating::rate_series`). A drawn game counts a half, the order
+the games finished in does not matter, a 3-0 moves more than a 2-1, and the score inside a game (Duel: the
+HP left) is ignored. Uncertainty shrinks as after that many games. A game that could not be run or ended
+unfinished is left out.
 The ledger keeps one `series` event per rated series, so every rating can be recomputed.
 
 ## `GET matches?team=&kind=&series=&before=&limit=`
@@ -75,7 +76,8 @@ The ledger keeps one `series` event per rated series, so every rating can be rec
 `ranked`, `unranked` or `tournament`, `limit` 1–500 (default 50). Page with `before=<next>` until `next` is
 null. Each match: `match_id, series_id, index, kind, map, seed, bot_a {team_id, name}, bot_b, state, winner,
 winner_team, outcome, score, ticks, replay_sha256, replay_url, verified, created_at, finished_at`. `map` is
-the map's name, or `null` for a game played without a map (`IBC_SCENARIOS=none`, `docs/JOBS.md`).
+the map's name, or `null` for a game played without a map (`IBC_SCENARIOS=none`, `docs/JOBS.md`): always
+`null` for Duel.
 
 `GET matches/{id}` adds `summary` (the runner's `summary.json`, with `teams[i].wasm_sha256` and
 `teams[i].name` removed for every side the caller may not see). Admin also gets `job_id` and `error`.
@@ -89,17 +91,17 @@ caller's own team (admin: both).
 ## `POST scrims` (team)
 
 ```json
-{"opponent_team_id": "beta", "games": 3, "maps": ["crossfire"], "sides": "alternate",
+{"opponent_team_id": "beta", "games": 3, "sides": "alternate",
  "my_submission_id": "sub…", "against_series_id": "s…"}
 ```
 
 Creates an unranked series and answers `201` with the series as the requester sees it.
 
 - `opponent_team_id`: team id or name. Required.
-- `games`: 1–5 maps, default 1.
-- `maps`: pool map names, played in turn (cycling). Default: the pool, least-used maps first. Maps outside
-  the pool are refused (404). Where games are played without maps (`IBC_SCENARIOS=none`), `maps` is
-  refused (400) and every scrim is played on none.
+- `games`: 1–5 games, default 1.
+- `maps`: for a game played on maps only: pool map names, played in turn (cycling). Default: the pool,
+  least-used maps first. Maps outside the pool are refused (404). Where games are played without maps
+  (`IBC_SCENARIOS=none`, Duel), `maps` is refused (400) and every scrim is played on none.
 - `sides`: the requester's engine slot, `"a"`, `"b"` or `"alternate"` (default).
 - `my_submission_id`: any of the requester's own validated submissions, live or archived. Default: live.
 - `against_series_id`: a series both teams played (any kind). The opponent then plays the submission it
@@ -117,8 +119,8 @@ unranked|tournament}` (no quota); teams calling it get a 400 pointing here.
 
 ## `GET maps/{name}`
 
-The `.ibcmap` text of a pool map (`text/plain`), for `ibc maps pull`. 404 for unknown maps and maps outside
-the pool. `GET maps` lists them.
+The text of a pool map (`text/plain`), for `ibc maps pull`, for games played on maps. 404 for unknown maps
+and maps outside the pool. `GET maps` lists them; for Duel the list is empty.
 
 ## `GET config`
 
@@ -128,5 +130,5 @@ the pool. `GET maps` lists them.
 
 The settings a client shapes itself by, read only, no credentials. `scenarios` is the coordinator's
 `IBC_SCENARIOS` (`docs/JOBS.md`): `required` where every game is played on a map, `none` where games are
-played without maps. The web pages offer map pickers only for `required`, and the tournament form asks for
+played without maps (Duel). The web pages offer map pickers only for `required`, and the tournament form asks for
 maps there and for a number of games per pairing under `none` (`docs/api/tournaments.md`).

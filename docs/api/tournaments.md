@@ -1,12 +1,13 @@
 # Tournaments API
 
-Organisers run a tournament by hand: create a draft, lock it, start it, reveal its maps. Nothing schedules
+Organisers run a tournament by hand: create a draft, lock it, start it, reveal it. Nothing schedules
 one automatically. Code: `platform/coordinator/src/api/tournaments.rs` and
 `platform/coordinator/src/db/tournaments/`, bracket logic in `platform/rating/src/bracket.rs` (pure, tested on
 its own).
 
-Where games are played without maps (the coordinator's `scenarios = none`, `docs/JOBS.md`), a tournament
-names a number of games per pairing instead of maps; everything else is the same.
+Where games are played without maps (the coordinator's `scenarios = none`, `docs/JOBS.md`), as Duel is, a
+tournament names a number of games per pairing instead of maps; everything else is the same. The map
+options below are for games played on maps.
 
 ## Lifecycle
 
@@ -68,7 +69,7 @@ POST /v1/admin/tournaments
   map, in map order, or, without maps, every game on none. Engine slots alternate from a coin flip on the
   series id. Tournament series are never rated.
 - **Deciding a pairing** when its series closes: more games won (a drawn game is half to each); if level, the
-  larger score summed over all its games (the job result's `score`: here rounds won, overtime included); if
+  larger score summed over all its games (the job result's `score`: for Duel, the HP each robot had left); if
   still level, the higher seed advances and `decided_by` is `"seed"`, so organisers can filter for it. A game
   that ended unfinished counts no game but keeps its score; one that could not be run counts for nothing.
 - **Games that could not be run** (dead-lettered: timed out on two machines, a missing blob, out of attempts):

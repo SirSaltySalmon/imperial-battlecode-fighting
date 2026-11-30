@@ -18,3 +18,7 @@ ibc-engine = { workspace = true }
 ibc = { path = "../../sdk/rust" }
 idle = { path = "../../bots/idle" }
 random = { path = "../../bots/random" }
+piston = { path = "../../bots/piston" }
+bulwark = { path = "../../bots/bulwark" }
+gyro = { path = "../../bots/gyro" }
+cortex = { path = "../../bots/cortex" }
