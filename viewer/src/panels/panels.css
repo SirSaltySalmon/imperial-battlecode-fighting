@@ -1,0 +1,242 @@
+/* Controls, scrubber, stats, turn log and bot logs. */
+
+.controls {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.controls .buttons {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.controls .play {
+  min-width: 72px;
+  font-weight: 700;
+}
+
+.controls .speed {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: 8px;
+}
+
+.controls .position {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.scrubber {
+  position: relative;
+  margin-top: 10px;
+  padding-top: 12px;
+}
+
+.scrubber input {
+  width: 100%;
+  margin: 0;
+}
+
+.markers {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: 8px;
+  height: 12px;
+}
+
+.markers .marker {
+  position: absolute;
+  bottom: 0;
+}
+
+.marker {
+  display: inline-block;
+  width: 3px;
+  height: 8px;
+  background: var(--muted);
+  transform: translateX(-50%);
+}
+
+.legend .marker {
+  transform: none;
+  margin-left: 6px;
+}
+
+.m-hit {
+  background: var(--bad);
+}
+
+.m-clash {
+  background: #d97706;
+  height: 10px;
+}
+
+.m-block {
+  background: var(--info);
+}
+
+.m-reboot {
+  background: var(--reboot);
+}
+
+.m-ko {
+  background: #000;
+  width: 5px;
+  height: 12px;
+}
+
+.legend {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.stats table,
+.turnlog table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.stats td,
+.stats th {
+  padding: 2px 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats td:first-child {
+  text-align: left;
+}
+
+.stats tr.group td {
+  padding-top: 8px;
+  font-weight: 700;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.turnlog .scroll {
+  position: relative;
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.turnlog th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.turnlog td {
+  padding: 3px 4px;
+  border-bottom: 1px solid #f4f4f5;
+  vertical-align: top;
+}
+
+.turnlog tbody tr {
+  cursor: pointer;
+}
+
+.turnlog tbody tr:hover {
+  background: #f4f4f5;
+}
+
+.turnlog tr.current {
+  background: #fef9c3;
+}
+
+.turnlog .cell-robot strong {
+  display: block;
+}
+
+.turnlog .outcomes {
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.turnlog .dmg {
+  color: var(--bad);
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.turnlog .pos {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.turnlog .pos::before {
+  content: "tile ";
+}
+
+.kind-trade td:last-child,
+.kind-counter td:last-child,
+.kind-feint_break td:last-child,
+.kind-charged_win td:last-child,
+.kind-hit td:last-child {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.kind-block td:last-child {
+  color: var(--info);
+  font-weight: 600;
+}
+
+.botlog-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.botlog-side h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.fuel-now {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fuel-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 40px;
+  margin: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.fuel-bars i {
+  flex: 1;
+  background: #a1a1aa;
+  min-height: 1px;
+}
+
+.fuel-bars i.now {
+  background: var(--info);
+}
+
+.fuel-bars i.out {
+  background: var(--bad);
+}
+
+.log {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  font-size: 11px;
+  background: #fafafa;
+  border: 1px solid var(--line);
+  padding: 4px 6px;
+  white-space: pre-wrap;
+}
