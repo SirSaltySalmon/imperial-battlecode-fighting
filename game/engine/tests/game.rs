@@ -249,7 +249,7 @@ fn frames_and_summary_are_json_the_tools_can_read() {
 #[test]
 fn there_are_no_scenarios() {
     assert!(Match::scenario_hash("").is_ok());
-    assert!(Match::scenario_hash("name: crossfire").is_err());
+    assert!(Match::scenario_hash("name: arena").is_err());
     assert!(<Match as Game>::new(Ruleset::builtin(), "", 7).is_ok());
 }
 

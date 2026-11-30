@@ -69,7 +69,7 @@ What participants do, ten minutes at a time, for a two-hour event (squeeze the m
 | Minutes | Participants | Organisers |
 |---|---|---|
 | 0 to 10 | Install, sign up, make or join a team (join code), `ibc init`, first local match | Help with installs; watch sign-ups |
-| 10 to 20 | Read RULES.md, change the starter, play it against the random example | Announce the ladder and the deadline |
+| 10 to 20 | Read RULES.md, change the starter, play it against the example bot | Announce the ladder and the deadline |
 | 20 to 30 | First `ibc submit --live`; its placement series run within minutes | Watch `ibc admin overview`: queue, workers, dead letters |
 | 30 to 90 | Iterate: compare versions locally over many seeds, submit, read ranked matches, scrim teams near them | Watch `ibc admin flags` and dead letters; answer questions |
 | 90 to 110 | Final versions: last submission well before the deadline | Remind at 20 and 5 minutes |

@@ -26,11 +26,6 @@ const FIXUPS: &[(&str, &str, &str)] = &[
     ("sdk/rust/Cargo.toml", "\"../../game/abi\"", "\"../abi\""),
     // Written for the repo layout.
     (
-        "docs/RULES.md",
-        "[`game/engine/src/resolve.rs`](../game/engine/src/resolve.rs)",
-        "`game/engine/src/resolve.rs` of the ibc repository",
-    ),
-    (
         "docs/ABI.md",
         "(../game/abi/src/lib.rs)",
         "(../.ibc/sdk/abi/src/lib.rs)",

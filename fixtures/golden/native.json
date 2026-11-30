@@ -1,10 +1,75 @@
 {
   "patch": {
     "engine": "0.1.0",
-    "ruleset_hash": "943abf840e7a744d",
+    "ruleset_hash": "5df2974ecfef7773",
     "abi": 1
   },
   "cases": [
+    {
+      "name": "cortex-gyro-s3",
+      "a": "cortex",
+      "b": "gyro",
+      "seed": 3,
+      "winner": 0,
+      "score": [
+        50,
+        0
+      ],
+      "turns": 35,
+      "final_state_hash": "149adf0664b59be1"
+    },
+    {
+      "name": "gyro-bulwark-s1",
+      "a": "gyro",
+      "b": "bulwark",
+      "seed": 1,
+      "winner": 0,
+      "score": [
+        70,
+        0
+      ],
+      "turns": 55,
+      "final_state_hash": "c0bda52673948382"
+    },
+    {
+      "name": "bulwark-cortex-s2",
+      "a": "bulwark",
+      "b": "cortex",
+      "seed": 2,
+      "winner": 0,
+      "score": [
+        16,
+        0
+      ],
+      "turns": 52,
+      "final_state_hash": "e14d052d5f178d83"
+    },
+    {
+      "name": "piston-bulwark-s5",
+      "a": "piston",
+      "b": "bulwark",
+      "seed": 5,
+      "winner": 1,
+      "score": [
+        0,
+        26
+      ],
+      "turns": 42,
+      "final_state_hash": "6e084a721c858c2d"
+    },
+    {
+      "name": "cortex-piston-s6",
+      "a": "cortex",
+      "b": "piston",
+      "seed": 6,
+      "winner": 0,
+      "score": [
+        54,
+        0
+      ],
+      "turns": 23,
+      "final_state_hash": "0f074bbf01855117"
+    },
     {
       "name": "random-idle-s3",
       "a": "random",
@@ -16,7 +81,7 @@
         72
       ],
       "turns": 200,
-      "final_state_hash": "7f0128335619fb8e"
+      "final_state_hash": "16807f6eaecdc8c5"
     },
     {
       "name": "idle-random-s1",
@@ -25,50 +90,37 @@
       "seed": 1,
       "winner": 1,
       "score": [
-        82,
+        0,
         100
       ],
-      "turns": 200,
-      "final_state_hash": "f986b4d5e36020d6"
-    },
-    {
-      "name": "random-random-s2",
-      "a": "random",
-      "b": "random",
-      "seed": 2,
-      "winner": 1,
-      "score": [
-        0,
-        52
-      ],
-      "turns": 160,
-      "final_state_hash": "294d20b016783868"
+      "turns": 129,
+      "final_state_hash": "faba75293e1f6920"
     },
     {
       "name": "random-random-s7",
       "a": "random",
       "b": "random",
       "seed": 7,
-      "winner": null,
+      "winner": 1,
       "score": [
-        90,
+        57,
         90
       ],
       "turns": 200,
-      "final_state_hash": "e8204c26785316e6"
+      "final_state_hash": "234cbcf709591a61"
     },
     {
-      "name": "idle-idle-s4",
-      "a": "idle",
-      "b": "idle",
+      "name": "piston-random-s4",
+      "a": "piston",
+      "b": "random",
       "seed": 4,
-      "winner": null,
+      "winner": 0,
       "score": [
-        100,
-        100
+        27,
+        0
       ],
-      "turns": 200,
-      "final_state_hash": "cb1e97a17d799116"
+      "turns": 43,
+      "final_state_hash": "11dcfdd3038f20e7"
     }
   ]
 }

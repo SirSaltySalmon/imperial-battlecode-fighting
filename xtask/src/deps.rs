@@ -275,7 +275,7 @@ mod tests {
         for elsewhere in [
             "xtask/sub",
             "sdk/rust",
-            "bots/rusher",
+            "bots/piston",
             "tools/cli",
             "",
             "platformer/x",

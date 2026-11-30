@@ -260,9 +260,9 @@ fn json_shapes_of_the_read_commands() {
         "/v1/matches" => Response::json(
             200,
             json!({"next": null, "matches": [
-            {"match_id": "m1", "kind": "ranked", "map": "crossfire", "bot_a": {"team_id": "t1", "name": "alpha"},
+            {"match_id": "m1", "kind": "ranked", "map": "arena", "bot_a": {"team_id": "t1", "name": "alpha"},
              "bot_b": {"team_id": "t2", "name": "beta"}, "state": "done", "outcome": "a", "score": [7, 3]},
-            {"match_id": "m2", "kind": "unranked", "map": "crossfire", "bot_a": {"team_id": "t1", "name": "alpha"},
+            {"match_id": "m2", "kind": "unranked", "map": "arena", "bot_a": {"team_id": "t1", "name": "alpha"},
              "bot_b": {"team_id": "t2", "name": "beta"}, "state": "queued", "outcome": null}]}),
         ),
         "/v1/submissions" => Response::json(

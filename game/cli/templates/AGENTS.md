@@ -61,8 +61,8 @@ directory has its own `replay.ibcr` for `ibc report`. Play at least 10 seeds on 
 decide a change helped, and count wins and losses, not single matches. Keep the old version of a bot
 (`ibc new old`, copy the code in) so you always have something to compare against.
 
-What else to test against: `ibc new rival --template example` makes a random bot, and the starter itself
-is a fair first opponent. The bot that beats only one opponent has learned that opponent, not the game.
+What else to test against: `ibc new rival --template example` makes a reference bot that blocks and
+counters, and the starter itself is a fair first opponent. The bot that beats only one opponent has learned that opponent, not the game.
 
 ## Determinism
 
