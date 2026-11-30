@@ -1,0 +1,74 @@
+{
+  "patch": {
+    "engine": "0.1.0",
+    "ruleset_hash": "943abf840e7a744d",
+    "abi": 1
+  },
+  "cases": [
+    {
+      "name": "random-idle-s3",
+      "a": "random",
+      "b": "idle",
+      "seed": 3,
+      "winner": 0,
+      "score": [
+        100,
+        72
+      ],
+      "turns": 200,
+      "final_state_hash": "7f0128335619fb8e"
+    },
+    {
+      "name": "idle-random-s1",
+      "a": "idle",
+      "b": "random",
+      "seed": 1,
+      "winner": 1,
+      "score": [
+        82,
+        100
+      ],
+      "turns": 200,
+      "final_state_hash": "f986b4d5e36020d6"
+    },
+    {
+      "name": "random-random-s2",
+      "a": "random",
+      "b": "random",
+      "seed": 2,
+      "winner": 1,
+      "score": [
+        0,
+        52
+      ],
+      "turns": 160,
+      "final_state_hash": "294d20b016783868"
+    },
+    {
+      "name": "random-random-s7",
+      "a": "random",
+      "b": "random",
+      "seed": 7,
+      "winner": null,
+      "score": [
+        90,
+        90
+      ],
+      "turns": 200,
+      "final_state_hash": "e8204c26785316e6"
+    },
+    {
+      "name": "idle-idle-s4",
+      "a": "idle",
+      "b": "idle",
+      "seed": 4,
+      "winner": null,
+      "score": [
+        100,
+        100
+      ],
+      "turns": 200,
+      "final_state_hash": "cb1e97a17d799116"
+    }
+  ]
+}

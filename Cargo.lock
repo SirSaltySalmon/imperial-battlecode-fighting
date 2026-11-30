@@ -2503,8 +2503,10 @@ dependencies = [
  "ibc-engine-wasm",
  "ibc-game",
  "ibc-replay",
+ "ibc-sim",
  "serde",
  "serde_json",
+ "syn",
 ]
 
 [[package]]
