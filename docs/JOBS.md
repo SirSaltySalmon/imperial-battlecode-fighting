@@ -2,8 +2,8 @@
 
 Two layers. A **worker** leases match jobs from the **coordinator** over HTTPS (part B) and executes them
 by feeding a local `ibc run-batch --jsonl` process (part A). A match is a pure function of
-`(patch, map, bot A, bot B, seed)` (no map for a game played without one), so any two honest workers
-produce byte-identical replays.
+`(patch, bot A, bot B, seed)`, and of a map for a game played on one, so any two honest workers produce
+byte-identical replays. Duel has no maps: its jobs never carry one.
 
 Accounts, sessions, teams of users and the credentials team routes accept are in
 [`docs/api/auth.md`](api/auth.md).
@@ -21,7 +21,7 @@ buffered, so a feeder gets back-pressure; the process may be kept alive and fed 
 |---|---|---|
 | `id` | any JSON value | echoed unchanged in every event of the job |
 | `bot_a`, `bot_b` | string | path of a `.wasm` file (team A, team B). Directories are not built in this mode |
-| `map` | string, optional | path of a `.ibcmap` file. A worker leaves it out for a job without a map (part B); a runner that needs one fails such a line |
+| `map` | string, optional | path of a scenario file, for a game played on maps. A worker leaves it out for a job without a map (part B). Duel's runner fails a line that has one (`Duel has no maps`); a runner of a game that needs one fails a line without it |
 | `seed` | u64 | |
 | `out_dir` | string | created if missing; receives `replay.ibcr`, `summary.json`, `team-a.log`, `team-b.log` |
 | `language_a`, `language_b` | string, optional | the bot's language, which picks its `[[language]]` row of the ruleset (fuel and memory multipliers). Default: what the module says (`ibc.language` or `producers` section), else `default` |
@@ -34,19 +34,21 @@ jobs interleave; per job the order is `started` then exactly one of `finished` /
 
 ```json
 {"event":"started","id":"j1"}
-{"event":"finished","id":"j1","winner":0,"outcome":"a","score":[7,3],"ticks":1840,"replay_sha256":"<64 hex>","summary_path":"out/j1/summary.json","replay_path":"out/j1/replay.ibcr","wall_ms":412}
+{"event":"finished","id":"j1","winner":0,"outcome":"a","score":[62,0],"ticks":18,"replay_sha256":"<64 hex>","summary_path":"out/j1/summary.json","replay_path":"out/j1/replay.ibcr","wall_ms":412}
 {"event":"failed","id":"j2","error":"bot `x`: unsupported imports: env.foo"}
 ```
 
 - `winner`: `0` (team A), `1` (team B) or `null`; `outcome`: `"a" | "b" | "draw" | "unfinished"`.
 - `replay_sha256`: SHA-256 of the bytes of `replay.ibcr`; it is also in `summary.json`. `summary.json` is
   deterministic (no times, no paths) and is what a worker uploads as `result.summary`.
-- `failed` means the match could not be run (unreadable file, invalid wasm or map, internal error). A bot
-  that crashes mid-match is *not* a failure: its units are faulted and the match finishes normally.
+- `failed` means the match could not be run (unreadable file, invalid wasm, a map given to a game without
+  maps, internal error). A bot that crashes mid-match is *not* a failure: it is faulted, its robot idles,
+  and the match finishes normally.
 - A line that is not a valid job produces `failed` with the line's `id` (or `null`) and no `started`.
 - **stderr**: free-form logs. **Exit code**: 0 at EOF, whatever the job results were.
 
-The text form `ibc run-batch <manifest> [--jobs N]` takes `botA botB [map] seed outdir` per line (`#`
+The text form `ibc run-batch <manifest> [--jobs N]` takes `botA botB [map] seed outdir` per line (for Duel
+`botA botB seed outdir`; `#`
 comments, paths relative to the manifest, bots may be directories), prints human-readable lines and exits 1
 if any match failed.
 
@@ -119,9 +121,9 @@ compared); the coordinator uses it to size ranked batches to the fleet.
 whether the blob exists or not; a 404 means a blob the lease names is missing. A worker uploads only while it holds a live lease (otherwise 409 `lease_lost`), and
 its replay is named by no lease, so it is not read back. The organisers' admin token reads and writes any blob.
 
-The ladder is rated per series, not per job: when every map of a ranked series has finished, the series'
-`outcome`s (maps won, lost, drawn) move the two ratings once, from the pre-series ratings
-(`docs/api/league.md`). A ranked series is `IBC_RANKED_GAMES` maps (default 3), queued by the built-in
+The ladder is rated per series, not per job: when every match of a ranked series has finished, the series'
+`outcome`s (matches won, lost, drawn) move the two ratings once, from the pre-series ratings
+(`docs/api/league.md`). A ranked series is `IBC_RANKED_GAMES` matches (default 3), queued by the built-in
 scheduler every `IBC_RANKED_INTERVAL_SECS` (default 600, 0 = off) with each team's live bot, and between
 those rounds whenever the queue holds less than `IBC_RANKED_BACKLOG_SECS` (default 120) of work for the live
 workers, so an idle fleet keeps playing; a per-team series cap bounds how much.
@@ -180,20 +182,20 @@ workers, so an idle fleet keeps playing; a per-team series cap bounds how much.
 
 ### Matches without a map
 
-`map` is optional, so a fork can run games that are played without maps. The coordinator's `scenarios`
-setting (`--scenarios`, `IBC_SCENARIOS`) says which:
+`map` is optional, so the platform can run games that are played without maps. The coordinator's
+`scenarios` setting (`--scenarios`, `IBC_SCENARIOS`) says which. **Duel runs with `none`.**
 
-- `required` (default, the shooter): every series takes its maps from the pool, 409 `no_maps` while it is
-  empty, and `POST /v1/admin/jobs` needs a `map`.
+- `required` (the default, for games played on maps): every series takes its maps from the pool, 409
+  `no_maps` while it is empty, and `POST /v1/admin/jobs` needs a `map`.
 - `none`: ranked series, placement series, organiser series and scrims are planned without looking at the
   pool and their jobs carry no `map`; a scrim that names `maps` is a 400; `POST /v1/admin/jobs` takes a job
   without one. Matches show `"map": null` (`docs/api/league.md`). Map uploads and `GET /v1/maps` still
   work. A tournament names its games per pairing instead of maps (`docs/api/tournaments.md`).
   `GET /v1/config` tells clients which setting is in force.
 
-A job without a map on a runner that needs one is dead-lettered on its first lease: the shooter's `ibc` runs
-it and reports it `failed` (`no map given`), which is bad input, `retryable: false`. So the patch's runner
-must be the mapless game's.
+A job that does not fit its runner is dead-lettered on its first lease: Duel's `ibc` given a map, or the
+`ibc` of a game that needs maps given none, reports the job `failed`, which is bad input,
+`retryable: false`. So a coordinator that plays Duel must run with `--scenarios none`.
 
 ### Runner blobs (optional)
 
@@ -213,7 +215,7 @@ current patch (`POST /v1/admin/patch`), nothing is voided:
 - **Started series finish on the old patch.** A series with a game running (leased) or finished keeps all
   its games on the patch it started on; workers that still have the old runner (or fetch it through
   `runner_blobs`) serve them. Tournament series always finish on their patch, started or not.
-- **Series that have not started are re-planned** on the new patch: same games (maps, seeds, sides), new
+- **Series that have not started are re-planned** on the new patch: same games (seeds, sides, maps if any), new
   patch. The new jobs keep the old jobs' priority class and place in the queue; the old jobs are deleted.
   A re-planned game may hit the result cache.
 - **Drain window.** Jobs of a superseded patch still *queued* `IBC_PATCH_DRAIN_SECS` (default 3600) after
@@ -240,7 +242,7 @@ The response of `POST /v1/admin/patch` says what happened: `switched`, `replanne
 ### Languages and their allowances
 
 A submission's fuel and memory multipliers are its language's `[[language]]` row of the ruleset
-(`rules/core.toml`, docs/RULES.md), never the upload's: `POST /v1/submissions?language=<name>` names the
+(`rules/duel.toml`), never the upload's: `POST /v1/submissions?language=<name>` names the
 language, one without a row is a 400 `unknown_language` listing the accepted ones (every row but `default`),
 and a `fuel_mult` parameter is refused. The answer shows the row (`fuel_mult`, `memory_mult`). Jobs carry
 the submission's language, not a multiplier: the runner applies the row of the job's patch, so a balance

@@ -64,9 +64,9 @@ After each upload the team's submissions beyond the newest `IBC_SUBMISSIONS_KEPT
   replays name it. Tables added later that refer to submissions go in `PINS` in `db/moderation.rs`.
 
 The module blob of a deleted validated submission is deleted too unless another submission (of any team), a
-map, a runner binary or a queued, leased or dead-lettered job still refers to it (a rejected upload never
-stored a blob). Replays are not touched: they hold the whole match and
-re-verify without the bot modules.
+map (for games with maps), a runner binary or a queued, leased or dead-lettered job still refers to it (a
+rejected upload never stored a blob). Replays are not touched: they hold the whole match and re-verify
+without the bot modules.
 
 ## Backups
 

@@ -1,0 +1,123 @@
+# Running a contest
+
+An organiser's runbook for a one- or two-hour Duel event on this platform: what to do before, during and
+after. It uses only what exists; steps the platform cannot do yet are marked **not implemented**, with the
+workaround. The deployment itself is in [DEPLOY.md](DEPLOY.md), the routes in [api/](api/league.md), the
+moderation terminal in [MODERATION.md](MODERATION.md).
+
+In the commands below, `S` is the server URL and `A` the organiser header; `ibc admin` reads the URL and
+the token from `IBC_COORDINATOR` and `IBC_ADMIN_TOKEN`:
+
+```sh
+S=https://contest.example.org
+A="Authorization: Bearer $IBC_ADMIN_TOKEN"
+export IBC_COORDINATOR=$S IBC_ADMIN_TOKEN
+```
+
+## Before: the day before
+
+1. **Deploy** one coordinator and at least one trusted worker ([DEPLOY.md](DEPLOY.md), "On a server"). Set,
+   beyond the required variables:
+
+   | Variable | For a short event | Why |
+   |---|---|---|
+   | `IBC_SCENARIOS` | `none` | Duel has no maps; its runner fails any job that has one |
+   | `IBC_ADMIN_EMAILS` | the organisers' emails | they become admins when they register |
+   | `IBC_RANKED_INTERVAL_SECS` | `60` | the default (600) is one round per ten minutes, too slow for an hour |
+   | `IBC_RANKED_GAMES` | `3` (default) or `5` | matches per ranked series; more is less noise per series |
+   | `IBC_VERIFY_FRACTION` | `0` if every worker is trusted | untrusted results wait for a trusted re-run |
+
+   The other defaults (series cap, placement, scrim quota) suit an hour as they are.
+2. **Set the patch.** The workers' `ibc` decides what is played; tell the coordinator:
+
+   ```sh
+   ibc version --json         # with the workers' ibc
+   curl -X POST -H "$A" -H 'Content-Type: application/json' $S/v1/admin/patch \
+     -d '{"engine": "...", "ruleset_hash": "...", "wasmtime": "..."}'
+   ```
+
+3. **Register the organisers' accounts** on the site before it is public. Emails are not verified, so an
+   address in `IBC_ADMIN_EMAILS` that someone else registers first becomes theirs.
+4. **Publish the release** participants install ([DEPLOY.md](DEPLOY.md), "Publishing a release to
+   participants"), or hand out the archive or `pip install imperial-battlecode` line directly.
+5. **Add sparring teams.** Make a team for each reference bot so that the first submissions have opponents:
+
+   ```sh
+   ibc build bots/random
+   curl -X POST -H "$A" -H 'Content-Type: application/json' $S/v1/admin/teams -d '{"name": "house-random"}'
+   # the answer holds the team's token
+   curl -X POST -H "Authorization: Bearer <token>" --data-binary @bots/random/.ibc/bot.wasm \
+     "$S/v1/submissions?language=rust&live=true"
+   ```
+
+6. **Test a submission end to end**, as a participant would: register on the site, make a team, then
+   `ibc login --server $S`, `ibc submit bots/starter --live`, wait for its placement series, `ibc ladder`,
+   `ibc matches --mine`, `ibc replay download MATCH_ID`, `ibc replay verify` on the file. Then
+   `ibc admin overview` should show the jobs done and no dead letters.
+
+## Before: the hour before
+
+- Check the workers are live and the queue is empty: `ibc admin overview` and `ibc admin workers`.
+- Take a backup (`ibc-coordinator backup DIR`), so a bad start can be rolled back.
+- Have the participants' page ready: the server URL, how to install `ibc`, and
+  [PARTICIPANTS.md](PARTICIPANTS.md) (every workspace also has it as `docs/PARTICIPANTS.md`).
+
+## During
+
+What participants do, ten minutes at a time, for a two-hour event (squeeze the middle for one hour):
+
+| Minutes | Participants | Organisers |
+|---|---|---|
+| 0 to 10 | Install, sign up, make or join a team (join code), `ibc init`, first local match | Help with installs; watch sign-ups |
+| 10 to 20 | Read RULES.md, change the starter, play it against the random example | Announce the ladder and the deadline |
+| 20 to 30 | First `ibc submit --live`; its placement series run within minutes | Watch `ibc admin overview`: queue, workers, dead letters |
+| 30 to 90 | Iterate: compare versions locally over many seeds, submit, read ranked matches, scrim teams near them | Watch `ibc admin flags` and dead letters; answer questions |
+| 90 to 110 | Final versions: last submission well before the deadline | Remind at 20 and 5 minutes |
+| 110 to 120 | Deadline: the live submission at lock is the one that plays the tournament | Lock and start the tournament (below) |
+
+**Ranked or scrim.** A team's live submission plays the ranked ladder on its own: the scheduler pairs teams
+near in rating every round, and a new live submission places in a few series. Ratings move only there.
+Scrims (`ibc scrim TEAM --games N`) are unranked series a team asks for, from a daily quota
+(`IBC_UNRANKED_DAILY_GAMES`): use them to test against a specific opponent without moving ratings. Tell
+participants that local matches (`ibc run`, `ibc run-batch`) are free, instant and identical to the
+platform's, so most comparing should happen there.
+
+If something goes wrong: `ibc admin dead` and `ibc admin requeue JOB` for failed jobs; `ibc admin suspend
+TEAM --reason R` for a team that abuses the platform.
+
+## End
+
+1. **Freeze submissions.** **Not implemented**: there is no switch that refuses uploads after a deadline.
+   Locking the tournament does the job that matters: it snapshots every entrant's live submission, and
+   uploads after the lock change only the ladder. Announce that the live submission at the deadline is the
+   one that counts, and lock at the deadline.
+2. **Create and lock the tournament** at the deadline. Without maps, give an odd number of games per
+   pairing ([api/tournaments.md](api/tournaments.md)):
+
+   ```sh
+   curl -X POST -H "$A" -H 'Content-Type: application/json' $S/v1/admin/tournaments \
+     -d '{"name": "Final", "format": "double", "field": {"kind": "all"}, "games": 5}'
+   curl -X POST -H "$A" $S/v1/admin/tournaments/<id>/lock
+   ```
+
+   Lock seeds the field from the ladder and pauses ranked matchmaking (`IBC_TOURNAMENT_PAUSE_SECS`, default
+   an hour). Leave the sparring teams out with `"field": {"kind": "list", "team_ids": [...]}`. The site's
+   admin page has the same form.
+3. **Start it**: `POST /v1/admin/tournaments/<id>/start`. Tournament jobs lease before everything else, and
+   every one is re-run by a trusted worker. The next pairing starts as soon as both its teams are known; the
+   bracket is public at `GET /v1/tournaments/<id>` and on the site throughout.
+4. **Publish the replays**: `POST /v1/admin/tournaments/<id>/reveal`. Until then the tournament's matches
+   and replays are hidden, even from the organisers' match list. After it, anyone can list them
+   (`ibc matches --kind tournament`), download them (`ibc replay download`) and watch them in the viewer the
+   site serves at `/viewer/`.
+5. **Resume ranked** if the ladder should keep running: `POST /v1/admin/tournaments/<id>/resume-ranked`.
+6. **Back up** the data directory ([DEPLOY.md](DEPLOY.md), "Backups"). Every result can be re-run from it.
+
+## Not implemented
+
+| Wanted | Today |
+|---|---|
+| A submission deadline the server enforces | Lock the tournament at the deadline (above) |
+| Verified emails and per-IP login throttling | Register the organisers first; put per-IP limits in the reverse proxy |
+| A scheduled tournament | Organisers call each step by hand |
+| Per-team robot avatars | Not started ([TODO.md](TODO.md)) |

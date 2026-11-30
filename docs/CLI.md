@@ -1,8 +1,8 @@
 # `ibc` and the platform
 
 The same `ibc` binary that builds and runs bots locally also talks to the platform: sign in, submit, choose the
-live version, request unranked scrims, read the ladder and matches, download replays and the map pool. Every
-command is meant to be driven by a script or an AI agent as easily as by hand.
+live version, request unranked scrims, read the ladder and matches, and download replays. Every command is
+meant to be driven by a script or an AI agent as easily as by hand.
 
 ## Signing in
 
@@ -41,31 +41,22 @@ server (CI, several accounts).
 | `ibc submissions [--live ID]` | Lists your team's submissions (`*` marks the live one). `--live ID` makes an older one live without re-uploading. |
 | `ibc ladder [--top N]` | The ladder. |
 | `ibc matches [--mine \| --team T] [--series S] [--kind ranked\|unranked\|tournament] [--limit N] [--before ID]` | Matches, most recent first. A full page prints the `--before` value of the next one. |
-| `ibc scrim OPPONENT [--games N] [--maps a,b,c] [--me SUBMISSION] [--rematch SERIES]` | Requests an unranked series against another team, from your daily quota. `--me` plays one of your older submissions; `--rematch` plays against the opponent bot of an earlier series. |
+| `ibc scrim OPPONENT [--games N] [--me SUBMISSION] [--rematch SERIES]` | Requests an unranked series of N matches against another team, from your daily quota. `--me` plays one of your older submissions; `--rematch` plays against the opponent bot of an earlier series. (`--maps` is for games with maps; a mapless coordinator refuses it.) |
 | `ibc replay download MATCH_ID [-o FILE] [--view public\|team]` | Saves the replay (default `out/replays/<MATCH_ID>.ibcr`) and reads its header. Then `ibc replay verify FILE` or `ibc view FILE`. |
-| `ibc maps pull [--dir maps] [--all]` | Writes the platform's map pool as `<dir>/<name>.ibcmap`, checking each file's sha256 against the list. Files are only created or replaced under pool names; your own maps are never deleted. `--all` includes maps retired from the pool. |
+| `ibc maps pull [--dir maps] [--all]` | For games with maps: writes the platform's map pool into `<dir>`, checking each file's sha256 against the list. Duel has no maps, so its pool is empty. |
 
-## Local matches and the map
+## Local matches
 
-`ibc run BOT_A [BOT_B] [--map FILE]` plays one match on this machine; `ibc run-batch` plays many (docs/JOBS.md,
-part A). The map is the scenario the game is played in, and it is optional throughout, as on the platform:
+`ibc run BOT_A [BOT_B]` plays one match on this machine; `ibc run-batch` plays many (docs/JOBS.md, part A).
+Duel has no maps, so neither takes one: a manifest line of `run-batch` is `botA botB seed outdir`, and a
+`--jsonl` job leaves out `"map"`. Given a map anyway (`--map`, or `[run] map` in `ibc.toml`), Duel refuses
+the match with `Duel has no maps: run it without a scenario`; `run-batch` reports that as the job's failure
+(`FAILED`, or the `failed` event of `--jsonl`), like any match that cannot run.
 
-| Command | Without a map |
-|---|---|
-| `ibc run` | `--map`, else `[run] map` of the workspace's `ibc.toml`, else none |
-| `ibc run-batch MANIFEST` | a line has four fields, `botA botB seed outdir`, instead of `botA botB map seed outdir` |
-| `ibc run-batch --jsonl` | the job leaves out `"map"` |
-
-A match without a map hands the game an empty scenario (a map file given is never empty: an empty one is an
-error of its own). This game is always played on a map, so it refuses such a match with `no map given: every
-match of this game is played on a map`. `ibc run` says so before it builds any bot and exits 1; `run-batch`
-reports it as that job's failure (`FAILED`, or the `failed` event of `--jsonl`), like any match that cannot
-run.
-
-The commands and files that belong to this game rather than to the platform (`ibc play`, the map editor of
-`ibc view --editor`, the SDKs, maps and docs that `ibc init` writes, the templates of `ibc new`, the game's
-lines of `ibc version`) all come from one directory, `game/cli/`, through its `mod.rs`: the CLI's game module,
-which `apps/cli` compiles in (`docs/FORKING.md` lists what it provides).
+The commands and files that belong to Duel rather than to the platform (`ibc rules`, the SDKs, docs and
+rules that `ibc init` writes, the templates of `ibc new`, the game's lines of `ibc version`) all come from
+one directory, `game/cli/`, through its `mod.rs`: the CLI's game module, which `apps/cli` compiles in
+(`docs/FORKING.md` lists what it provides).
 
 ## Debug builds and bot output
 
@@ -73,22 +64,23 @@ which `apps/cli` compiles in (`docs/FORKING.md` lists what it provides).
 `-O0 -g` for C++. Use it to find a crash, not to judge a bot:
 
 - A Rust debug build checks arithmetic. An overflow that wraps silently in release panics instead: the panic
-  message (file, line, `attempt to add with overflow`) goes to stderr and so to the unit's log, then the unit
-  faults on that tick (`[ibc] unit N faulted at tick T: trap: ... unreachable ...`) and idles for the rest of
-  the match.
-- It is slow. `rusher` built with `--debug`, against its own release build on all 14 maps, both sides, seed 3
-  (28 matches): 3.8 to 10.4 times the fuel per turn (median 6.9), out of fuel on 6 to 45% of its turns (median
-  29%, against 0.5% for the release build), 6 wins in 28. The module is 2.9 MB instead of 54 KB.
+  message (file, line, `attempt to add with overflow`) goes to stderr and so to the bot's log, then the bot
+  faults on that turn (`[ibc] unit N faulted at tick T: trap: ... unreachable ...`) and its robot idles for
+  the rest of the match.
+- It costs more fuel, by how much depends on the bot. The `random` example, whose turns are mostly host
+  calls, used 1.5% more fuel over a whole match (87,145 against 85,870, seed 1); a bot that computes much
+  pays several times its release cost, and may run out of fuel where the release build does not. The module
+  is 2.3 MB instead of 37 KB.
 
-So a debug build plays a different game. `ibc submit` always builds in release, and that is what the platform
-plays.
+So a debug build can play a different match. `ibc submit` always builds in release, and that is what the
+platform plays.
 
-Whatever a bot prints goes to its unit's log: `ibc::log` / `log!`, stdout and stderr, in the order written.
-A write to any other file descriptor fails with `EBADF`. Each unit's log holds 256 KiB per match; past that,
+Whatever a bot prints goes to its log: `ibc::log` / `log!`, stdout and stderr, in the order written.
+A write to any other file descriptor fails with `EBADF`. Each bot's log holds 256 KiB per match; past that,
 output is dropped (writes still succeed) and the log ends with `[ibc] log truncated at 262144 bytes`.
 `ibc run` writes the logs to `team-a.log` and `team-b.log`, and the replay records each turn's output
 (`ibc replay records FILE`). Rust's stdout is line buffered: what `print!` writes without a newline appears
-only when a later write to stdout ends the line, and is lost if none does before the unit faults or the match
+only when a later write to stdout ends the line, and is lost if none does before the bot faults or the match
 ends. `eprint!` and `log!` are written at once.
 
 ## For scripts and agents
@@ -103,10 +95,10 @@ progress (the device code prompt, "building…", notes) goes to stderr. The shap
 | `submit` | `{module: {path, sha256, language, bytes}, submission: <server answer: submission_id, sha256, status, live, …>}` |
 | `submissions` | `{submissions: [{submission_id, sha256, size, language, status, reason, live, created_at, …}]}`; with `--live`: `{team_id, live_submission, changed}` |
 | `ladder` | `{generated_at, teams: [{rank, team_id, team_name, rating, provisional, games, …}]}` |
-| `matches` | `{matches: [{match_id, series_id, kind, map, bot_a: {team_id,name}, bot_b, state, outcome, score, replay_url, …}], next}` |
+| `matches` | `{matches: [{match_id, series_id, kind, map (null for Duel), bot_a: {team_id,name}, bot_b, state, outcome, score, replay_url, …}], next}` |
 | `scrim` | the series: `{series_id, kind, team_a, team_b, games, state, matches, …}` |
 | `replay download` | `{match_id, path, bytes, sha256, view, engine_version, result}`, or `decode_error` instead of the last two when this `ibc` cannot read the replay (it is saved anyway) |
-| `maps pull` | `{dir, maps: [{name, path, sha256, status: "new"\|"updated"\|"unchanged"\|"failed", error?, message?}]}` |
+| `maps pull` | `{dir, maps: [{name, path, sha256, status: "new"\|"updated"\|"unchanged"\|"failed", error?, message?}]}` (empty for Duel) |
 | any failure | `{error, message, status, retry_after}` |
 
 **Errors.** A failure prints the server's `{error, message}` (on stderr, or as the JSON above). `error` is the

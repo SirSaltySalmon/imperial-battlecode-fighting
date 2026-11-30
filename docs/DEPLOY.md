@@ -77,8 +77,8 @@ The ones a deployment sets:
 | `IBC_RANKED_INTERVAL_SECS` | seconds between ranked rounds, default 600; 0 = off, rounds only by `POST /v1/admin/ranked-batch` |
 | `IBC_RANKED_BACKLOG_SECS` | between rounds, queue more ranked series while the workers have less than this much work queued, default 120; 0 = interval rounds only |
 | `IBC_RANKED_CAP_SERIES`, `IBC_RANKED_CAP_OVERFLOW`, `IBC_RANKED_CAP_WINDOW_SECS` | a team starts at most 5 ranked series per 900 s, and is drawn as an opponent at most 5 past that; together the most any one team costs an idle fleet |
-| `IBC_RANKED_GAMES` | games per ranked series, default 3. Any count is fair: every game swaps attack and defence at half-time, and the A/B slot alternates game by game from a coin flip on the series id |
-| `IBC_SCENARIOS` | `required` (default): every game is played on a pool map; `none`: games are played without maps. Upgrade every worker before setting `none` (`docs/JOBS.md`, "Matches without a map") |
+| `IBC_RANKED_GAMES` | games per ranked series, default 3. The A/B slot alternates game by game from a coin flip on the series id, so an odd count is as fair as an even one |
+| `IBC_SCENARIOS` | `required` (default): every game is played on a pool map; `none`: games are played without maps. **Duel needs `none`**: its runner refuses a job with a map (`docs/JOBS.md`, "Matches without a map") |
 | `IBC_DISTRIBUTION` | `distribution.json` served at `GET /v1/distribution` (below) |
 | `IBC_WEB_DIR`, `IBC_VIEWER_DIR` | built web front end (served at `/`) and replay viewer (at `/viewer/`); default `web/` and `viewer/` (or their `dist/`) beside the binary, then under the working directory |
 
@@ -92,7 +92,9 @@ curl -X POST $S/v1/admin/patch -d '{"engine":"0.1.0","ruleset_hash":"...","wasmt
 curl -X POST $S/v1/admin/teams -d '{"name":"alpha"}'    # until sign-up replaces it
 ```
 
-`tools/devstack.sh` does exactly this; read it for the full sequence.
+Duel has no maps, so there is no map pool to upload; start the coordinator with `IBC_SCENARIOS=none`. For a
+game played on maps, upload each one with `PUT /v1/admin/maps/{name}` before the first series.
+`tools/devstack.sh` does this sequence; read it for the details.
 
 ## Publishing a release to participants
 
@@ -115,7 +117,7 @@ workspace can also pin the engine for everyone who checks it out: `ibc.toml` wit
 ## Backups
 
 Everything is in the data directory: `coordinator.sqlite` (teams, submissions, jobs, results, ratings) and
-`blobs/` (bot modules, maps, replays, addressed by SHA-256). Workers keep nothing worth saving.
+`blobs/` (bot modules, replays, addressed by SHA-256). Workers keep nothing worth saving.
 
 ```sh
 ibc-coordinator backup /var/backups/ibc-coordinator     # IBC_DATA must point at the data directory
@@ -138,8 +140,9 @@ Jobs that were leased at backup time are leased again once their leases expire.
 
 ## Replay retention
 
-Replays are most of the disk (about 18 KB a match; a million matches is 18 GB) and all of them can be
-regenerated: a match is a pure function of (patch, map, bots, seed), which the database keeps.
+Replays are most of the disk (a 200-turn match of two `random` bots is 3.9 KB; a million such matches is
+about 4 GB) and all of them can be regenerated: a match is a pure function of (patch, bots, seed), which the
+database keeps.
 
 ```sh
 ibc-coordinator prune-replays --older-than 14 --kinds unranked [--dry-run]
@@ -149,4 +152,4 @@ deletes the replay blobs of finished matches of those kinds older than the given
 ratings and match lists stay; downloading a pruned replay answers 404. A replay shared with a match that
 is kept (another kind, or a verification run of a kept match) is kept. Ranked and tournament replays are
 kept unless you name them. To regenerate a pruned replay, run the match again with `ibc run` on the same
-patch: the bots' modules and the map are still blobs, and the seed is in `GET /v1/matches/{id}`.
+patch: the bots' modules are still blobs, and the seed is in `GET /v1/matches/{id}`.

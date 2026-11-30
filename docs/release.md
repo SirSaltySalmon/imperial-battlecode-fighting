@@ -1,7 +1,7 @@
 # Releasing and patching
 
-The game will be patched often during a season. This page says what a patch is, what has to be true before
-one ships, and how to switch the ladder to it and back.
+Duel is patched between events, and can be patched during one. This page says what a patch is, what has
+to be true before one ships, and how to switch the ladder to it and back.
 
 ## Patch identity
 
@@ -11,7 +11,7 @@ A match is a pure function of `(patch, bot A, bot B, seed)`. The **patch identit
 |---|---|---|
 | engine version | `version` in the root `Cargo.toml` (`ibc_engine::ENGINE_VERSION`) | the mechanics |
 | ruleset hash | hash of the parsed `rules/duel.toml` (`Ruleset::hash`) | every tunable number |
-| Wasmtime version | the `=` pin in `platform/runner/Cargo.toml`, `WASMTIME_VERSION`, `Cargo.lock` | fuel accounting is version specific, so a bot can run out of fuel on a different tick |
+| Wasmtime version | the `=` pin in `platform/runner/Cargo.toml`, `WASMTIME_VERSION`, `Cargo.lock` | fuel accounting is version specific, so a bot can run out of fuel on a different turn |
 | ABI version | `ibc_abi::ABI_VERSION` | what bots see and can do |
 
 `ibc version --json` prints it for a binary; `cargo xtask patch-id` prints it for a checkout and fails if
@@ -93,7 +93,7 @@ It refuses to record a case whose wasm run and native run differ: that is a dete
 
 | Workflow | Runs | Does |
 |---|---|---|
-| `ci.yml` | PRs and pushes to `main` that touch Rust, rules, maps, bots, SDK or fixtures | one Linux job: `cargo xtask check` + native goldens; a second Linux job, only when something that can change a wasm match was touched: wasm goldens + `cargo xtask engine-wasm` |
+| `ci.yml` | PRs and pushes to `main` that touch Rust, rules, bots, SDK or fixtures | one Linux job: `cargo xtask check` + native goldens; a second Linux job, only when something that can change a wasm match was touched: wasm goldens + `cargo xtask engine-wasm` |
 | `viewer.yml` | changes under `viewer/` | builds the viewer |
 | `determinism.yml` | by hand, on `v*` tags, weekly | `golden verify` + engine-wasm on Linux x64, Linux arm64, Windows x64, macOS arm64 |
 | `release.yml` | `v*` tags; by hand as a dry run | six targets, archives, wheels, `SHA256SUMS`, draft GitHub Release |
@@ -110,16 +110,17 @@ lint clean-up commit, add `--strict` to the CI step.
 1. **Scope.** One patch, one purpose. Decide the version from the table above and bump `version` in the
    root `Cargo.toml` (and the Wasmtime pin, constant and lockfile together, if that is the change).
 2. **Measure** (balance and mechanics patches). League table before and after on the whole reference pool,
-   both sides, several seeds, fuel metered: `tools/bench.sh league --seeds 20` (`ibc-sim league` is
-   unmetered: a quick look, not a result). Put both tables in the PR.
+   both sides, several seeds: `cargo run -p ibc-sim --release -- league --seeds 20`. It runs the bots
+   natively, without fuel; a change that can move fuel (the SDK, host-call prices, a bot near its budget)
+   also needs wasm matches with `ibc run-batch`. Put both tables in the PR, with the number of matches.
 3. **Goldens re-recorded and reviewed.** `cargo xtask golden record`; the diff is in the PR and a second
    person has read it. `ci.yml` is green on the merge commit.
 4. **Cross-platform determinism green.** Run `determinism.yml` by hand on the release commit and wait for
    all four platforms. Do not tag on a red or missing run.
-5. **Shadow run.** Build the new `ibc` and re-run a sample of recent ranked inputs (same bots, maps and
-   seeds; a few thousand matches, `bench` priority so the ladder is not delayed) on the new patch. Compare
-   the outcome distributions with the live ones: attacker-side win rate, mean ticks, draw rate, per-map
-   win rates, out-of-fuel turns and faults per match, and how many results flipped. A balance patch is
+5. **Shadow run.** Build the new `ibc` and re-run a sample of recent ranked inputs (same bots and seeds; a
+   few thousand matches, `bench` priority so the ladder is not delayed) on the new patch. Compare the outcome
+   distributions with the live ones: team A's win rate, mean turns, draw rate, the share of matches ended by
+   KO and by the turn limit, out-of-fuel turns and faults per match, and how many results flipped. A balance patch is
    expected to move some of these, by about the amount the PR predicted; faults, out-of-fuel turns or
    unfinished matches appearing where there were none is a stop. Results of shadow jobs are never rated.
 6. **Tag** `v<engine version>` on `main`. `release.yml` builds the six targets and opens a draft release
@@ -207,7 +208,7 @@ A patch is rolled back by switching the current patch back; nothing is rebuilt.
    started series finish on the bad patch, the rest are re-planned on the restored one.
 3. Decide what happens to matches rated on the bad patch: they are identified exactly by the patch in
    their summaries, so they can be excluded from ratings and, if wanted, re-run on the restored patch
-   (same bots, maps and seeds).
+   (same bots and seeds).
 4. Resume, and write down what the shadow run missed so the next one catches it.
 
 Do not delete the bad release or reuse its version number: replays of it exist. Fix forward with the next
