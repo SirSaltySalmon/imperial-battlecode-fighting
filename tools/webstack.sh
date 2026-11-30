@@ -1,60 +1,58 @@
 #!/usr/bin/env bash
-# Local platform for trying the website: builds everything, then runs a coordinator that serves the web app at
-# http://127.0.0.1:18101/ and the viewer at /viewer/, plus one worker that plays the matches.
-# Seeds the 14 maps and a sparring team "holder-ref" with a live bot. Data is wiped on every start.
+# Local platform for trying the website: builds everything, then runs a coordinator (Duel, no maps) that
+# serves the web app at http://127.0.0.1:18101/ and, when the checkout has a viewer, the viewer at /viewer/,
+# plus one worker that plays the matches. Seeds a sparring team "random-ref" with the random bot live.
+# Data is wiped on every start.
 #
-#   tools/webstack.sh [--no-build]
+#   tools/webstack.sh [--no-build] [--debug]
 #   --no-build    skip the build step on later runs (binaries, viewer and web app already built)
+#   --debug       use debug binaries instead of release ones
 # Ctrl+C stops everything.
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$(dirname "$0")/.."
 BUILD=1
-for a in "$@"; do case "$a" in --no-build) BUILD=0 ;; *) REPO="$a" ;; esac; done
-cd "$REPO"
-PORT=18101; URL="http://127.0.0.1:$PORT"; D=out/stack; BIN=$D/bin; ADMIN=local-admin
-T="${CARGO_TARGET_DIR:-target}"
+PROFILE=release
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-build) BUILD=0; shift ;;
+    --debug) PROFILE=debug; shift ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    *) echo "webstack: unknown argument $1 (see --help)" >&2; exit 2 ;;
+  esac
+done
+STACK_NAME=stack
+PORT=18101; URL="http://127.0.0.1:$PORT"; OUT=out/stack; BIN=$OUT/bin; ADMIN=local-admin
+# shellcheck source=tools/lib/stack.sh
+. tools/lib/stack.sh
+IBC="$BIN/ibc$EXE"
 
+# Built binaries live in the target directory; the stack runs copies under $BIN.
+rm -rf "$OUT"; mkdir -p "$OUT"
 if [ "$BUILD" = 1 ]; then
-  echo "[stack] building ibc, coordinator and worker (release)"
-  cargo build -q --release -p ibc-cli -p ibc-server -p ibc-worker
-  echo "[stack] building the engine wasm, the viewer and the web app"
-  cargo build -q -p ibc-engine-wasm --release --target wasm32-unknown-unknown
-  (cd viewer && npm ci --silent && npm run -s build >/dev/null)
-  (cd web && npm ci --silent && npm run -s build >/dev/null)
+  build_binaries "$PROFILE" "$BIN"
+  build_sites
+else
+  T="${CARGO_TARGET_DIR:-target}/$PROFILE"
+  mkdir -p "$BIN"; cp "$T/ibc$EXE" "$T/ibc-coordinator$EXE" "$T/ibc-worker$EXE" "$BIN/"
 fi
-# Run copies so a later cargo build cannot replace a running binary.
-rm -rf "$D"; mkdir -p "$BIN"
-cp "$T/release/ibc.exe" "$T/release/ibc-coordinator.exe" "$T/release/ibc-worker.exe" "$BIN/"
-IBC="$BIN/ibc.exe"
-"$IBC" build bots/holder >/dev/null
+"$IBC" build bots/random >"$OUT/build-random.log" 2>&1 || { cat "$OUT/build-random.log" >&2; exit 1; }
 
 PIDS=()
-trap 'for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done; taskkill //F //IM ibc-worker.exe >/dev/null 2>&1; taskkill //F //IM ibc-coordinator.exe >/dev/null 2>&1; echo "[stack] stopped"' EXIT
+trap 'stop_all; echo "[stack] stopped"' EXIT
+trap 'exit 130' INT TERM
 
-IBC_DATA=$D/data IBC_LISTEN=127.0.0.1:$PORT IBC_ADMIN_TOKEN=$ADMIN IBC_ADMIN_EMAILS=admin@example.test \
-  IBC_REGISTRATION_TOKEN=local-untrusted IBC_TRUSTED_REGISTRATION_TOKEN=local-trusted \
-  IBC_RANKED_INTERVAL_SECS=30 IBC_WEB_DIR=web/dist IBC_VIEWER_DIR=viewer/dist \
-  "$BIN/ibc-coordinator.exe" > $D/coordinator.log 2>&1 &
-PIDS+=($!)
-for _ in $(seq 100); do curl -fsS $URL/healthz >/dev/null 2>&1 && break; sleep 0.2; done
-curl -fsS $URL/healthz >/dev/null || { cat $D/coordinator.log; exit 1; }
-
-api() { m=$1; p=$2; shift 2; curl -fsS -X "$m" -H "Authorization: Bearer $ADMIN" "$@" "$URL$p"; }
-V="$("$IBC" version --json)"
-g() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"$V"; }
-api POST /v1/admin/patch -H 'Content-Type: application/json' \
-  -d "{\"engine\":\"$(g engine)\",\"ruleset_hash\":\"$(g ruleset_hash)\",\"wasmtime\":\"$(g wasmtime)\"}" >/dev/null
-for m in maps/*.ibcmap; do api PUT "/v1/admin/maps/$(basename "$m" .ibcmap)" --data-binary "@$m" >/dev/null; done
-TEAM="$(api POST /v1/admin/teams -H 'Content-Type: application/json' -d '{"name":"holder-ref"}')"
-TOK="$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' <<<"$TEAM")"
-curl -fsS -X POST -H "Authorization: Bearer $TOK" --data-binary @bots/holder/.ibc/bot.wasm \
+SITES=(IBC_WEB_DIR=web/dist)
+[ -d viewer/dist ] && SITES+=(IBC_VIEWER_DIR=viewer/dist)
+start_coordinator "$BIN" IBC_ADMIN_EMAILS=admin@example.test IBC_REGISTRATION_TOKEN=local-untrusted \
+  IBC_TRUSTED_REGISTRATION_TOKEN=local-trusted IBC_RANKED_INTERVAL_SECS=30 "${SITES[@]}"
+load_patch "$IBC"
+TEAM="$(api POST /v1/admin/teams -H 'Content-Type: application/json' -d '{"name":"random-ref"}')"
+curl -fsS -X POST -H "Authorization: Bearer $(str token "$TEAM")" --data-binary @bots/random/.ibc/bot.wasm \
   "$URL/v1/submissions?language=rust&live=true" >/dev/null
 
-"$BIN/ibc-worker.exe" --coordinator $URL --registration-token local-trusted --name local-1 --runner "$IBC" \
-  --cache $D/worker --concurrency 2 --poll-ms 1000 > $D/worker.log 2>&1 &
-PIDS+=($!)
+start_workers "$BIN" "$IBC" local-trusted 1
 
 echo
 echo "[stack] ready: open $URL/   (sign up as admin@example.test for the organisers' pages)"
-echo "[stack] logs in $D/; Ctrl+C to stop"
+echo "[stack] logs in $OUT/; Ctrl+C to stop"
 wait

@@ -1,4 +1,4 @@
-# `pip install imperial-battlecode` puts the `ibc` binary on PATH and the replay viewer, map pool and docs
+# `pip install imperial-battlecode` puts the `ibc` binary on PATH and the replay viewer and docs
 # under <prefix>/share/imperial-battlecode/ (where `ibc view` finds the viewer). No Python code, no Python
 # ABI, one wheel per platform (maturin `bindings = "bin"`).
 # Build one locally:  cargo xtask dist pip-data && cd packaging/pip && maturin build --release --locked

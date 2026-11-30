@@ -22,7 +22,7 @@ export const home: Page = (ctx) => {
     "div",
     {},
     h("h1", {}, "Imperial Battlecode"),
-    h("p", {}, "Write a bot for a team tactical shooter; it plays ranked matches against everyone else's around the clock."),
+    h("p", {}, "Write a bot for Duel, a one-on-one robot fighting game: both robots choose their move at the same time each turn. Your bot plays ranked matches against everyone else's around the clock."),
     s.via !== "none" ? h("p", {}, `Signed in as ${displayName(s)}.`) : null,
     nextSteps(s.via !== "none", s.team !== null),
     section("Downloads", async () => {

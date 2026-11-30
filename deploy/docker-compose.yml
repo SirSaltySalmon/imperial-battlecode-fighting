@@ -5,7 +5,7 @@
 #   export IBC_TRUSTED_REGISTRATION_TOKEN=$(openssl rand -hex 24)  # for the workers below
 #   docker compose -f deploy/docker-compose.yml up -d --build
 #
-# Then load the patch, maps and teams (docs/DEPLOY.md, "First start"). More workers on this box:
+# Then load the patch and the teams (docs/DEPLOY.md, "First start"). More workers on this box:
 # `--scale worker=N`; N x IBC_WORKER_CONCURRENCY should not exceed the cores.
 
 services:
@@ -22,6 +22,8 @@ services:
       IBC_TRUSTED_REGISTRATION_TOKEN: ${IBC_TRUSTED_REGISTRATION_TOKEN:?set IBC_TRUSTED_REGISTRATION_TOKEN}
       IBC_DATA: /data
       IBC_LISTEN: 0.0.0.0:8080
+      # Duel is played without maps: series and scrims are planned without a map pool.
+      IBC_SCENARIOS: none
       # The ranked scheduler: a round every IBC_RANKED_INTERVAL_SECS, IBC_RANKED_GAMES games per series.
       IBC_RANKED_INTERVAL_SECS: ${IBC_RANKED_INTERVAL_SECS:-300}
       IBC_RANKED_GAMES: ${IBC_RANKED_GAMES:-3}

@@ -26,8 +26,7 @@ const REG: &str = "registration-secret";
 struct Fixture {
     patch: Value,
     runner: PathBuf,
-    rusher: Vec<u8>,
-    map: Vec<u8>,
+    random: Vec<u8>,
     /// A runner that says it is `fake_patch(.., "a")`, and one that says it is `fake_patch(.., "b")`.
     fake_a: Vec<u8>,
     fake_b: Vec<u8>,
@@ -82,7 +81,7 @@ fn fixture() -> Option<&'static Fixture> {
     F.get_or_init(|| {
         let runner = common::runner("the runner tests")?.canonicalize().unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let bot = root.join("bots/rusher");
+        let bot = root.join("bots/random");
         let out = std::process::Command::new(&runner)
             .arg("build")
             .arg(&bot)
@@ -101,8 +100,7 @@ fn fixture() -> Option<&'static Fixture> {
         let fake_b = compile_fake(&runner, &fake_patch(&patch, "b"), &fakes.join("b"))?;
         let _ = std::fs::remove_dir_all(&fakes);
         Some(Fixture {
-            rusher: std::fs::read(bot.join(".ibc/bot.wasm")).unwrap(),
-            map: std::fs::read(root.join("maps/crossfire.ibcmap")).unwrap(),
+            random: std::fs::read(bot.join(".ibc/bot.wasm")).unwrap(),
             patch,
             runner,
             fake_a,
@@ -115,8 +113,7 @@ fn fixture() -> Option<&'static Fixture> {
 struct Rig {
     mock: Mock,
     cfg: Config,
-    rusher: String,
-    map: String,
+    random: String,
 }
 
 fn rig(f: &Fixture, tag: &str, allow_runner_fetch: bool) -> Rig {
@@ -132,20 +129,15 @@ fn rig(f: &Fixture, tag: &str, allow_runner_fetch: bool) -> Rig {
     cfg.backoff_max = Duration::from_millis(300);
     cfg.once = true;
     cfg.allow_runner_fetch = allow_runner_fetch;
-    let (rusher, map) = (mock.add_blob(&f.rusher), mock.add_blob(&f.map));
-    Rig {
-        mock,
-        cfg,
-        rusher,
-        map,
-    }
+    let random = mock.add_blob(&f.random);
+    Rig { mock, cfg, random }
 }
 
 impl Rig {
-    /// A short rusher mirror for `patch`, naming `runner_blobs` when given.
+    /// A short mirror of the random bot for `patch`, naming `runner_blobs` when given.
     fn push(&self, id: &str, patch: &Value, runner_blobs: Option<Value>) {
-        let mut job = match_job(id, patch, &self.rusher, &self.rusher, &self.map, 1);
-        job["max_ticks"] = json!(300);
+        let mut job = match_job(id, patch, &self.random, &self.random, 1);
+        job["max_ticks"] = json!(100);
         if let Some(b) = runner_blobs {
             job["runner_blobs"] = b;
         }

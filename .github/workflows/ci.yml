@@ -1,7 +1,7 @@
 name: CI
 
 # Lean on purpose: this repository is private, so every minute is billed.
-# - Docs-only and viewer-only changes do not start this workflow at all (paths below).
+# - Docs-only, viewer-only and web-only changes do not start this workflow at all (paths below).
 # - One Linux job does everything a PR always needs. No OS matrix here: the cross-platform proof is
 #   determinism.yml, which runs on demand, on tags and weekly.
 # - The Wasmtime job only does work when something that can change a wasm match was touched.
@@ -15,8 +15,8 @@ on:
       - "sdk/**"
       - "bots/**"
       - "rules/**"
-      - "maps/**"
       - "fixtures/**"
+      - "tools/platform_only.sh"
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
@@ -32,8 +32,8 @@ on:
       - "sdk/**"
       - "bots/**"
       - "rules/**"
-      - "maps/**"
       - "fixtures/**"
+      - "tools/platform_only.sh"
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
@@ -54,7 +54,7 @@ env:
 
 jobs:
   check:
-    name: fmt, clippy, tests, native goldens
+    name: fmt, clippy, tests, platform alone, native goldens
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -76,6 +76,11 @@ jobs:
         env:
           IBC_RUNNER: ${{ github.workspace }}/target/debug/ibc
         run: cargo xtask check
+      # The platform crates build and pass their tests in a copy without the game (docs/FORKING.md).
+      - name: Platform without the game
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/platform-only
+        run: tools/platform_only.sh
       - name: Native goldens
         run: cargo xtask golden verify --native
 
@@ -104,7 +109,6 @@ jobs:
               - "sdk/**"
               - "bots/**"
               - "rules/**"
-              - "maps/**"
               - "fixtures/**"
               - "Cargo.toml"
               - "Cargo.lock"

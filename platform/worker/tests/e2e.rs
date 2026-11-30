@@ -6,7 +6,7 @@
 
 mod common;
 
-use ibc_coordinator::config::Config;
+use ibc_coordinator::config::{Config, Scenarios};
 use ibc_coordinator::App;
 use ibc_game::limits::{LanguageRules, Limits};
 use ibc_game::GameInfo;
@@ -19,9 +19,10 @@ const ADMIN: &str = "e2e-admin";
 const REG: &str = "e2e-reg";
 const TRUSTED_REG: &str = "e2e-trusted";
 
-/// The shooter as its coordinator describes it (`ibc-coordinator`'s `main.rs` builds this from the engine,
-/// which this platform crate may not depend on): what the upload check needs to accept the reference bots.
-fn shooter() -> GameInfo {
+/// Duel as its coordinator describes it (`ibc-coordinator`'s `main.rs` builds this from the engine, which
+/// this platform crate may not depend on): what the upload check needs to accept the reference bots. Its
+/// limits are those of `rules/duel.toml`.
+fn duel() -> GameInfo {
     let x1 = |name: &str| LanguageRules {
         name: name.into(),
         fuel_milli: 1000,
@@ -29,22 +30,18 @@ fn shooter() -> GameInfo {
     };
     GameInfo {
         limits: Limits {
-            languages: vec![x1("cpp"), x1("default"), x1("rust")],
-            memory_bytes: 8 << 20,
+            languages: vec![x1("default"), x1("rust"), x1("cpp")],
+            memory_bytes: 16 << 20,
             stack_limit: 1 << 16,
         },
         import_module: "ibc",
         imports: vec![
             "end_turn",
             "fuel_remaining",
-            "count",
-            "get",
+            "state",
+            "history",
+            "rules",
             "act",
-            "los",
-            "raycast",
-            "mem_read",
-            "mem_write",
-            "debug_draw",
             "log",
         ],
         abi_version: 1,
@@ -74,7 +71,9 @@ impl Coordinator {
             verify_fraction: 0.25,
             // The test queues its own ranked series.
             ranked_interval_ms: 0,
-            ..Config::new(shooter())
+            // Duel is played without maps.
+            scenarios: Scenarios::None,
+            ..Config::new(duel())
         };
         // The test polls the public `/metrics` every 20 ms, far past the per-IP limit meant for browsers.
         cfg.moderation.public_per_minute = u32::MAX;
@@ -235,7 +234,7 @@ fn real_coordinator_and_workers_play_a_ranked_league_and_survive_a_killed_worker
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let c = Coordinator::start("league");
 
-    // The league: the runner's patch, three maps, four teams (two of them with the same bot).
+    // The league: the runner's patch and four teams (two of them with the same bot), no maps.
     let version: Value = serde_json::from_slice(
         &Command::new(&runner)
             .args(["version", "--json"])
@@ -246,21 +245,11 @@ fn real_coordinator_and_workers_play_a_ranked_league_and_survive_a_killed_worker
     .unwrap();
     let patch = json!({"engine": version["engine"], "ruleset_hash": version["ruleset_hash"], "wasmtime": version["wasmtime"]});
     c.admin("POST", "/v1/admin/patch", patch.clone());
-    for map in ["crossfire", "tunnels", "agora"] {
-        let bytes = std::fs::read(root.join("maps").join(format!("{map}.ibcmap"))).unwrap();
-        let (status, _) = c.call(
-            "PUT",
-            &format!("/v1/admin/maps/{map}"),
-            Some(ADMIN),
-            Some(&bytes),
-        );
-        assert_eq!(status, 200);
-    }
     let teams = [
-        ("alpha", "rusher"),
-        ("beta", "holder"),
+        ("alpha", "random"),
+        ("beta", "idle"),
         ("gamma", "idle"),
-        ("delta", "rusher"),
+        ("delta", "random"),
     ];
     for (team, bot) in teams {
         let t = c.admin("POST", "/v1/admin/teams", json!({"name": team}));
@@ -358,7 +347,7 @@ fn real_coordinator_and_workers_play_a_ranked_league_and_survive_a_killed_worker
             );
         }
     }
-    // The ladder moved: everyone played, and the rusher beat the idle bot.
+    // The ladder moved: everyone played, and the random bot beat the idle one.
     let ladder = c.json("GET", "/v1/ladder", None, Value::Null);
     let row = |name: &str| {
         ladder
