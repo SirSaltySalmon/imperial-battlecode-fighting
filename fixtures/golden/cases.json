@@ -1,10 +1,14 @@
 {
-  "sample": "random-idle-s3",
+  "sample": "cortex-gyro-s3",
   "cases": [
+    { "a": "cortex", "b": "gyro", "seed": 3 },
+    { "a": "gyro", "b": "bulwark", "seed": 1 },
+    { "a": "bulwark", "b": "cortex", "seed": 2 },
+    { "a": "piston", "b": "bulwark", "seed": 5 },
+    { "a": "cortex", "b": "piston", "seed": 6 },
     { "a": "random", "b": "idle", "seed": 3 },
     { "a": "idle", "b": "random", "seed": 1 },
-    { "a": "random", "b": "random", "seed": 2 },
     { "a": "random", "b": "random", "seed": 7 },
-    { "a": "idle", "b": "idle", "seed": 4 }
+    { "a": "piston", "b": "random", "seed": 4 }
   ]
 }

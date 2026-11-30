@@ -38,15 +38,15 @@ in the order a short contest needs it.
 ```
 ibc build bots/starter                      # compile the bot to WebAssembly
 ibc run bots/starter bots/starter --seed 1  # play a match; prints the result
-ibc new rival                               # a second bot to fight, in bots/rival
-ibc new rnd --template example              # a reference bot that picks actions at random
+ibc new mine                                # a second bot to change, in bots/mine
+ibc new rival --template example            # a reference bot that blocks and counters
 ```
 
 `ibc run` builds the bots it is given if they are out of date. It prints one line. Two starters knock each
-other out on the same turn (`draw 0-0 in 20 ticks`); `ibc run bots/starter bots/rnd --seed 3` prints:
+other out on the same turn (`draw 0-0 in 14 ticks`); `ibc run bots/starter bots/rival --seed 3` prints:
 
 ```
-A (starter) wins 16-0 in 24 ticks | seed 3 | replay out/run/replay.ibcr sha256 ...
+A (starter) wins 30-0 in 47 ticks | seed 3 | replay out/run/replay.ibcr sha256 ...
 ```
 
 Team A is the first bot and plays the left robot, team B the second. The numbers are each robot's HP at the
@@ -186,7 +186,7 @@ interval near an even score): 40 matches give 50% +/- 16 points, 400 give +/- 5.
 win rate less than that may be noise. Play more seeds before you believe it.
 
 Vary the opponent too. A bot tuned against one rival learns that rival's habits; keep a few opponents (your
-old versions, the random example, other styles) and check against all of them. A bot that ignores the seed
+old versions, the example bot, other styles) and check against all of them. A bot that ignores the seed
 plays the same match under every seed, so against it more seeds add nothing; change the side or the
 opponent instead.
 

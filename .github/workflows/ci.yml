@@ -69,6 +69,10 @@ jobs:
           shared-key: check
           # PRs read the cache that main wrote; they do not write their own.
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The C++ and Python bots are compiled with wasi-sdk; under CI their tests fail without it instead of
+      # skipping.
+      - name: Install wasi-sdk
+        run: cargo run -p ibc-cli -- toolchain install
       - name: fmt, clippy, tests
         # The worker tests play real matches with this ibc, which `cargo test --workspace` builds before
         # any test runs. Absolute, since each test runs in its own package directory. Under CI a test

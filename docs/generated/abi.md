@@ -21,7 +21,7 @@ Records are `#[repr(C)]` structs of `i32` only, written little-endian into the b
 | `state(ptr, cap) -> i32` | `FUEL_STATE` | write a `State`, return its length |
 | `history(turn, ptr, cap) -> i32` | `FUEL_HISTORY` | write the `TurnRecord` of a finished turn |
 | `rules(ptr, cap) -> i32` | `FUEL_RULES` | write the `Rules` of this match |
-| `act(action) -> i32` | `FUEL_ACT` | choose this turn's action (`A_*`); the last call of a turn counts |
+| `act(action) -> i32` | `FUEL_ACT` | choose this turn's action (`A_*`); the last accepted call of a turn counts |
 
 A record call writes at most `cap` bytes: a bot built against a shorter, older record reads the prefix it
 knows. Changes to this file are additive: new fields go at the end of a record, new ids after the last.
@@ -44,7 +44,7 @@ What every host call returns on failure; `OK` or a length on success.
 | `OK` | `0` | `i32` |  |
 | `ERR_BAD_ARG` | `-1` | `i32` | An argument is out of range: an unknown action, a turn that has not been played. |
 | `ERR_BAD_PTR` | `-2` | `i32` | A pointer and length that are not inside the bot's memory. |
-| `ERR_NOT_ALLOWED` | `-3` | `i32` | The robot cannot do this now: it is rebooting, or its bot has faulted. |
+| `ERR_NOT_ALLOWED` | `-3` | `i32` | The robot cannot do this now: it is rebooting, the match is over, or it has already called `act` `MAX_ACTS_PER_TURN` times this turn. |
 
 ### Actions
 
@@ -95,8 +95,14 @@ Charged on top of the WebAssembly instructions the call itself runs.
 | `FUEL_HISTORY` | `200` | `u64` |  |
 | `FUEL_RULES` | `200` | `u64` |  |
 | `FUEL_ACT` | `100` | `u64` |  |
-| `FUEL_IOV` | `100` | `u64` | Per iovec of a WASI `fd_write`, and per 8 bytes of a WASI `random_get`. |
-| `FUEL_RANDOM` | `50` | `u64` |  |
+| `FUEL_IOV` | `100` | `u64` | Per iovec of a WASI `fd_write`. |
+| `FUEL_RANDOM` | `50` | `u64` | Per 8 bytes of a WASI `random_get`. |
+
+### Other constants
+
+| Name | Value | Type | Meaning |
+| --- | --- | --- | --- |
+| `MAX_ACTS_PER_TURN` | `4` | `i32` | Most `act` calls a robot may make in one turn; later ones return `ERR_NOT_ALLOWED`. A replay records every accepted call, so this bounds what a bot can add to it. |
 
 ## Host calls
 

@@ -36,7 +36,7 @@ inline constexpr std::string_view IMPORT_MODULE = "ibc";
 inline constexpr int32_t OK = 0;
 inline constexpr int32_t ERR_BAD_ARG = -1;     // an unknown action, or a turn that has not been played
 inline constexpr int32_t ERR_BAD_PTR = -2;     // a pointer and length outside the bot's memory
-inline constexpr int32_t ERR_NOT_ALLOWED = -3; // the robot is rebooting, or its bot has faulted
+inline constexpr int32_t ERR_NOT_ALLOWED = -3; // rebooting, match over, or too many act calls this turn
 
 // ---- actions ----
 inline constexpr int32_t A_IDLE = 0;
@@ -48,6 +48,8 @@ inline constexpr int32_t A_CHARGED_FEINT = 5;
 inline constexpr int32_t A_FORWARD = 6;
 inline constexpr int32_t A_BACK = 7;
 inline constexpr size_t ACTION_COUNT = 8;
+// Most act calls a robot may make in one turn; later ones return ERR_NOT_ALLOWED.
+inline constexpr int32_t MAX_ACTS_PER_TURN = 4;
 
 // Lower-case names of the actions, by id.
 inline constexpr std::string_view ACTION_NAMES[ACTION_COUNT] = {

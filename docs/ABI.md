@@ -30,7 +30,7 @@ shorter record reads the part it knows.
 | `OK` | 0 | |
 | `ERR_BAD_ARG` | -1 | An unknown action, or a turn that has not been played. |
 | `ERR_BAD_PTR` | -2 | The pointer and length are not inside the bot's memory. |
-| `ERR_NOT_ALLOWED` | -3 | The robot is rebooting, or the match is over. |
+| `ERR_NOT_ALLOWED` | -3 | The robot is rebooting, the match is over, or it has already called `act` 4 times this turn. |
 
 ## Actions
 

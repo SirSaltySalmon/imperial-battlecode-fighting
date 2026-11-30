@@ -286,10 +286,15 @@ fn write_bot(dir: &Path, template: Template, exceptions: bool) {
     std::fs::write(dir.join(CONFIG_FILE), config).unwrap();
 }
 
-/// Needs wasi-sdk: skipped, with a note, where `ibc toolchain status` would fail.
+/// Needs wasi-sdk: skipped, with a note, where `ibc toolchain status` would fail. Under CI it fails instead,
+/// so the C++ SDK cannot go uncompiled there.
 #[test]
 fn templates_build_warning_free_when_toolchain_present() {
     let Ok(sdk) = toolchain::locate() else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "CI must have wasi-sdk: run `ibc toolchain install` before the tests"
+        );
         eprintln!("skipped: no wasi-sdk (set IBC_WASI_SDK or run `ibc toolchain install`)");
         return;
     };

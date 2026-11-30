@@ -18,96 +18,203 @@ For AI agents and for reading offline: the rules of Duel, the bot ABI and the Ru
 
 # Glossary
 
-The exact meaning of the words used in this repository, its docs, the API and the replays. People and AI agents
-should use these words this way and no other; where two words name the same thing, the preferred one is first.
+The exact meaning of the words used in this repository, its docs, the API and the replays. People and AI
+agents should use these words this way and no other; where two words name the same thing, the preferred one
+is first.
 
-Terms marked **(landing)** are decided in `docs/informal/vision.md` but not yet fully in the code on `main`; the
-definition given is the decided one, and the entry says what the code does today. Numbers quoted here are the
-current values for orientation only; the source of truth is `rules/*.toml` (see `docs/generated/rules.md`).
+This file holds words, not numbers. Every number of the game is in [`rules/duel.toml`](../rules/duel.toml)
+(`ibc rules` prints them); every id and flag is in [`game/abi/src/lib.rs`](../game/abi/src/lib.rs).
 
-## Time inside a game
+## Turns and ticks
 
-**Tick.** One step of the simulation. Every living unit's bot runs once against the same start-of-tick snapshot
-and queues intents; then the engine resolves them all together (`docs/RULES.md`, "A tick"). Tick 0 is the draft.
-`MatchInfo.tick` counts from 0. A game ends by `max_ticks` at the latest.
+**Turn.** One step of a match. Both bots choose an action, then the engine plays both at once
+(`resolve.rs`, [RULES.md](RULES.md) "How a turn plays out"). Turns count from 0 (`State.turn`). A match lasts
+at most `max_turns` turns. "Turn" is also one bot's share of that step: from the moment the host resumes the
+bot until it calls `end_turn` or runs out of fuel. Duel has one robot a side, so the two meanings never
+differ. `Bot::turn` in the Rust SDK is one turn.
 
-**Turn.** One bot instance's share of a tick: from the moment the host resumes it until it calls `end_turn` or
-runs out of fuel. Each unit gets at most one turn per tick, in the turn order (teams alternate, and the unit
-slot that goes first rotates every tick). `Bot::turn` in the Rust SDK is one turn. Never use "turn" to mean a
-round or a tick.
+**Tick.** The platform's name for one step of any game (`ibc_game::Game::tick`). In Duel one tick is one
+turn, always. The word survives where the platform names things for every game: the replay format (a
+replay stores events "per tick"), the runner summary (`ticks`), `ibc run --max-ticks`, the job field
+`max_ticks`, and the line `ibc run` prints (`draw 0-0 in 20 ticks`). Use "turn" everywhere else, and write
+"tick" only when quoting one of those names.
 
-**Phase.** What a tick is for (`MatchInfo.phase`): draft, buy, action, planted, round end, match end
-(`PHASE_*`).
+**Frame.** The state of a match before a turn is played, as JSON (`report.rs`, [REPLAY.md](REPLAY.md)). A
+match of N turns has N + 1 frames: frame 0 is the start, frame N the end. Frame `t` also carries the turn
+that led to it (`last`).
 
-- **Draft phase.** Tick 0 only. Units pick a kit (`A_DRAFT`) and may write draft memory. Extra fuel
-  (`fuel_first_tick_mult`).
-- **Buy phase.** The first `buy_ticks` ticks of every round. Units stand at spawn and buy (`A_BUY`); purchases
-  apply at once. Extra fuel (`fuel_buy_mult`).
-- **Action phase.** The fighting part of a round, at most `round_ticks` ticks. Ends early when the round is
-  decided.
-- **Planted phase.** After a plant: the fuse burns for `fuse_ticks` unless the charge is defused.
-- **Round end.** A pause of `round_end_ticks` after a round is decided. Nothing moves or shoots.
+## The game
 
-**Round.** One buy phase, one action phase and, after a plant, a planted phase, ending with one team winning
-it: attackers by elimination or detonation, defenders by elimination before a plant, by defusing, or on the
-clock (`ROUND_WIN_*`). Rounds never draw.
+**Duel.** The game this repository puts on the platform: a deterministic 1v1 fighting game between two
+robots ([RULES.md](RULES.md)). Its code is under `game/`, with `sdk/`, `bots/`, `rules/` and `viewer/`.
+"A game" and "games" in the platform's sense are matches (below); say "Duel" for the title.
 
-**Half.** `rounds_per_half` rounds (6) with fixed sides. After the first half the teams swap sides and
-credits reset to `start_credits`.
+**Robot.** One fighter. Each bot controls one robot for the whole match. Robot 0 starts on the left, robot
+1 on the right.
 
-**Regulation.** The two halves. A game reaching `rounds_to_win` (7) rounds in regulation is won.
+**Arena.** The line of tiles the robots stand on, `arena_width` tiles wide. Duel has no maps: every match is
+played in the same arena.
 
-**Overtime pair.** When regulation ends level: two rounds, one with each team attacking, each starting with
-`overtime_credits`. A team that takes both rounds of a pair wins the game. At most `overtime_max_pairs` (3)
-pairs are played. Never call a single overtime round a "game".
+**Tile.** One position in the arena, numbered from 0 at the left wall (`pos`). Two robots never share a
+tile and never pass each other.
 
-**Tie-break.** What decides a game still level after the last overtime pair: rounds, then kills, then damage.
-If all three are level the game is **drawn**. A game cut off by `max_ticks` is drawn whatever the score.
+**Wall.** Each end of the arena. A robot's **own wall** is the one behind it: tile 0 for robot 0, the last
+tile for robot 1.
 
-## Games and the platform
+**Side.** Which robot a bot controls: 0 (left, forward is +1 tile) or 1 (right, forward is -1). `State.side`.
+Team A of a match plays side 0 and team B side 1. "Playing both sides" means running `A B` and `B A`.
 
-**Game** (also **match**). One map played to a result: first to `rounds_to_win` rounds, with overtime and
-tie-break as above. A game is a pure function of (patch, map, bot A, bot B, seed). "Match" is the engine's word
-(`ibc_engine::Match`, `ibc run`); "game" is the platform's (`games` in a series). They mean the same thing. A
-game never means several maps. The trait `ibc_game::Game` is one game as the platform drives it;
-`ibc_engine::Match` implements it (exported as `ibc_engine::Entry`). Not to be confused with **the game**
-(below), the title itself.
+**Forward / back.** Forward is one tile toward the opponent, back one tile toward your own wall. Both are
+actions and both are relative to the robot, never to the arena.
 
-**Scenario.** What a game is played in, as the text the platform hands the game (`MatchConfig::scenario`,
-`ibc_game::Game::new`). Here it is always a map; the platform says scenario because it does not parse it.
+**Distance.** Tiles between the two robots' positions (`State::distance`): 1 when they stand on adjacent
+tiles.
 
-**Series.** Several games between the same two submissions, one map each, distinct maps. The platform rates,
-lists and requests series (`GET series/{id}`). A ranked series has `IBC_RANKED_GAMES` games (default 3; the
-decided size is 3 to 5).
+**Range.** Attacks and feints reach one tile: a robot is **in range** when the distance is 1
+(`State::in_range`). Combat happens only in range, after movement.
 
-**Slot** (team slot). Which of the two seats a team takes in a game: **A** or **B** (`TEAM_A = 0`, `TEAM_B = 1`).
-Team A attacks first. Unit ids `0..n-1` are team A and `n..2n-1` team B. The word "slot" also appears, always
-qualified, as **unit slot** (`MatchInfo.unit_slot`, 0 to team size - 1, a unit's position within its team),
-**weapon slot** (0 primary, 1 sidearm) and **ability slot** (0 signature, 1 bought).
+**Room behind.** Free tiles between a robot and its own wall (`State::room_behind`). With no room behind, a
+robot is **against the wall**.
 
-**Side.** The role a team plays in a round: **attack** (`SIDE_ATTACK`, carries and plants the charge) or
-**defend** (`SIDE_DEFEND`). A team's side changes at half-time and every overtime round; its slot never changes
-within a game.
+**HP.** A robot's health, from `max_hp` down to 0.
 
-**Seed.** The 64-bit number that, with the patch, map and bots, fixes everything random in a game. Bots see its
-low 32 bits as `MatchInfo.seed_lo`.
+**Energy.** What a robot pays its actions with, from `max_energy` down to 0.
 
-**Team.** In a game, the 3 to 5 units on one slot (the map sets the size). On the platform, a group of 1 to 4
-people who share submissions and a rating, joined by a join code.
+**Regen.** The energy a robot that is not rebooting regains at the end of every turn (`energy_regen`), up
+to `max_energy`.
 
-**Unit.** One body on the map, run by its own bot instance for the whole game.
+### Actions
 
-**Bot.** The program a team writes. A **bot instance** is one copy of it running for one unit.
+**Action.** What a robot does in one turn: one of eight, by id (`A_*`): idle, attack, block, feint, charged
+attack, charged feint, forward, back. A bot chooses one with `act`; the last call of a turn counts, and a
+bot that does not call it idles.
 
-**Submission.** One uploaded, validated bot (a `wasm32-wasip1` module) of a team. Every submission is kept; the
-archive is private to the team.
+**Idle.** Do nothing. Free.
 
-**Live submission.** The one submission per team that ranked games, other teams' scrims and tournaments use.
-The team chooses it among its submissions; it cannot be unset once set.
+**Attack.** Hits a robot in range unless it blocks.
 
-**Ladder.** The ranking of all teams by rating (`GET ladder`).
+**Block.** Stops an attack. Free when it stops one; when it stops none it **fails** and costs
+`block_fail_cost` energy.
 
-**Rating.** A team's skill estimate, updated from ranked games. A new team starts at 1500.
+**Feint.** Hits a robot in range that blocks. Against anything else it does nothing.
+
+**Charged.** The stronger form of an attack or a feint: `charged_attack`, `charged_feint`. It costs more,
+does more damage, and beats the plain form of the same action. Against everything else it behaves as the
+plain form.
+
+**Move.** Forward or back. Free. A move into a wall or onto the other robot does not happen
+(`move_blocked`).
+
+**Strike.** An attack or a feint, plain or charged.
+
+**Unaffordable.** An action that costs more energy than the robot has. The robot idles instead, with no
+other penalty (outcome `unaffordable`).
+
+### What happens
+
+**Outcome.** What happened to one robot in one turn: a set of flag bits (`O_*`, [ABI.md](ABI.md) "Outcome
+flags"). A frame, a `TurnRecord` and `last_outcome` carry one per robot.
+
+**Hit.** A robot is hit when a strike lands on it: it loses HP (the damage of the strike, `damage[action]`)
+and is knocked back. The striker's outcome is `landed`, the target's `hit`.
+
+**Knockback.** A robot that is hit is pushed one tile back, unless its own wall is directly behind it
+(`knocked_back`). A robot against the wall stays in range.
+
+**Blocked.** A block stopped an attack: `blocked` for the blocker, `was_blocked` for the attacker.
+
+**Whiff.** A strike that hit nothing (`whiffed`): any strike out of range, a feint against anything but a
+block (a charged feint also lands on a plain feint), or a plain strike that lost to the charged form of the
+same action. Its cost is still paid. **Whiff punishing** is making the
+opponent whiff (usually by stepping out of range) and striking while it has spent the energy.
+
+**Clash.** Both robots strike in range on the same turn. Attack against attack (both plain or both charged)
+hits both; a charged strike against the plain form of the same action hits only the plain striker; an
+attack against a feint hits the feinter.
+
+**Rebooting.** A robot whose energy reaches 0 at the end of a turn starts a reboot (`reboot_start`): it
+loses the next `reboot_turns` turns (`rebooting`), then has `reboot_energy`. It can be hit and knocked back
+like any other robot. `RobotInfo.reboot` is the number of turns it still loses. "Stun" means the same; say
+rebooting.
+
+**KO** (knockout). A robot at 0 HP (`ko`). The match ends that turn.
+
+**Turn limit.** `max_turns`. A match still running after its last turn ends on the turn limit.
+
+**End.** How a match ended (`game.end` in the summary): `ko`, `double_ko` (both reached 0 HP on the same
+turn), `turn_limit`, or `unfinished` (stopped early with `--max-ticks`).
+
+**Winner.** After a KO, the robot still standing; after the turn limit, the robot with more HP. A double KO
+or equal HP is a **draw**.
+
+**Score.** Each robot's HP at the end (`Game::score`). It is the `score` of a match result, of a summary and
+of a job, and what a tournament sums when a pairing is level on games won.
+
+## Bots and their limits
+
+**Bot.** The program a team writes: a `wasm32-wasip1` module that controls one robot for one match. It is
+written in Rust, C++ or Python with the SDK of that language.
+
+**Fuel.** The compute budget of a turn: WebAssembly instructions counted by Wasmtime, plus a price for each
+host call (`FUEL_*`). Each bot gets `fuel_per_turn` times its language's multiplier every turn. Unused fuel
+is lost. A bot that runs out is paused where it is and resumes next turn (**out of fuel**); its robot idles
+that turn unless it had already chosen an action.
+
+**Language.** What a bot is written in, as the `ibc.language` section `ibc build` writes into the module. A
+`[[language]]` row of the rules multiplies fuel and memory for it (`fuel_milli`, `memory_milli`); a language
+with no row gets `default`. Python runs inside the bot's own wasm on an interpreter, so its row allows more.
+
+**Stack limit.** `stack_limit`, the deepest call stack a bot may build, in **stack units**: each call that
+has not returned costs its function's parameters + locals + largest operand stack height + 2. Counted in the
+module by the runner, so it is the same on every CPU.
+
+**Fault** (crash). A bot that traps, exceeds its memory or stack limit, or returns from `_start` has
+faulted. Its robot idles for the rest of the match, and the match goes on. A replay records a `Fault`
+event; the summary counts `faults`.
+
+**Log.** What a bot writes with `ibc::log`, stdout or stderr. Private to its team (`team-a.log`,
+`team-b.log`, `ibc replay records`).
+
+## Matches and the platform
+
+**Match** (also **game**). One Duel fight played to its end. A match is a pure function of (engine version,
+ruleset, bot A, bot B, seed). "Match" is the engine's word (`ibc_engine::Match`, `ibc run`); "game" is the
+platform's (the `games` of a series, `IBC_RANKED_GAMES`). They mean the same thing. The trait
+`ibc_game::Game` is one match as the platform drives it; `ibc_engine::Match` implements it (exported as
+`ibc_engine::Entry`).
+
+**Team** (slot). On the platform, a group of 1 to 4 people who share submissions and a rating, joined by a
+join code. In a match, one of the two seats, **A** or **B**: team A plays side 0 (robot 0), team B side 1.
+
+**Seed.** The 64-bit number that, with the patch and the bots, fixes a match. The game itself draws nothing
+at random: the seed only seeds the random numbers each bot can ask for, separately per robot. Bots that
+never ask play the same match under every seed.
+
+**Scenario.** What a match is played in, as text the platform hands the game (`MatchConfig::scenario`,
+`ibc_game::Game::new`). Duel has none: its scenario is always the empty text, whose hash is 0. Platform
+features about maps (the map pool, map pickers, `ibc maps pull`) exist for games that have them; for Duel the
+coordinator runs with `--scenarios none` (`IBC_SCENARIOS=none`).
+
+**Series.** Several matches between the same two submissions. The platform rates, lists and requests series
+(`GET series/{id}`). Without maps, the matches of a series differ by seed and by side: the A/B slot alternates
+match by match from a coin flip on the series id. A ranked series has `IBC_RANKED_GAMES` matches (default
+3).
+
+**Submission.** One uploaded, validated bot of a team. Every submission is kept; the archive is private to
+the team.
+
+**Live submission.** The one submission per team that ranked matches, other teams' scrims and tournaments
+use. The team chooses it among its submissions; it cannot be unset once set.
+
+**Ranked.** A series the platform schedules itself between live submissions, which changes ratings.
+
+**Scrim** (unranked series). A series a team requests against another team, from a daily quota. It does not
+change ratings. It uses the opponent's live submission, or exactly the submission they fielded in an earlier
+series against you.
+
+**Ladder.** The ranking of all teams by rating (`GET ladder`, `ibc ladder`).
+
+**Rating.** A team's skill estimate, updated from ranked series. A new team starts at 1500.
 
 **Placement.** The first few ranked series of a new live submission, played back to back as soon as it goes
 live, so its rating is near its place within minutes. While placing, a team is **provisional**: the ladder
@@ -116,137 +223,73 @@ shows its rating but no tier.
 **Tier.** The label for a rating band: Iron, Bronze, Silver, Gold, Platinum, Diamond, Ascendant, Immortal,
 Radiant. Display only; matchmaking ignores it.
 
-**Ranked.** A series the platform schedules itself between live submissions, which changes ratings.
+**Series cap.** The most ranked series a team starts per cap window. A team at its cap can still be drawn as
+an opponent, a few series past it, when everyone near its rating is capped too.
 
-**Series cap.** The most ranked series a team starts per cap window (5 per 15 minutes). A team at its cap can
-still be drawn as an opponent, a few series past it, when everyone near its rating is capped too.
-
-**Scrim** (unranked series). A series a team requests against another team, from a daily quota. It does not
-change ratings. It uses the opponent's live submission, or exactly the submission they fielded in an earlier
-series against you.
+**Round.** Only a platform word: one pass of the ranked scheduler (a **scheduler round**, every
+`IBC_RANKED_INTERVAL_SECS`), or one stage of a bracket (a **tournament round**). A Duel match has turns,
+not rounds.
 
 **Tournament.** A bracket (single or double elimination) run by the organisers on submissions locked at a
-set time, seeded from the ladder, on maps hidden until the organisers reveal them (or on no map, where games
-are played without maps).
+set time, seeded from the ladder. Without maps, each pairing plays an odd number of matches.
 
-**Pairing.** One bracket match-up in a tournament round: two teams play every tournament map, one game each
-(where games are played without maps, the tournament's odd number of games).
-**decided_by** records how the pairing was won: `games` (more games won), `score` (games level, the larger
-game `score` summed over its games: rounds won, overtime included), or `seed` (both level, the higher seed
+**Pairing.** One bracket match-up in a tournament round: two teams play the tournament's matches.
+**decided_by** records how the pairing was won: `games` (more matches won), `score` (matches level, the
+larger score summed over its matches: for Duel, the HP left), or `seed` (both level, the higher seed
 advanced; flagged for the organisers). `null` while unfinished.
+
+**Worker.** A machine process (`ibc-worker`) that leases match jobs from the coordinator and plays them with
+`ibc` ([JOBS.md](JOBS.md)). **Trusted** workers give final results and spot-check untrusted ones.
+
+**Coordinator.** The one always-on service (`ibc-coordinator`): API, job queue, ranked scheduler, ladder,
+tournaments, and the web front end and viewer it serves.
+
+**Replay.** A `.ibcr` file: everything needed to re-simulate a match without the bots, with the state hash
+after every turn, plus each team's private records ([REPLAY.md](REPLAY.md)). **Verifying** a replay
+re-simulates it and compares every hash (`ibc replay verify`).
+
+**Summary.** `summary.json`: the result of a match and its statistics, written next to the replay
+([REPLAY.md](REPLAY.md) "Match summary").
 
 ## The code
 
-**Platform.** The competition platform: the site and services where teams submit bots and games are played
-("on the platform", above). In the code, the part of it that serves any bot game and names none: the crates
-under `platform/` (the bot runner, replays, the coordinator, the worker, ratings, the seam `ibc-game` and the
-test game). It meets a game only through `ibc_game::Game` and, outside a game, `ibc_game::GameInfo`. A
-platform crate depends on platform crates only (`cargo xtask deps`).
+**Platform.** The competition platform: the site and services where teams submit bots and matches are
+played. In the code, the part of it that serves any bot game and names none: the crates under `platform/`
+(the bot runner, replays, the coordinator, the worker, ratings, the seam `ibc-game` and the test game). It
+meets a game only through `ibc_game::Game` and, outside a game, `ibc_game::GameInfo`. A platform crate
+depends on platform crates only (`cargo xtask deps`).
 
-**The game** (the title). The game this repository puts on the platform, the shooter: the crates under `game/`
-(engine, bot ABI, native harness, tools, the CLI's game module `game/cli`), with `sdk/`, `bots/`, `maps/` and
-`rules/`. "A game" and "games" are always played games (**Game**, above); where "the game" could be read as
-one of them, say "the shooter". A fork replaces it (`docs/FORKING.md`).
-
-**Binding** (app). A crate that puts the game on the platform and so depends on both: the binaries under `apps/`
-(`ibc`, and `ibc-coordinator` in package `ibc-server`) and `xtask`. Which game they link is the one line
-`the-game` in the root `Cargo.toml`.
+**Binding** (app). A crate that puts the game on the platform and so depends on both: the binaries under
+`apps/` (`ibc`, and `ibc-coordinator` in package `ibc-server`) and `xtask`. Which game they link is the one
+line `the-game` in the root `Cargo.toml`.
 
 **Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
-platform's own tests play so that they need no real game. It is never played on a ladder; it is also the worked
-example of what a game must provide.
+platform's own tests play so that they need no real game. It is never played on a ladder.
+
+**Workspace.** A participant's directory made by `ibc init`: the SDK under `.ibc/`, these docs under
+`docs/`, the rules under `rules/`, bots under `bots/` and `ibc.toml`.
 
 ## Versions
 
 **Engine version.** `version` in the root `Cargo.toml` (`ibc_engine::ENGINE_VERSION`). Names the mechanics.
 
-**Ruleset hash.** 16 hex digits hashed from every number of the parsed `rules/*.toml` (`Ruleset::hash`). Changes
+**Ruleset.** Every tunable number of the game, parsed from `rules/duel.toml` (`ibc_engine::Ruleset`). A
+replay carries its text as one rules source named `duel`.
+
+**Ruleset hash.** 16 hex digits hashed from every number of the parsed ruleset (`Ruleset::hash`). Changes
 with any balance change, not with comments or formatting.
 
-**Patch.** The identity a game is played under: engine version, ruleset hash, Wasmtime version and ABI version
-(`ibc version --json`, `docs/release.md`). Two binaries with the same patch play every game identically. Do not
-use "patch" for a code change in general.
+**Patch.** The identity a match is played under: engine version, ruleset hash, Wasmtime version and ABI
+version (`ibc version --json`, [release.md](release.md)). Two binaries with the same patch play every match
+identically. Do not use "patch" for a code change in general.
 
-**ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do (`docs/ABI.md`). Grows only by addition.
-
-## Kits, equipment and abilities
-
-**Kit.** What a unit drafts: base health, speed and exactly two ability slots (`T_KIT`, `KitRules`). Kit 0 is
-played by a unit that never drafts. Kits are unique within a team, not across teams, and one unit drafts for the
-whole team (`A_DRAFT_FOR`).
-
-**Signature ability.** Ability slot 0 of a kit. Free: it is refilled to one charge at the start of every round.
-
-**Bought ability.** Ability slot 1 of a kit. Its charges are bought in the buy phase (`ITEM_KIND_ABILITY_CHARGE`;
-the charge costs the item's price plus the ability's).
-
-**Ability charge.** One use of an ability. A unit holds at most one charge per ability (`max_charges` is 1 for
-every ability); unused charges carry over to the next round.
-
-**The charge** (objective). The bomb the attackers carry, plant on a site and the defenders defuse
-(`DROP_CHARGE`, `S_HAS_CHARGE`). Not to be confused with an ability charge: say "the charge" for the bomb and
-"ability charge" for the other.
-
-**Plant / defuse / detonation.** Planting takes `plant_ticks` on a site; defusing takes `defuse_ticks`
-(`defuse_kit_ticks` with a **defuse kit**). Detonation is the fuse running out, and wins the round for the
-attackers.
-
-**Credits.** Money, per unit, capped at `max_credits`, spent in the buy phase.
-
-**Armour.** Points bought in the shop; absorbs `armor_absorb_pct` of each hit until used up. At 100 it is plain
-extra health: a hit takes armour first, point for point, then hp.
-
-## What a bot can know and spend
-
-**Fuel.** The compute budget of a turn: WebAssembly instructions counted by Wasmtime plus a charge per host call
-(`FUEL_*`; `log`, `fuel_remaining` and `end_turn` are free). Each unit gets `fuel_per_tick` per tick, times
-`fuel_first_tick_mult` on the draft tick and `fuel_buy_mult` in the buy phase. Unused fuel is lost; a bot that
-runs out is paused and resumes next tick.
-
-**Stack limit.** `stack_limit`, the deepest call stack a bot may build, in **stack units**: each call that has
-not returned costs its function's parameters + locals + largest operand stack height + 2. Going deeper traps
-(a fault). Counted in the module by the runner, so it is the same on every CPU (`docs/RULES.md`).
-
-**Fog.** The host lists only what the caller may perceive: `T_ENEMIES`, `T_PROJECTILES`, `T_EFFECTS`, `T_DROPS`.
-Teammates are always known. Vision and heard sounds are shared by the whole team. Events follow fog too: a team sees
-an event only where it can see, except kills, plant, defuse, detonation and round end, which both teams always
-get, without the position when it is not known (`POS_HIDDEN`).
-
-**Vision.** A unit sees an enemy within `vision_range`, inside its cone (`facing ± fov_half`), with a clear
-line; within `sense_radius` the cone does not matter.
-
-**Sound.** What a unit hears (`T_SOUNDS`, `SOUND_*`): running footsteps, shots, plant and defuse starts,
-abilities and decoys, within their radius and through walls, at a position snapped to the tile centre. Walking
-(speed at most `walk_speed`) is silent.
-
-**Team memory.** `MEM_TEAM`, `team_mem_bytes` (64) shared by a team, readable and writable by every teammate. A
-teammate running later in the same tick sees a write. It is wiped at the start of every round and writable only in
-action phases.
-
-**Draft memory.** `MEM_DRAFT`, `draft_mem_bytes` (1024), written during the draft, read-only afterwards.
-
-**Buy memory.** `MEM_BUY`, `buy_mem_bytes`, a memory scope like draft memory for the buy phase, smaller,
-wiped every round and writable only in the buy phase.
-
-**Unsteadiness.** A per-unit value that builds up with movement speed each tick and decays while the unit stands
-still, like recoil. A weapon's startup (wind-up) grows with it, so moving costs time before a shot, never
-accuracy.
-
-**Brace.** The state after a completed startup in which a unit keeps firing at the weapon's normal rate. Moving,
-a tick without firing, reloading, swapping weapon or starting an ability breaks it; turning does not.
-
-**Recoil.** Heat added by each shot (`recoil_per_shot`), recovering on ticks without a shot. It widens the
-pellet fan.
-
-**Intent.** What `act` queues. It is validated at once but resolves with everyone else's when the tick is
-stepped. One move, one facing and one primary action per tick.
+**ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). Grows only by
+addition.
 
 ## Keeping this file honest
 
-Each entry was checked against the code on `main` when written. When a **(landing)** feature lands, drop the
-marker and the "today" note in the same change. When a feature is dropped, remove its entry here and add a line
-to `docs/DEPRECATED.md`. The generated pages (`docs/generated/`, `cargo xtask docs`) hold every number and id;
-this file holds only words.
+Each entry was checked against the code when written. When a word changes meaning in the code, change it
+here in the same commit; when a thing is removed, remove its entry.
 
 ---
 
@@ -258,8 +301,8 @@ Two robots fight on a line of tiles. Every turn each bot picks one action; both 
 time. A robot wins by taking the other's HP to 0, or by having more HP when the turns run out.
 
 Every number (arena size, HP, energy, costs, damage, turn limit) is in [`rules/duel.toml`](../rules/duel.toml)
-and a bot can read all of them at run time. This page gives the rules; that file gives the values. The rules
-are implemented in one place, [`game/engine/src/resolve.rs`](../game/engine/src/resolve.rs).
+and a bot can read all of them at run time; `ibc rules` prints them. This page gives the rules; that file
+gives the values. The rules are implemented in one place, `game/engine/src/resolve.rs` in the repository.
 
 ## The arena
 
@@ -276,7 +319,7 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
 |---|---|
 | HP | Starts at the maximum. At 0 the robot is knocked out. |
 | Energy | Starts at the maximum. Actions cost energy; a robot regains some at the end of every turn, up to the maximum. |
-| Rebooting | A robot whose energy reaches 0 reboots: it loses its next turns (two, by default), then comes back with its energy refilled. |
+| Rebooting | A robot whose energy reaches 0 reboots: it loses its next few turns (`reboot_turns`), then comes back with part of its energy (`reboot_energy`). |
 
 ## Actions
 
@@ -293,8 +336,9 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
 
 ## How a turn plays out
 
-1. **Energy.** A rebooting robot does nothing this turn. A robot that chose an action it cannot pay for
-   idles instead, with no other penalty. Otherwise the robot pays the cost.
+1. **Energy.** A rebooting robot does nothing this turn. A robot that chose an action that costs more
+   than its energy idles instead, with no other penalty. Otherwise the robot pays the cost; an action that
+   costs exactly what the robot has is allowed and leaves it at 0.
 2. **Movement.** Steps back happen first, then steps forward. A robot cannot step into a wall or onto the
    other robot. If both step forward onto the same tile, the robot nearer its own wall gets it and the other
    stays; if they are equally far from their walls, neither moves.
@@ -310,12 +354,14 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
    feint: the plain feinter is hit. Charged against charged is the same as plain against plain. A block
    stops a charged attack like any other, and an attack beats a charged feint like any other.
 
-   A block **fails** when it stops no attack, and then costs energy. Out of range, attacks and feints miss
-   (their cost is still paid) and a block fails.
+   A block **fails** when it stops no attack, and then costs energy (at most what the robot has left). Out
+   of range, attacks and feints miss (their cost is still paid) and a block fails.
 4. **Damage and knockback.** A robot that is hit loses HP and is pushed one tile back. With its own wall
-   directly behind it, it is not pushed, so its opponent is still in range next turn.
-5. **Energy again.** A robot whose energy is now 0 starts rebooting. A robot whose reboot just ended has its
-   energy refilled. Every other robot regains energy.
+   directly behind it, it is not pushed, so its opponent is still in range next turn. Knockback comes after
+   movement: a robot that steps forward into range and is hit ends the turn where it started.
+5. **Energy again.** A robot whose energy is now 0 starts rebooting (it does not regain energy this turn).
+   A robot whose reboot just ended comes back with `reboot_energy`. Every other robot regains energy, up to
+   the maximum.
 
 A rebooting robot can be hit and knocked back like any other.
 
@@ -361,9 +407,9 @@ length on success, a negative error code otherwise. Fuel is charged before the c
 
 | Import | Fuel | |
 |---|---|---|
-| `end_turn()` | | Finish this turn. Returns when the next turn starts. |
-| `fuel_remaining() -> i64` | | Fuel left this turn. |
-| `log(ptr, len) -> i32` | | Append bytes to this robot's log. |
+| `end_turn()` | free | Finish this turn. Returns when the next turn starts. |
+| `fuel_remaining() -> i64` | free | Fuel left this turn. |
+| `log(ptr, len) -> i32` | free | Append bytes to this robot's log. |
 | `state(ptr, cap) -> i32` | 200 | Write a `State` record. |
 | `history(turn, ptr, cap) -> i32` | 200 | Write the `TurnRecord` of a finished turn (`0 .. state.turn - 1`). |
 | `rules(ptr, cap) -> i32` | 200 | Write the `Rules` record. |
@@ -377,7 +423,7 @@ shorter record reads the part it knows.
 | `OK` | 0 | |
 | `ERR_BAD_ARG` | -1 | An unknown action, or a turn that has not been played. |
 | `ERR_BAD_PTR` | -2 | The pointer and length are not inside the bot's memory. |
-| `ERR_NOT_ALLOWED` | -3 | The robot is rebooting, or the match is over. |
+| `ERR_NOT_ALLOWED` | -3 | The robot is rebooting, the match is over, or it has already called `act` 4 times this turn. |
 
 ## Actions
 
@@ -409,8 +455,8 @@ Records are sequences of little-endian `i32`.
 **`TurnRecord`**: `turn`, `my_action`, `opponent_action`, `my_outcome`, `opponent_outcome`, `my_damage`,
 `opponent_damage`, `my_pos`, `opponent_pos`.
 
-- The actions are what each robot chose. If the action did not happen, the outcome says why (`rebooting`,
-  `unaffordable`).
+- The actions are what each robot chose (idle if its bot never called `act`). If the action did not
+  happen, the outcome says why (`rebooting`, `unaffordable`).
 - Damage is what each robot took. Positions are after the turn.
 
 **`Rules`**: `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`,
@@ -465,7 +511,7 @@ A bot may import the usual `wasi_snapshot_preview1` functions a standard library
 
 # Ruleset reference
 
-Ruleset hash `943abf840e7a744d`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
+Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
 
 ## Actions
 
@@ -496,9 +542,9 @@ Ruleset hash `943abf840e7a744d`. Every number as the engine loads it. Bots read 
 | --- | --- | --- |
 | `max_hp` | 100 |  |
 | `max_energy` | 100 |  |
-| `energy_regen` | 6 | Energy a robot that is not rebooting regains at the end of every turn. |
+| `energy_regen` | 5 | Energy a robot that is not rebooting regains at the end of every turn. |
 | `reboot_turns` | 2 | Turns a robot loses when its energy reaches 0. |
-| `reboot_energy` | 100 | Energy a robot has when its reboot ends. |
+| `reboot_energy` | 50 | Energy a robot has when its reboot ends. |
 
 ## Match
 
@@ -526,6 +572,7 @@ Ruleset hash `943abf840e7a744d`. Every number as the engine loads it. Bots read 
 | --- | --- | --- | --- |
 | `cpp` | x1 | x1 | 16777216 |
 | `default` | x1 | x1 | 16777216 |
+| `python` | x10 | x2 | 33554432 |
 | `rust` | x1 | x1 | 16777216 |
 
 A bot's language is the `ibc.language` section `ibc build` writes; a module of a language with no row gets the `default` row. The fuel multiplier scales `fuel_per_turn` and the memory multiplier `memory_bytes`.
@@ -557,7 +604,7 @@ Records are `#[repr(C)]` structs of `i32` only, written little-endian into the b
 | `state(ptr, cap) -> i32` | `FUEL_STATE` | write a `State`, return its length |
 | `history(turn, ptr, cap) -> i32` | `FUEL_HISTORY` | write the `TurnRecord` of a finished turn |
 | `rules(ptr, cap) -> i32` | `FUEL_RULES` | write the `Rules` of this match |
-| `act(action) -> i32` | `FUEL_ACT` | choose this turn's action (`A_*`); the last call of a turn counts |
+| `act(action) -> i32` | `FUEL_ACT` | choose this turn's action (`A_*`); the last accepted call of a turn counts |
 
 A record call writes at most `cap` bytes: a bot built against a shorter, older record reads the prefix it
 knows. Changes to this file are additive: new fields go at the end of a record, new ids after the last.
@@ -580,7 +627,7 @@ What every host call returns on failure; `OK` or a length on success.
 | `OK` | `0` | `i32` |  |
 | `ERR_BAD_ARG` | `-1` | `i32` | An argument is out of range: an unknown action, a turn that has not been played. |
 | `ERR_BAD_PTR` | `-2` | `i32` | A pointer and length that are not inside the bot's memory. |
-| `ERR_NOT_ALLOWED` | `-3` | `i32` | The robot cannot do this now: it is rebooting, or its bot has faulted. |
+| `ERR_NOT_ALLOWED` | `-3` | `i32` | The robot cannot do this now: it is rebooting, the match is over, or it has already called `act` `MAX_ACTS_PER_TURN` times this turn. |
 
 ### Actions
 
@@ -631,8 +678,14 @@ Charged on top of the WebAssembly instructions the call itself runs.
 | `FUEL_HISTORY` | `200` | `u64` |  |
 | `FUEL_RULES` | `200` | `u64` |  |
 | `FUEL_ACT` | `100` | `u64` |  |
-| `FUEL_IOV` | `100` | `u64` | Per iovec of a WASI `fd_write`, and per 8 bytes of a WASI `random_get`. |
-| `FUEL_RANDOM` | `50` | `u64` |  |
+| `FUEL_IOV` | `100` | `u64` | Per iovec of a WASI `fd_write`. |
+| `FUEL_RANDOM` | `50` | `u64` | Per 8 bytes of a WASI `random_get`. |
+
+### Other constants
+
+| Name | Value | Type | Meaning |
+| --- | --- | --- | --- |
+| `MAX_ACTS_PER_TURN` | `4` | `i32` | Most `act` calls a robot may make in one turn; later ones return `ERR_NOT_ALLOWED`. A replay records every accepted call, so this bounds what a bot can add to it. |
 
 ## Host calls
 
@@ -730,41 +783,96 @@ Every number of the game, as `rules/duel.toml` sets it. Costs and damage are ind
 
 # Writing a bot
 
-You write a bot that fights another bot in [Duel](RULES.md). This page takes you from nothing to a fight you
-can watch in a few minutes.
+You write a bot that fights another bot in [Duel](RULES.md): two robots on a line of tiles, one action
+each per turn, both played at once. This page takes you from nothing to a bot you can measure and submit,
+in the order a short contest needs it.
+
+| Time | What you do | Section |
+|---|---|---|
+| First 10 minutes | install, make a workspace, play your first match | [Set up](#set-up), [The loop](#the-loop) |
+| Next 20 minutes | read the rules and a replay, change the starter | [Reading a match](#reading-a-match), [Strategy](#strategy) |
+| From then on | compare versions fairly, submit, scrim | [Comparing bots](#comparing-bots), [Submitting](#submitting) |
 
 ## Set up
 
-Install `ibc` and the Rust toolchain with the `wasm32-wasip1` target (`rustup target add wasm32-wasip1`).
-Then make a workspace:
+1. Install `ibc` (the organisers say how: a release archive or `pip install imperial-battlecode`) and the
+   toolchain for your language:
 
-```
-ibc init my-workspace
-cd my-workspace
-```
+   | Language | You need | Guide |
+   |---|---|---|
+   | Rust | Rust with the wasm target: `rustup target add wasm32-wasip1` | [SDK-RUST.md](SDK-RUST.md) (`sdk/rust/README.md` in the repository) |
+   | C++ | wasi-sdk: `ibc toolchain install` downloads the pinned release | [SDK-CPP.md](SDK-CPP.md) (`sdk/cpp/README.md` in the repository) |
+   | Python | nothing beyond `ibc`: the interpreter runs inside the bot | `SDK-PYTHON.md`, once Python support is in your `ibc` |
 
-`ibc init` writes the SDK (under `.ibc/`), these docs (under `docs/`), the rules (`rules/duel.toml`) and a
-starter bot, `bots/starter`.
+2. Make a workspace and go into it:
+
+   ```
+   ibc init my-workspace
+   cd my-workspace
+   ```
+
+   `ibc init` writes the SDK (under `.ibc/`), these docs (under `docs/`), the rules (`rules/duel.toml`), a
+   starter bot (`bots/starter`) and `ibc.toml`. `ibc init --lang cpp` makes the starter a C++ bot. Run
+   `ibc init` again after updating `ibc`: it refreshes `.ibc/`, `docs/` and `rules/` and leaves your bots
+   alone.
 
 ## The loop
 
 ```
 ibc build bots/starter                      # compile the bot to WebAssembly
 ibc run bots/starter bots/starter --seed 1  # play a match; prints the result
-ibc view out/run/replay.ibcr                # watch it in the browser
+ibc new mine                                # a second bot to change, in bots/mine
+ibc new rival --template example            # a reference bot that blocks and counters
 ```
+
+`ibc run` builds the bots it is given if they are out of date. It prints one line. Two starters knock each
+other out on the same turn (`draw 0-0 in 14 ticks`); `ibc run bots/starter bots/rival --seed 3` prints:
+
+```
+A (starter) wins 30-0 in 47 ticks | seed 3 | replay out/run/replay.ibcr sha256 ...
+```
+
+Team A is the first bot and plays the left robot, team B the second. The numbers are each robot's HP at the
+end (the score). One tick is one turn. `ibc run BOT` alone plays BOT against the `opponent` of `ibc.toml`
+(the starter at first). `-o DIR` writes somewhere other than `out/run/`.
+
+A match is deterministic: the same bots and seed always give the same result. Running it again tells you
+nothing new. To learn something, change the seed, the opponent, or the side (`ibc run A B` and `ibc run B A`).
+
+## Reading a match
+
+`ibc report` is the quickest way to read a match. It re-simulates a replay (`out/run/replay.ibcr` when
+given none) and prints every turn: both robots' actions, what came of them, damage, positions, HP, energy
+and fuel; then who won, how, and per robot how often it chose each action and what happened to it.
+`--perspective a` (or `b`) prints it as `me` and `opponent`, `--turns 40..60` prints only those turns (both
+included), and `--json` prints one JSON object for scripts and coding agents. `ibc rules` prints every number
+of the game, and `ibc view out/run/replay.ibcr` plays the match in your browser.
+
 
 `ibc run` writes into `out/run/`:
 
-| File | |
+| File | What it holds |
 |---|---|
 | `summary.json` | who won, each robot's HP, how often each robot chose each action and what came of it, fuel used |
-| `replay.ibcr` | the whole match; `ibc view` plays it, `ibc replay dump` prints one JSON object per turn |
+| `replay.ibcr` | the whole match; `ibc report` prints it as a table, `ibc view` plays it, `ibc replay dump` prints one JSON object per turn |
 | `team-a.log`, `team-b.log` | what each bot logged |
 
-Make a second bot to fight (`ibc new rival`), change one, and run again. A match is deterministic: the same
-bots and seed always give the same result, so to learn something new change the seed, the opponent, or the
-side (`ibc run A B` and `ibc run B A`).
+Start with `summary.json`. Its `game` part says how the match ended (`end`: `ko`, `double_ko`, `turn_limit`)
+and, per robot, the count of each action and of each outcome: `landed`, `hit`, `blocked`, `was_blocked`,
+`whiffed`, `block_failed`, `unaffordable`, `reboots`, `turns_rebooting` and more. Questions it answers:
+
+- Many `whiffed`: you strike out of range, or feint into things that are not blocks.
+- Many `block_failed`: you block when no attack comes, and pay for it.
+- Many `unaffordable` or `reboots`: you run out of energy. Every one of those turns is free for the
+  opponent.
+- `hit` far above `landed`: the opponent reads you. Look at what you chose just before.
+
+Then read the turns. `ibc replay dump out/run/replay.ibcr` prints one JSON line per turn: both robots'
+position, HP, energy and reboot state, and in `last` the actions both chose and the outcome flags of each
+(numbers; `ibc rules` lists their names in order). [ABI.md](ABI.md) explains every field and flag. Log from
+your bot to see why it chose what it chose: `ibc::log!("energy {}", state.me.energy)` in Rust; the line goes
+to `team-a.log` or `team-b.log`. `ibc view out/run/replay.ibcr` serves the replay viewer in your browser
+when your `ibc` ships one.
 
 ## A bot
 
@@ -784,40 +892,115 @@ impl Bot for Player {
         if !state.in_range() {
             return Action::Forward;
         }
-        Action::Attack
+        if state.me.energy > Action::Attack.cost(&self.rules) {
+            Action::Attack
+        } else {
+            Action::Idle
+        }
     }
 }
 ```
 
 `turn` is called once per turn and returns what your robot does. `state` has both robots' position, HP,
-energy and last action. `ibc::history(turn)` gives what both robots chose on any earlier turn, which is how a
-bot learns its opponent's habits. `ibc::random_below(n)` gives random numbers that replay exactly.
-[SDK-RUST.md](SDK-RUST.md) and [SDK-CPP.md](SDK-CPP.md) list everything.
+energy, reboot state and last action and outcome. `ibc::history(turn)` gives what both robots chose on any
+earlier turn and what came of it, which is how a bot learns its opponent's habits. `ibc::random_below(n)`
+gives random numbers that replay exactly and change with the seed. Your bot value lives for the whole match,
+so anything you store in it is still there next turn. The SDK pages list everything, for each language.
 
-Your bot value lives for the whole match, so anything you store in it is still there next turn.
+## Strategy
 
-## Things to try
+This section explains how the game works. It does not give you a winning bot.
 
-- Block when the opponent tends to attack, feint when it tends to block, attack when it tends to feint.
-- Step back as the opponent attacks: the attack misses and still costs it energy.
-- Keep off your own wall. A robot against its wall is not knocked back, so it stays in range.
-- Watch energy: an action you cannot pay for is a wasted turn, and reaching 0 costs you two.
+**The triangle.** In range, three actions beat each other in a circle: block beats attack, feint beats
+block, attack beats feint. Against a bot that always does the same thing, the answer is obvious and wins
+every exchange. That is why a good bot is hard to predict and why it watches what the opponent does.
+
+**Mixing.** If you choose by a fixed rule, a bot that reads `history` will find the rule and answer it.
+Choosing at random with the right weights cannot be exploited this way. This is the mixed strategy of
+rock-paper-scissors in game theory. The weights should depend on what each choice costs and gains: the
+actions do not cost the same or do the same damage, so the best mix is not one third each. Work it out from
+`rules/duel.toml`, or measure it. Then lean away from that mix, a little, toward what beats the opponent's
+habits, and keep enough randomness that the opponent cannot do the same to you.
+
+**Reading history.** Count what the opponent did in situations like the current one: at this distance,
+with this much energy, after it was hit, after it was blocked. A bot that repeats itself after a given event
+is easy to read. Make sure yours is not.
+
+**Charged actions.** A charged attack beats a plain attack, and a charged feint a plain feint. They cost more
+and lose to the same things as the plain form. They pay off when you expect the opponent to choose the plain
+form of the same action.
+
+**Spacing.** A strike only connects at distance 1, and movement happens before combat. If you step back as
+the opponent strikes, its strike whiffs and its energy is gone. Stepping forward into range is risky for the
+same reason: you arrive and the opponent's strike lands on you.
+
+**Wall pressure.** A robot that is hit is pushed back a tile, so it leaves range, unless its wall is directly
+behind it. With its back to the wall, a robot stays in range and can be hit again next turn. Keep room
+behind you; push the opponent toward its wall.
+
+**Energy is tempo.** Everything but idle, moving and a successful block costs energy, and energy comes back
+slowly. An action you cannot pay for is a wasted turn. Reaching 0 costs you several turns of reboot, during
+which the opponent strikes for free. Watch the opponent's energy too: an opponent that cannot afford to
+attack is not going to attack, so do not pay to block.
+
+**The turn limit.** A match that reaches the last turn goes to the robot with more HP. A robot that is ahead
+does not need to fight.
+
+## Comparing bots
+
+One match proves nothing: one seed, one side. To compare two versions, play many seeds on both sides.
+`ibc run-batch` runs a manifest of matches in parallel, one per line (`botA botB seed outdir`, paths
+relative to the manifest), and prints one result line per match. In a bash shell:
+
+```
+for s in $(seq 1 20); do
+  echo "bots/mine bots/rival $s out/cmp/$s-a"
+  echo "bots/rival bots/mine $s out/cmp/$s-b"
+done > cmp.txt
+ibc run-batch cmp.txt > cmp.out
+grep -c "(mine) wins" cmp.out    # wins of bots/mine, out of 40
+grep -c ": draw" cmp.out         # draws
+```
+
+Each match leaves its `summary.json` in its directory, for the counts behind the result.
+
+Count a draw as half a win. With N matches the win rate is uncertain by about 1/sqrt(N) either way (95%
+interval near an even score): 40 matches give 50% +/- 16 points, 400 give +/- 5. A change that moves the
+win rate less than that may be noise. Play more seeds before you believe it.
+
+Vary the opponent too. A bot tuned against one rival learns that rival's habits; keep a few opponents (your
+old versions, the example bot, other styles) and check against all of them. A bot that ignores the seed
+plays the same match under every seed, so against it more seeds add nothing; change the side or the
+opponent instead.
 
 ## Limits
 
-A bot gets a fuel budget every turn and a memory cap ([ABI.md](ABI.md)). A simple bot uses a tiny fraction of
-either. A bot that runs out of fuel is paused and its robot idles that turn; `summary.json` reports how many
-turns that happened (`out_of_fuel_turns`).
+A bot gets a fuel budget every turn and a memory cap ([ABI.md](ABI.md), "Fuel, memory and other limits").
+A simple bot uses a few hundred fuel a turn, a tiny fraction of the budget. A bot that runs out of fuel is
+paused and resumes next turn; its robot idles that turn unless it had already chosen an action.
+`summary.json` reports how many turns that happened (`teams[i].fuel.out_of_fuel_turns`). A bot that crashes
+idles for the rest of the match. The budgets are scaled per language so that Python is not at a
+disadvantage; `ibc rules` prints them.
+
+Build with `ibc build` (optimised) for anything you measure. `ibc build --debug` is for finding a crash: an
+arithmetic overflow panics with its file and line in your log, but the build costs more fuel and can play a
+different match. `ibc submit` always builds in release.
 
 ## Submitting
 
 ```
-ibc login
-ibc submit bots/starter
-ibc ladder
+ibc login                         # sign in: open the printed URL and enter the code
+ibc submit bots/mine --live       # build in release mode, upload, and make it your live submission
+ibc ladder                        # the ranking
+ibc scrim OTHER_TEAM --games 3    # an unranked series against another team, from a daily quota
+ibc matches --mine                # your matches, with their replays
+ibc replay download MATCH_ID      # then ibc replay dump, as for a local match
 ```
 
-[CLI.md](CLI.md) covers the remote commands: submissions, the ladder, scrims and replays of your matches.
+Your live submission plays ranked matches against teams near your rating, on its own. Scrims do not change
+ratings. Without `--live`, `ibc submit` stores the bot without playing it; `ibc submissions --live ID` makes
+an older one live. `ibc <command> --help` lists every option; the repository's `docs/CLI.md` describes them
+all.
 
 ---
 

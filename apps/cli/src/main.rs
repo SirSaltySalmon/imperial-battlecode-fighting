@@ -63,8 +63,7 @@ enum Command {
         /// Stop after this many ticks
         #[arg(long)]
         max_ticks: Option<u32>,
-        /// Fuel multiplier of team A, replacing its language's row of the ruleset (`[[language]]` in
-        /// rules/core.toml)
+        /// Fuel multiplier of team A, replacing its language's row of the ruleset
         #[arg(long)]
         fuel_mult_a: Option<f64>,
         /// Fuel multiplier of team B

@@ -113,7 +113,7 @@ const FEINTER: &str = r#"
 fn act_is_refused_while_rebooting() {
     // No regen and feints at half the energy: the second feint spends it to exactly 0.
     let text = include_str!("../../../rules/duel.toml");
-    let text = text.replace("energy_regen = 6", "energy_regen = 0");
+    let text = text.replace("energy_regen = 5", "energy_regen = 0");
     let text = text.replace("\nfeint = 10\n", "\nfeint = 50\n");
     let rules = Ruleset::from_toml(&text).unwrap();
     let g = &rules.game;

@@ -102,6 +102,25 @@ fn act_takes_known_actions_and_the_last_one_counts() {
 }
 
 #[test]
+fn a_robot_may_act_only_so_often_in_a_turn() {
+    use ibc_engine::abi::MAX_ACTS_PER_TURN;
+    let mut m = new();
+    for _ in 0..MAX_ACTS_PER_TURN {
+        assert_eq!(m.act(0, A_ATTACK), OK);
+    }
+    assert_eq!(m.act(0, A_FORWARD), ERR_NOT_ALLOWED);
+    assert_eq!(m.act(1, A_IDLE), OK, "the cap is per robot");
+    assert_eq!(m.take_recorded().len() as i32, MAX_ACTS_PER_TURN + 1);
+    Match::step(&mut m);
+    assert_eq!(
+        m.log()[0].actions[0],
+        A_ATTACK,
+        "the refused call changed nothing"
+    );
+    assert_eq!(m.act(0, A_FORWARD), OK, "a new turn, a new allowance");
+}
+
+#[test]
 fn a_faulted_or_rebooting_robot_cannot_act() {
     let mut m = new();
     Match::fault(&mut m, 1);
@@ -230,7 +249,7 @@ fn frames_and_summary_are_json_the_tools_can_read() {
 #[test]
 fn there_are_no_scenarios() {
     assert!(Match::scenario_hash("").is_ok());
-    assert!(Match::scenario_hash("name: crossfire").is_err());
+    assert!(Match::scenario_hash("name: arena").is_err());
     assert!(<Match as Game>::new(Ruleset::builtin(), "", 7).is_ok());
 }
 

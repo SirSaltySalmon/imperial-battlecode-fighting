@@ -2,7 +2,7 @@
 
 # Ruleset reference
 
-Ruleset hash `943abf840e7a744d`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
+Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
 
 ## Actions
 
@@ -33,9 +33,9 @@ Ruleset hash `943abf840e7a744d`. Every number as the engine loads it. Bots read 
 | --- | --- | --- |
 | `max_hp` | 100 |  |
 | `max_energy` | 100 |  |
-| `energy_regen` | 6 | Energy a robot that is not rebooting regains at the end of every turn. |
+| `energy_regen` | 5 | Energy a robot that is not rebooting regains at the end of every turn. |
 | `reboot_turns` | 2 | Turns a robot loses when its energy reaches 0. |
-| `reboot_energy` | 100 | Energy a robot has when its reboot ends. |
+| `reboot_energy` | 50 | Energy a robot has when its reboot ends. |
 
 ## Match
 
@@ -63,6 +63,7 @@ Ruleset hash `943abf840e7a744d`. Every number as the engine loads it. Bots read 
 | --- | --- | --- | --- |
 | `cpp` | x1 | x1 | 16777216 |
 | `default` | x1 | x1 | 16777216 |
+| `python` | x10 | x2 | 33554432 |
 | `rust` | x1 | x1 | 16777216 |
 
 A bot's language is the `ibc.language` section `ibc build` writes; a module of a language with no row gets the `default` row. The fuel multiplier scales `fuel_per_turn` and the memory multiplier `memory_bytes`.
