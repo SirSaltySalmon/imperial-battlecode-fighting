@@ -74,7 +74,8 @@ pub trait Game: Sized + Send + 'static {
     /// Hash of a scenario, or why the text is not one. A scenario is hashed from its parsed content, not
     /// its bytes.
     fn scenario_hash(text: &str) -> Result<u64, String>;
-    /// A game under `rules` in `scenario` (for the shooter, a map), seeded with `seed`.
+    /// A game under `rules` in `scenario` (a map, for a game that has them; Duel has none and takes the empty
+    /// text), seeded with `seed`.
     fn new(rules: Self::Rules, scenario: &str, seed: u64) -> Result<Self, String>;
     /// The wasm imports of the simulation, beside the platform's (`import_names`).
     fn host_calls() -> &'static [HostCall<Self>];
@@ -126,7 +127,7 @@ pub struct HostCall<G> {
     pub arity: usize,
     pub fuel: u64,
     /// Gets the game, the calling unit, exactly `arity` arguments and the caller's memory. A handler that
-    /// reads past `arity` arguments panics the runner, so a game tests its table (the shooter's does).
+    /// reads past `arity` arguments panics the runner, so a game tests its table (Duel's does).
     pub handler: fn(&mut G, u32, &[i32], &mut Guest<'_>) -> i32,
 }
 
@@ -244,7 +245,7 @@ impl Default for Fnv {
 
 /// The per-tick state hash, split so that a replay can leave out one team's private inputs and still verify:
 /// `world` covers everything no private input can change, `memory[t]` what team `t`'s private inputs can
-/// (for the shooter, the team's team, draft and buy memory).
+/// (a game without private inputs, like Duel, leaves it at zero).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StateHashes {
     pub world: u64,

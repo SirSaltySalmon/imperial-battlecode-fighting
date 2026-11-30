@@ -15,9 +15,9 @@ tools/devstack.sh                        # port 18016; keeps running until Ctrl-
 tools/devstack.sh 18016 --rounds 3 --exit
 ```
 
-`devstack.sh` builds the three binaries (debug), starts a coordinator and two workers, loads the patch of the
-built `ibc`, builds the reference bots with `ibc build`, makes each a team with a live
-submission, and turns the ranked scheduler on (a round every 30 s). It waits until every team has played
+`devstack.sh` builds the three binaries (debug), starts a coordinator without maps (`--scenarios none`) and two workers, loads the patch of the
+built `ibc`, builds every reference bot in `bots/` with `ibc build` (skipping one whose toolchain is
+missing), makes each a team with a live submission, and turns the ranked scheduler on (a round every 30 s). It waits until every team has played
 `--rounds` ranked series, prints the ladder and the latest matches, and then either exits or keeps the
 stack up for you to point `ibc`, a browser or the web front end at (`IBC_SERVER=http://127.0.0.1:18016`).
 Everything lives in `out/devstack/` (data directory, worker caches, logs) and is wiped at the next start.

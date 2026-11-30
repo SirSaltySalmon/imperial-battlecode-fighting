@@ -1,7 +1,7 @@
 //! The `ibc` runner binaries and their long-lived `run-batch --jsonl` processes.
 //!
 //! Process model: one long-lived `ibc run-batch --jsonl --jobs 1` process per busy slot, reused between
-//! jobs. Measured on the reference box (rusher vs holder): a match in a warm process costs ~25 ms, a match in
+//! jobs. Measured on the reference box (the previous game's reference bots): a match in a warm process costs ~25 ms, a match in
 //! a fresh process ~300 ms (the first match pays wasmtime start-up), so one process per job would waste
 //! about 90 % of the CPU. One process per *slot* rather than one shared `--jobs C` process means a job that
 //! hits its wall-clock limit can be killed without taking its neighbours down, and a crash loses one job.

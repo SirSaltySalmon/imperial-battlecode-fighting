@@ -1,0 +1,19 @@
+[package]
+name = "piston"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Reference bot: the aggressor. Presses, feints into blocks, charges when it can afford to."
+
+# Standalone: build with `ibc build bots/piston`.
+[workspace]
+
+[dependencies]
+ibc = { path = "../../sdk/rust" }
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

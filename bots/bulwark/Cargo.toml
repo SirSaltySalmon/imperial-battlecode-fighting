@@ -1,0 +1,19 @@
+[package]
+name = "bulwark"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Reference bot: the counter-blocker. Blocks up close and punishes the answer to its block."
+
+# Standalone: build with `ibc build bots/bulwark`.
+[workspace]
+
+[dependencies]
+ibc = { path = "../../sdk/rust" }
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

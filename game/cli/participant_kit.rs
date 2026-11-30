@@ -26,6 +26,11 @@ const FIXUPS: &[(&str, &str, &str)] = &[
     ("sdk/rust/Cargo.toml", "\"../../game/abi\"", "\"../abi\""),
     // Written for the repo layout.
     (
+        "docs/RULES.md",
+        "[`game/engine/src/resolve.rs`](../game/engine/src/resolve.rs)",
+        "`game/engine/src/resolve.rs` of the ibc repository",
+    ),
+    (
         "docs/ABI.md",
         "(../game/abi/src/lib.rs)",
         "(../.ibc/sdk/abi/src/lib.rs)",
@@ -139,10 +144,10 @@ pub fn starting_files() -> [(&'static str, &'static str); 1] {
 /// What `ibc new --template` makes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
 pub enum Template {
-    /// A small bot to grow from: walks into range and attacks
+    /// A small bot to grow from: walks into range and fights
     #[default]
     Starter,
-    /// A reference bot (random for Rust; the starter for C++)
+    /// A reference bot to learn from (bots/random for Rust, bots/cpp-starter for C++)
     Example,
 }
 
@@ -171,19 +176,22 @@ pub fn bot_files(name: &str, lang: Lang, template: Template) -> Vec<(String, Str
                 ("src/main.rs".into(), fill(tpl("rust/main.rs"), &vars)),
             ]
         }
-        Lang::Cpp => vec![
-            (
-                "src/main.cpp".into(),
-                fill(
-                    tpl("cpp/starter.cpp"),
-                    &[("name", name), ("type", "Player")],
+        Lang::Cpp => {
+            let main = match template {
+                Template::Starter => tpl("cpp/starter.cpp"),
+                Template::Example => file("bots/cpp-starter/src/main.cpp"),
+            };
+            vec![
+                (
+                    "src/main.cpp".into(),
+                    fill(main, &[("name", name), ("type", "Player")]),
                 ),
-            ),
-            (
-                "compile_flags.txt".into(),
-                tpl("cpp/compile_flags.txt").to_string(),
-            ),
-        ],
+                (
+                    "compile_flags.txt".into(),
+                    tpl("cpp/compile_flags.txt").to_string(),
+                ),
+            ]
+        }
     }
 }
 
@@ -248,6 +256,61 @@ mod tests {
                 "{want} missing from the kit"
             );
         }
+    }
+
+    /// `to` as a path relative to the workspace, for a link in the file at `from`; `None` if it climbs out.
+    fn resolve(from: &str, to: &str) -> Option<String> {
+        let mut parts: Vec<&str> = from.split('/').collect();
+        parts.pop();
+        for p in to.split('/') {
+            match p {
+                "." | "" => {}
+                ".." => {
+                    parts.pop()?;
+                }
+                p => parts.push(p),
+            }
+        }
+        Some(parts.join("/"))
+    }
+
+    #[test]
+    fn every_link_in_the_kit_docs_resolves_in_the_workspace() {
+        let starter = bot_files("starter", Lang::Rust, Template::Starter)
+            .into_iter()
+            .map(|(rel, _)| format!("bots/starter/{rel}"));
+        let docs: Vec<(String, String)> = doc_files()
+            .into_iter()
+            .map(|f| (f.path, f.content))
+            .chain(starting_files().map(|(p, c)| (p.to_string(), c.to_string())))
+            .collect();
+        let written: Vec<String> = sdk_files()
+            .into_iter()
+            .map(|f| f.path)
+            .chain(docs.iter().map(|(p, _)| p.clone()))
+            .chain(starter)
+            .collect();
+        let exists = |path: &str| {
+            written
+                .iter()
+                .any(|w| w == path || w.starts_with(&format!("{path}/")))
+        };
+        let (mut checked, mut broken) = (0, Vec::new());
+        for (path, text) in docs.iter().filter(|(p, _)| p.ends_with(".md")) {
+            for link in text.split("](").skip(1) {
+                let target = link.split(')').next().unwrap_or_default();
+                let target = target.split('#').next().unwrap_or_default();
+                if target.is_empty() || target.contains("://") || target.starts_with("mailto:") {
+                    continue;
+                }
+                if !resolve(path, target).as_deref().is_some_and(exists) {
+                    broken.push(format!("{path} -> {target}"));
+                }
+                checked += 1;
+            }
+        }
+        assert!(broken.is_empty(), "links out of the workspace: {broken:#?}");
+        assert!(checked > 5, "only {checked} links found");
     }
 
     #[test]

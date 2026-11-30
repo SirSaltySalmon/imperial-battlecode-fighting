@@ -5,8 +5,8 @@
 //! ibc-worker --coordinator http://127.0.0.1:8787 --registration-token mock --runner $IBC_RUNNER --once
 //! ```
 //!
-//! It queues `--jobs` real matches (rusher vs holder; jobs 2k and 2k+1 are identical, so their replays must
-//! be), waits until every job is completed or failed, prints a report and exits 0 only if all completed and
+//! It queues `--jobs` real matches of Duel without maps (the random bot vs the idle one, both built with
+//! `ibc build bots/<name>`; jobs 2k and 2k+1 are identical, so their replays must be), waits until every job is completed or failed, prints a report and exits 0 only if all completed and
 //! every duplicated pair agrees on `replay_sha256`.
 
 #[path = "../tests/common/mod.rs"]
@@ -48,12 +48,8 @@ fn main() {
     };
 
     let mock = common::Mock::start(port, &token);
-    let bot_a = mock.add_blob(&read("bots/rusher/.ibc/bot.wasm"));
-    let bot_b = mock.add_blob(&read("bots/holder/.ibc/bot.wasm"));
-    let maps = [
-        mock.add_blob(&read("maps/crossfire.ibcmap")),
-        mock.add_blob(&read("maps/tunnels.ibcmap")),
-    ];
+    let bot_a = mock.add_blob(&read("bots/random/.ibc/bot.wasm"));
+    let bot_b = mock.add_blob(&read("bots/idle/.ibc/bot.wasm"));
     for i in 0..jobs {
         let pair = i / 2;
         mock.push_job(common::match_job(
@@ -61,7 +57,6 @@ fn main() {
             &patch,
             &bot_a,
             &bot_b,
-            &maps[(pair % 2) as usize],
             pair + 1,
         ));
     }

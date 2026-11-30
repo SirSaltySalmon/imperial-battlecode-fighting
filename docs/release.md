@@ -50,35 +50,41 @@ The release tag is `v<engine version>`; `release.yml` refuses a tag that does no
 
 ## Golden determinism
 
-`fixtures/golden/` holds a small set of matches with their expected results. `cases.json` (seed, bot
-pair) is edited by hand; everything else is generated.
+`fixtures/golden/` holds a small set of matches with their expected results. `cases.json` (bot pair and
+seed, one line per case) is edited by hand; everything else is generated (`fixtures/README.md`).
 
 | | What runs | What is compared |
 |---|---|---|
-| native (`native.json`, `native/*.hashes`) | engine + reference bots linked as Rust (`ibc-sim`), no Wasmtime | state hash of every tick, score, winner, tick count |
-| wasm (`wasm.json`, `wasm/*.hashes`, `bots/*.wasm`) | `ibc run` with the pinned bot modules in `fixtures/golden/bots` | the same, plus the SHA-256 of `replay.ibcr`; the native engine must also re-verify the replay |
-| wasm, fresh bots | `ibc run` with the reference bots built from source | state hash of every tick, score, winner, tick count |
+| native (`native.json`, `native/*.hashes`) | engine + reference bots linked as Rust (`ibc-sim`), no Wasmtime | state hash of every turn, HP, winner, turn count |
+| wasm (`wasm.json`, `wasm/*.hashes`) | `ibc run` with the pinned bot modules in `fixtures/bots` | the same, plus the SHA-256 of `replay.ibcr`; the engine of the checkout must re-verify the replay, and the same case played natively must reach the same state hash on every turn |
+| wasm, fresh bots | `ibc run` with the reference bots built from source by `ibc build` | state hash of every turn, HP, winner, turn count (skipped when the fresh modules are byte-identical to the pinned ones) |
 
 ```
 cargo xtask golden verify            # both; --native or --wasm for one
-cargo xtask golden record            # replay every case and rewrite fixtures/golden
+cargo xtask golden record            # play every case and rewrite fixtures/golden, fixtures/bots, fixtures/sample.ibcr
 ```
 
-`verify` names the case and the first tick whose state hash differs, for example
-`state diverged at tick 520: expected 1bd6..., got b160... (identical through tick 519)`. Dump both sides
-with `ibc replay dump` (or `ibc-sim run A B --turns`) and diff that tick to find the cause.
+The wasm path runs `--bin <ibc>`, else `$IBC_BIN`, else a release build of the checkout, and refuses a
+binary whose patch identity is not the checkout's (`cargo xtask patch-id --bin <ibc>`). xtask itself never
+links Wasmtime.
 
-The bot modules are pinned because a compiled module embeds host paths, so two machines do not produce the
-same bytes from the same source. With pinned modules every input is byte-identical everywhere, so the
+`verify` names the case and the first turn whose state hash differs, for example
+`state diverged at turn 52: expected 1bd6..., got b160... (identical through turn 51)`. Dump both sides
+with `ibc replay dump` and diff that turn to find the cause.
+
+The bot modules are pinned because a compiled module can embed host paths, so two machines need not produce
+the same bytes from the same source. With pinned modules every input is byte-identical everywhere, so the
 replay SHA-256 must be too; that is what `determinism.yml` checks on four platforms. `record` keeps the
 pinned modules as long as freshly built bots still behave identically, and rewrites them when they do not.
+It refuses to record a case whose wasm run and native run differ: that is a determinism bug.
 
 **A ruleset or mechanics change legitimately changes the goldens.** The workflow:
 
 1. Make the change. `cargo xtask golden verify` now fails and shows where the matches diverge. Check that
    this is the divergence you expect (a balance change should not move tick 0; a refactor should move nothing).
-2. `cargo xtask golden record`, and regenerate the viewer fixture named in `game/engine-wasm/tests/fixture.rs`.
-3. Commit `fixtures/golden` with the change. The PR diff of `native.json` and `wasm.json` shows the old
+2. `cargo xtask golden record` (it also rewrites `fixtures/sample.ibcr`, which `cargo xtask engine-wasm`
+   loads) and `cargo xtask docs` (the ruleset page carries every number and the ruleset hash).
+3. Commit `fixtures/` and `docs/generated/` with the change. The PR diff of `native.json` and `wasm.json` shows the old
    and new ruleset hash, scores and final hashes; say in the PR that the goldens moved and why.
 4. A reviewer checks that the goldens moved only in PRs that meant to move them. **Never re-record to make
    an unexplained failure go away:** an unexplained difference is a determinism bug.
@@ -140,11 +146,22 @@ lint clean-up commit, add `--strict` to the CI step.
 ## What is in a release archive
 
 `ibc-<version>-<target>.tar.gz` (`.zip` on Windows) unpacks to one directory with `ibc`, `ibc-worker` and
-`ibc-coordinator`, `viewer/` (the built replay viewer with its engine wasm),
-`docs/` (participants' guide, rules, ABI), `README.md`, `PATCH.json`, and on Linux the
-systemd units `ibc-worker.service` and `ibc-coordinator.service`. `cargo xtask dist --target <triple>`
-builds one locally (`--viewer DIR` or `--no-viewer` if `viewer/dist` is not built) and rewrites
-`dist/distribution.json` for what is in `dist/`.
+`ibc-coordinator`, `viewer/` (the built replay viewer with its engine wasm), `rules/duel.toml`, `docs/`
+(`PARTICIPANTS.md`, `RULES.md`, `ABI.md` and the generated `generated/rules.md`, `generated/abi.md`,
+`generated/llm.md`), `README.md`, `PATCH.json`, and on Linux the systemd units `ibc-worker.service` and
+`ibc-coordinator.service`. `cargo xtask dist --target <triple>` builds one locally (`--viewer DIR` or
+`--no-viewer` if `viewer/dist` is not built) and rewrites `dist/distribution.json` for what is in `dist/`.
+`cargo xtask dist pip-data` stages the same files, without the binaries, for the wheel.
+
+## Generated docs
+
+`docs/generated/` is written by `cargo xtask docs` from the sources of truth: `rules.md` from
+`rules/duel.toml` through the engine's `Ruleset` (every number, with the ruleset hash), `abi.md` from
+`game/abi/src/lib.rs` read as Rust syntax (constants, records with offsets, host calls with fuel prices),
+and `llm.md`, one file for coding agents (glossary, rules, ABI, both generated pages, the participants'
+guide and a Rust SDK reference from `sdk/rust/src/lib.rs`). A hand-written page that does not exist yet is
+left out of `llm.md` and named in it. `cargo xtask docs --check` fails when the committed pages differ from
+what the sources give; a rules or ABI change regenerates them in the same PR.
 
 ## Switching the coordinator's current patch
 

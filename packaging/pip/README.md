@@ -5,7 +5,7 @@ The Imperial Battlecode command line, `ibc`, as a pip package.
 ```
 pip install imperial-battlecode
 ibc version
-ibc run my-bot other-bot --map maps/crossfire.ibcmap --seed 1 -o out/run
+ibc run my-bot other-bot --seed 1 -o out/run
 ibc replay verify out/run/replay.ibcr
 ibc view out/run/replay.ibcr          # the replay viewer, served on localhost
 ibc update                            # is this the version the server runs? (needs IBC_SERVER)
@@ -35,7 +35,7 @@ Wheels are built by `.github/workflows/release.yml` for the six release targets 
 is uploaded to PyPI by CI; publishing is a manual step in `docs/release.md`.
 
 ```
-cargo xtask dist pip-data                 # stage viewer/dist, maps and docs into wheel-data/ (gitignored)
+cargo xtask dist pip-data                 # stage viewer/dist, the docs and the ruleset into wheel-data/ (gitignored)
 cd packaging/pip
 maturin build --release --locked          # wheel for this machine, in target/wheels
 ```

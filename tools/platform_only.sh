@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proof that the platform stands alone: copies platform/ with the toolchain pin and the lock file into a
-# scratch directory, without the game (game/, apps/, sdk/, bots/, maps/, rules/, fixtures/), writes a
+# scratch directory, without the game (game/, apps/, sdk/, bots/, rules/, fixtures/), writes a
 # workspace of the platform crates only, and runs their tests there.
 #
 #   tools/platform_only.sh [cargo test arguments]
@@ -32,7 +32,7 @@ cp rust-toolchain.toml Cargo.lock "$DIR/"
   ' Cargo.toml
 } > "$DIR/Cargo.toml"
 
-for gone in game apps sdk bots maps rules fixtures viewer web xtask; do
+for gone in game apps sdk bots rules fixtures viewer web xtask; do
   if [ -e "$DIR/$gone" ]; then
     echo "platform_only: $DIR/$gone exists; the copy must hold the platform only" >&2
     exit 1

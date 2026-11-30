@@ -36,7 +36,7 @@ pub struct Distribution {
 /// The default download location: the GitHub Release of tag `v<version>`.
 pub fn default_base_url(version: &str) -> String {
     format!(
-        "https://github.com/SirSaltySalmon/imperial-battlecode-proto/releases/download/v{version}"
+        "https://github.com/SirSaltySalmon/imperial-battlecode-fighting/releases/download/v{version}"
     )
 }
 

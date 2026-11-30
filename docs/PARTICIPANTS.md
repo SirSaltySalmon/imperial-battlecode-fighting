@@ -58,12 +58,20 @@ nothing new. To learn something, change the seed, the opponent, or the side (`ib
 
 ## Reading a match
 
+`ibc report` is the quickest way to read a match. It re-simulates a replay (`out/run/replay.ibcr` when
+given none) and prints every turn: both robots' actions, what came of them, damage, positions, HP, energy
+and fuel; then who won, how, and per robot how often it chose each action and what happened to it.
+`--perspective a` (or `b`) prints it as `me` and `opponent`, `--turns 40..60` prints only those turns (both
+included), and `--json` prints one JSON object for scripts and coding agents. `ibc rules` prints every number
+of the game, and `ibc view out/run/replay.ibcr` plays the match in your browser.
+
+
 `ibc run` writes into `out/run/`:
 
 | File | What it holds |
 |---|---|
 | `summary.json` | who won, each robot's HP, how often each robot chose each action and what came of it, fuel used |
-| `replay.ibcr` | the whole match, turn by turn |
+| `replay.ibcr` | the whole match; `ibc report` prints it as a table, `ibc view` plays it, `ibc replay dump` prints one JSON object per turn |
 | `team-a.log`, `team-b.log` | what each bot logged |
 
 Start with `summary.json`. Its `game` part says how the match ended (`end`: `ko`, `double_ko`, `turn_limit`)

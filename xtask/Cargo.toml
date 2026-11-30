@@ -4,16 +4,20 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Repository tasks: `cargo xtask check | deps | engine-wasm | dist | patch-id`."
+description = "Repository tasks: `cargo xtask check | deps | golden | docs | engine-wasm | dist | patch-id`."
 
-# No wasmtime here on purpose: the patch identity must build in seconds.
+# No wasmtime here on purpose: the native goldens, the docs and the patch identity must build in seconds.
+# The wasm goldens shell out to a built `ibc` instead.
 [dependencies]
 the-game = { workspace = true }
 ibc-game = { workspace = true }
 ibc-replay = { workspace = true }
+ibc-sim = { workspace = true }
 ibc-engine-wasm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# `docs` reads the ABI source as Rust syntax, so the reference cannot drift from it.
+syn = { version = "3", features = ["full"] }
 
 # This crate is held to `clippy -D warnings` from day one (see src/check.rs); the toolchain is pinned, so
 # a new compiler cannot introduce warnings behind our back.

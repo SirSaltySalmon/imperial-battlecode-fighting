@@ -1,8 +1,8 @@
 //! What goes into a release archive and into the pip wheel's data directory.
 //!
 //! A participant downloads one archive and has everything to play locally: the `ibc` binary, the built
-//! replay viewer (with the engine wasm inside it, so `ibc view` works offline), the map pool, the game
-//! documentation and the README. The server binaries and their systemd units ride along on Linux.
+//! replay viewer (with the engine wasm inside it, so `ibc view` works offline), the ruleset, the game
+//! documentation (hand-written and generated) and the README. The server binaries and their systemd units ride along on Linux.
 //!
 //! `manifest` only decides which file goes where; `stage` copies. Keeping the decision pure is what lets
 //! the listing be tested without building anything.
@@ -17,8 +17,17 @@ pub struct Entry {
     pub to: String,
 }
 
-/// Documents shipped when present (another part of the tree may not have written them yet).
-const DOCS: &[&str] = &["docs/PARTICIPANTS.md", "docs/RULES.md", "docs/ABI.md"];
+/// Files every archive and the wheel carry, at the same relative path. A missing one is an error.
+const SHIPPED: &[&str] = &[
+    "README.md",
+    "docs/PARTICIPANTS.md",
+    "docs/RULES.md",
+    "docs/ABI.md",
+    "docs/generated/abi.md",
+    "docs/generated/llm.md",
+    "docs/generated/rules.md",
+    "rules/duel.toml",
+];
 /// systemd units, shipped on Linux next to the binary they start.
 const UNITS: &[(&str, &str)] = &[
     ("ibc-worker", "deploy/ibc-worker.service"),
@@ -71,45 +80,25 @@ pub fn manifest(src: &Sources) -> Result<Vec<Entry>> {
     Ok(entries)
 }
 
-/// The platform-independent part: README, docs, maps and the viewer. Also what the wheel installs under
-/// `<prefix>/share/imperial-battlecode/`.
+/// The platform-independent part: README, docs, the ruleset and the viewer. Also what the wheel installs
+/// under `<prefix>/share/imperial-battlecode/`.
 pub fn participant_files(root: &Path, viewer: Option<&Path>) -> Result<Vec<Entry>> {
-    let mut out = vec![Entry {
-        from: root.join("README.md"),
-        to: "README.md".to_string(),
-    }];
-    for doc in DOCS {
-        let from = root.join(doc);
-        if from.is_file() {
-            out.push(Entry {
-                from,
-                to: doc.to_string(),
-            });
+    let mut out = Vec::new();
+    for rel in SHIPPED {
+        let from = root.join(rel);
+        if !from.is_file() {
+            let hint = if rel.starts_with("docs/generated/") {
+                " (run `cargo xtask docs`)"
+            } else {
+                ""
+            };
+            return Err(format!("{}: not found{hint}", from.display()));
         }
+        out.push(Entry {
+            from,
+            to: rel.to_string(),
+        });
     }
-    let rules = root.join("docs/rules");
-    if rules.is_dir() {
-        out.extend(
-            walk(&rules, "docs/rules")?
-                .into_iter()
-                .filter(|e| e.to.ends_with(".md")),
-        );
-    }
-    // The map pool: the `.ibcmap` files at the top of `maps/` (renders and drafts stay home).
-    let mut maps = Vec::new();
-    for entry in read_dir(&root.join("maps"))? {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.ends_with(".ibcmap") && entry.path().is_file() {
-            maps.push(Entry {
-                from: entry.path(),
-                to: format!("maps/{name}"),
-            });
-        }
-    }
-    if maps.is_empty() {
-        return Err(format!("{}: no .ibcmap files", root.join("maps").display()));
-    }
-    out.extend(maps);
     if let Some(viewer) = viewer {
         out.extend(walk(viewer, "viewer")?);
     }
@@ -183,12 +172,9 @@ fn walk(dir: &Path, prefix: &str) -> Result<Vec<Entry>> {
 mod tests {
     use super::*;
 
-    fn tree(files: &[&str]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "ibc-xtask-contents-{}-{}",
-            std::process::id(),
-            files.len()
-        ));
+    fn tree(name: &str, files: &[&str]) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("ibc-xtask-contents-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for f in files {
             util::write(&dir.join(f), f.as_bytes()).unwrap();
@@ -200,24 +186,24 @@ mod tests {
         entries.iter().map(|e| e.to.as_str()).collect()
     }
 
-    #[test]
-    fn the_archive_lists_binaries_docs_maps_viewer_and_linux_units() {
-        let root = tree(&[
-            "README.md",
-            "docs/RULES.md",
-            "docs/ABI.md",
-            "docs/rules/combat.md",
-            "docs/rules/notes.txt",
+    /// A repository with everything a release ships, plus files that must stay home.
+    fn repo(name: &str) -> PathBuf {
+        let mut files = SHIPPED.to_vec();
+        files.extend([
             "docs/TODO.md",
-            "maps/crossfire.ibcmap",
-            "maps/agora.ibcmap",
-            "maps/renders/agora.png",
+            "rules/notes.txt",
             "deploy/ibc-worker.service",
             "deploy/ibc-coordinator.service",
             "viewer/dist/index.html",
             "viewer/dist/engine/0.1.0.wasm",
             "viewer/dist/assets/app.js",
         ]);
+        tree(name, &files)
+    }
+
+    #[test]
+    fn the_archive_lists_binaries_docs_rules_viewer_and_linux_units() {
+        let root = repo("archive");
         let viewer = root.join("viewer/dist");
         check_viewer(&viewer).unwrap();
         let bins = ["ibc".to_string(), "ibc-worker".to_string()];
@@ -237,11 +223,13 @@ mod tests {
                 "ibc-worker",
                 "README.md",
                 "docs/ABI.md",
+                "docs/PARTICIPANTS.md",
                 "docs/RULES.md",
-                "docs/rules/combat.md",
+                "docs/generated/abi.md",
+                "docs/generated/llm.md",
+                "docs/generated/rules.md",
                 "ibc-worker.service",
-                "maps/agora.ibcmap",
-                "maps/crossfire.ibcmap",
+                "rules/duel.toml",
                 "viewer/assets/app.js",
                 "viewer/engine/0.1.0.wasm",
                 "viewer/index.html",
@@ -259,23 +247,32 @@ mod tests {
         assert!(!names(&entries).iter().any(|n| n.ends_with(".service")));
         assert!(!names(&entries).iter().any(|n| n.starts_with("viewer/")));
 
-        // A participants' guide is picked up once it exists.
-        util::write(&root.join("docs/PARTICIPANTS.md"), b"guide").unwrap();
         let files = participant_files(&root, None).unwrap();
-        assert!(names(&files).contains(&"docs/PARTICIPANTS.md"));
-
         stage(&files, &root.join("stage")).unwrap();
-        assert!(root.join("stage/maps/agora.ibcmap").is_file());
+        assert!(root.join("stage/rules/duel.toml").is_file());
+        assert!(root.join("stage/docs/generated/llm.md").is_file());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_missing_shipped_file_is_an_error_that_says_how_to_make_it() {
+        let root = repo("missing");
+        std::fs::remove_file(root.join("docs/generated/rules.md")).unwrap();
+        let e = participant_files(&root, None).unwrap_err();
+        assert!(
+            e.contains("rules.md") && e.contains("cargo xtask docs"),
+            "{e}"
+        );
         std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
     fn a_viewer_without_an_engine_or_index_is_refused() {
-        let root = tree(&["viewer/dist/index.html", "maps/a.ibcmap"]);
+        let root = tree("viewer", &["viewer/dist/index.html", "docs/RULES.md"]);
         assert!(check_viewer(&root.join("viewer/dist"))
             .unwrap_err()
             .contains("engine"));
-        assert!(check_viewer(&root.join("maps"))
+        assert!(check_viewer(&root.join("docs"))
             .unwrap_err()
             .contains("index.html"));
         std::fs::remove_dir_all(&root).unwrap();

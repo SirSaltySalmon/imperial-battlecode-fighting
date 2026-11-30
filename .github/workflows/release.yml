@@ -76,10 +76,11 @@ jobs:
           node-version: 22
       - name: Build the viewer
         working-directory: viewer
+        env:
+          IBC_ENGINE_WASM: ${{ github.workspace }}/target/wasm32-unknown-unknown/release/ibc_engine_wasm.wasm
         run: |
           npm ci --no-audit --no-fund
           npm run build
-          ls dist/engine/*.wasm
       - uses: actions/upload-artifact@v7
         with:
           name: viewer-dist
@@ -148,14 +149,14 @@ jobs:
         with:
           name: web-dist
           path: web/dist
-      - name: Binaries and archive (with the viewer, web front end, maps and docs)
+      - name: Binaries and archive (with the viewer, web front end and docs)
         run: cargo xtask dist --target ${{ matrix.target }} --builder ${{ matrix.builder }}
       - name: The binary reports the patch identity of these sources
         if: matrix.runs_here
         run: |
           ext=""; case "${{ matrix.target }}" in *windows*) ext=".exe" ;; esac
           cargo xtask patch-id --bin "target/${{ matrix.target }}/release/ibc$ext"
-      - name: Wheel (pip install imperial-battlecode), with the same viewer, maps and docs
+      - name: Wheel (pip install imperial-battlecode), with the same viewer and docs
         run: |
           cargo xtask dist pip-data
           cd packaging/pip
@@ -214,7 +215,7 @@ jobs:
             echo
             cat patch/patch.md
             echo
-            echo "A match is a pure function of (this patch, map, bots, seed). Replays record the patch they"
+            echo "A match is a pure function of (this patch, bots, seed). Replays record the patch they"
             echo "were played on; keep this build to re-verify them."
             echo
             echo "Verify a download: \`sha256sum -c SHA256SUMS --ignore-missing\`"

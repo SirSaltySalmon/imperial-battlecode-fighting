@@ -5,7 +5,9 @@ mod deps;
 mod dist;
 mod dist_contents;
 mod distribution;
+mod docs;
 mod engine_wasm;
+mod golden;
 mod patch_id;
 mod util;
 
@@ -15,6 +17,8 @@ const USAGE: &str = "usage: cargo xtask <task>
   check [deps] [fmt] [clippy] [test]                              what CI runs on every PR
         [--exclude <pkg>]... [--strict]
   deps                                                            platform crates depend on platform/ only (deps.rs)
+  golden record|verify [--native] [--wasm] [--bin <ibc>]          golden matches in fixtures/golden; native and wasm must agree
+  docs [--check]                                                  write docs/generated (rules, ABI, the LLM bundle)
   engine-wasm [--require-node] [replay.ibcr ...]                  build the browser engine, compare it with native
   dist --target <triple> [--builder cargo|zigbuild|cross]         release archive + distribution.json in dist/
        [--viewer DIR | --no-viewer] [--base-url URL]
@@ -29,6 +33,8 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("check") => check::main(rest),
         Some("deps") => deps::main(rest),
+        Some("golden") => golden::main(rest),
+        Some("docs") => docs::main(rest),
         Some("engine-wasm") => engine_wasm::main(rest),
         Some("dist") => dist::main(rest),
         Some("patch-id") => patch_id::main(rest),

@@ -318,7 +318,7 @@ fn frames_are_collected_on_request() {
 
 #[test]
 fn unsupported_imports_fail_the_load_with_a_list() {
-    // Only the game's own import module counts: `ibc` is the shooter's, and `act` one of its calls.
+    // Only the game's own import module counts: `ibc` is Duel's, and `act` one of its calls.
     let bad = r#"(module
       (import "wasi_snapshot_preview1" "sock_accept" (func (param i32 i32 i32) (result i32)))
       (import "env" "whatever" (func))

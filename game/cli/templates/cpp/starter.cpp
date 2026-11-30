@@ -9,7 +9,7 @@ struct {{type}} {
         // Out of range: close the distance.
         if (!state.in_range()) return ibc::Action::Forward;
         // In range: attack while there is energy to spare, otherwise wait for it to come back.
-        if (state.me.energy > rules.cost_of(ibc::Action::Attack)) return ibc::Action::Attack;
+        if (state.me.energy > ibc::cost(ibc::Action::Attack, rules)) return ibc::Action::Attack;
         return ibc::Action::Idle;
     }
 };

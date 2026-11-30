@@ -1,6 +1,6 @@
 //! The replay container on a game it knows nothing of: matches of the test game (`ibc-testgame`) recorded
-//! with scripted inputs, encoded, redacted and verified. What the shooter's inputs look like in a replay is
-//! tested where the two meet, in ibc-cli's tests/shooter_replay.rs.
+//! with scripted inputs, encoded, redacted and verified. What a real game's inputs look like in a replay is
+//! tested in that game's crates (for Duel, game/engine).
 
 use ibc_replay::*;
 use ibc_testgame::{Input, TestGame, TestRules, ERR_REFUSED, LIMITS_RULES, MATCH_RULES};
