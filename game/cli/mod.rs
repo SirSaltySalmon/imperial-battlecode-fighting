@@ -4,6 +4,8 @@
 //! commands, the routes it adds to `ibc view` and its participant kit. A fork for another game writes this
 //! file for its own game, with the same items (docs/FORKING.md), and replaces the rest of the directory.
 
+#[cfg(test)]
+mod cpp_sdk_tests;
 mod participant_kit;
 
 pub use participant_kit::{
