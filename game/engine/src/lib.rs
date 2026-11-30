@@ -19,7 +19,7 @@ pub use rules::Ruleset;
 
 use ibc_abi::{
     bytes_of, Host, RobotInfo, State, TurnRecord, ACTION_COUNT, A_IDLE, ERR_BAD_ARG,
-    ERR_NOT_ALLOWED, OK,
+    ERR_NOT_ALLOWED, MAX_ACTS_PER_TURN, OK,
 };
 use ibc_game::{Fnv, RecordedInput};
 
@@ -37,6 +37,8 @@ pub struct Match {
     faulted: [bool; 2],
     /// The action each robot has chosen for the turn being played.
     chosen: [Option<i32>; 2],
+    /// How many times each robot has chosen this turn (`MAX_ACTS_PER_TURN`).
+    acts: [i32; 2],
     /// Every finished turn: what `history` reads and the summary counts.
     log: Vec<Turn>,
     /// Hash of `log`, extended a turn at a time so that hashing the state does not walk the log.
@@ -53,6 +55,7 @@ impl Match {
             turn: 0,
             faulted: [false; 2],
             chosen: [None; 2],
+            acts: [0; 2],
             log: Vec::new(),
             log_hash: Fnv::new().finish(),
             recorded: Vec::new(),
@@ -98,6 +101,7 @@ impl Match {
         self.log_hash = h.finish();
         self.log.push(turn);
         self.chosen = [None; 2];
+        self.acts = [0; 2];
         self.turn += 1;
     }
 
@@ -118,6 +122,7 @@ impl Match {
             }
             h.i32(self.faulted[i] as i32);
             h.i32(self.chosen[i].unwrap_or(-1));
+            h.i32(self.acts[i]);
         }
         h.u64(self.log_hash);
         // Duel has no private inputs, so nothing a team does changes a memory hash.
@@ -134,7 +139,11 @@ impl Match {
         };
         if !(0..ACTION_COUNT as i32).contains(&action) {
             ERR_BAD_ARG
-        } else if self.faulted[robot as usize] || r.reboot > 0 || self.finished() {
+        } else if self.faulted[robot as usize]
+            || r.reboot > 0
+            || self.finished()
+            || self.acts[robot as usize] >= MAX_ACTS_PER_TURN
+        {
             ERR_NOT_ALLOWED
         } else {
             OK
@@ -146,6 +155,7 @@ impl Match {
         let code = self.may_act(robot, action);
         if code == OK {
             self.chosen[robot as usize] = Some(action);
+            self.acts[robot as usize] += 1;
         }
         code
     }

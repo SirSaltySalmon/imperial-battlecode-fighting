@@ -13,7 +13,7 @@
 //! | `state(ptr, cap) -> i32` | `FUEL_STATE` | write a `State`, return its length |
 //! | `history(turn, ptr, cap) -> i32` | `FUEL_HISTORY` | write the `TurnRecord` of a finished turn |
 //! | `rules(ptr, cap) -> i32` | `FUEL_RULES` | write the `Rules` of this match |
-//! | `act(action) -> i32` | `FUEL_ACT` | choose this turn's action (`A_*`); the last call of a turn counts |
+//! | `act(action) -> i32` | `FUEL_ACT` | choose this turn's action (`A_*`); the last accepted call of a turn counts |
 //!
 //! A record call writes at most `cap` bytes: a bot built against a shorter, older record reads the prefix it
 //! knows. Changes to this file are additive: new fields go at the end of a record, new ids after the last.
@@ -29,7 +29,8 @@ pub const OK: i32 = 0;
 pub const ERR_BAD_ARG: i32 = -1;
 /// A pointer and length that are not inside the bot's memory.
 pub const ERR_BAD_PTR: i32 = -2;
-/// The robot cannot do this now: it is rebooting, or its bot has faulted.
+/// The robot cannot do this now: it is rebooting, the match is over, or it has already called `act`
+/// `MAX_ACTS_PER_TURN` times this turn.
 pub const ERR_NOT_ALLOWED: i32 = -3;
 
 // ---- actions ----
@@ -46,6 +47,9 @@ pub const A_FORWARD: i32 = 6;
 /// One tile toward your own wall.
 pub const A_BACK: i32 = 7;
 pub const ACTION_COUNT: usize = 8;
+/// Most `act` calls a robot may make in one turn; later ones return `ERR_NOT_ALLOWED`. A replay records
+/// every accepted call, so this bounds what a bot can add to it.
+pub const MAX_ACTS_PER_TURN: i32 = 4;
 
 /// Lower-case names of the actions, by id.
 pub const ACTION_NAMES: [&str; ACTION_COUNT] = [
@@ -113,8 +117,9 @@ pub const FUEL_STATE: u64 = 200;
 pub const FUEL_HISTORY: u64 = 200;
 pub const FUEL_RULES: u64 = 200;
 pub const FUEL_ACT: u64 = 100;
-/// Per iovec of a WASI `fd_write`, and per 8 bytes of a WASI `random_get`.
+/// Per iovec of a WASI `fd_write`.
 pub const FUEL_IOV: u64 = 100;
+/// Per 8 bytes of a WASI `random_get`.
 pub const FUEL_RANDOM: u64 = 50;
 
 // ---- records ----

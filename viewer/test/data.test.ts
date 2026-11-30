@@ -138,7 +138,7 @@ describe.skipIf(!wasm)("engine 0.1.0 on a recorded match", () => {
 
   it("ends a knockout on the KO turn, with the bots' logs", async () => {
     const engine = await Engine.instantiate(readFileSync(engineDir + wasm));
-    const replay = buildReplay(engine.load(fixture("rusher-ko.ibcr")));
+    const replay = buildReplay(engine.load(fixture("ko.ibcr")));
     expect(replay.summary.end).toBe("ko");
     const last = classify(replay.turns[replay.turns.length - 1], replay.codes);
     expect(last.ko).toBe(true);
