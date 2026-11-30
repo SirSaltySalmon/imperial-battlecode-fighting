@@ -1,0 +1,19 @@
+[package]
+name = "gyro"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Reference bot: the spacer. Steps back to make strikes whiff and hits robots that step in."
+
+# Standalone: build with `ibc build bots/gyro`.
+[workspace]
+
+[dependencies]
+ibc = { path = "../../sdk/rust" }
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

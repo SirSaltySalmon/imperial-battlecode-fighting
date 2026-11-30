@@ -8,7 +8,8 @@
 //!    robot nearer its own wall.
 //! 3. **Combat**, between robots on adjacent tiles after movement (`strike`, `block`).
 //! 4. **Damage and knockback.** A robot that took a hit moves one tile back unless its wall is behind it.
-//! 5. **Energy again.** A robot at 0 energy starts a reboot; a reboot that ends refills; anyone else regains.
+//! 5. **Energy again.** A robot at 0 energy starts a reboot; a reboot that ends gives `reboot_energy`;
+//!    anyone else regains.
 
 use ibc_abi::{
     Rules, A_ATTACK, A_BACK, A_BLOCK, A_CHARGED_ATTACK, A_CHARGED_FEINT, A_FEINT, A_FORWARD,
