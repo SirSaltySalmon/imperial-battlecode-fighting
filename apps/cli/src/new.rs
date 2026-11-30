@@ -1,4 +1,4 @@
-//! `ibc new NAME [--lang rust|cpp] [--template starter|example]`: create `bots/NAME` in the workspace
+//! `ibc new NAME [--lang rust|cpp|python] [--template starter|example]`: create `bots/NAME` in the workspace
 //! around the current directory from one of the game's templates (`game::Template`), embedded in this
 //! binary.
 
@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 pub enum Lang {
     Rust,
     Cpp,
+    Python,
 }
 
 #[derive(clap::Args)]

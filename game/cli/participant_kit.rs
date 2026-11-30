@@ -69,6 +69,20 @@ pub fn cpp_headers() -> impl Iterator<Item = (&'static str, &'static str)> {
     under("sdk/cpp").filter(|(r, _)| r.ends_with(".h"))
 }
 
+/// The C sources of the Python runtime, as (path under `sdk/python`, content): the turn loop and pocketpy.
+/// `ibc build` compiles them once per version into its cache (`build::python`).
+pub fn python_runtime() -> impl Iterator<Item = (&'static str, &'static str)> {
+    under("sdk/python").filter(|(r, _)| {
+        (r.starts_with("runtime/") || r.starts_with("vendor/"))
+            && (r.ends_with(".c") || r.ends_with(".h"))
+    })
+}
+
+/// The Python half of the `ibc` module, which `ibc build` embeds in every Python bot.
+pub fn python_prelude() -> &'static str {
+    file("sdk/python/runtime/ibc.py")
+}
+
 /// Everything `ibc init` writes under `.ibc/` except the marker: the Rust SDK and ABI crates, the C++ header.
 pub fn sdk_files() -> Vec<KitFile> {
     let mut out = Vec::new();
@@ -114,6 +128,10 @@ pub fn doc_files() -> Vec<KitFile> {
         path: "docs/SDK-CPP.md".into(),
         content: file("sdk/cpp/README.md").to_string(),
     });
+    out.push(KitFile {
+        path: "docs/SDK-PYTHON.md".into(),
+        content: file("sdk/python/README.md").to_string(),
+    });
     out.extend(under("rules").map(|(rel, content)| KitFile {
         path: format!("rules/{rel}"),
         content: content.to_string(),
@@ -142,7 +160,7 @@ pub enum Template {
     /// A small bot to grow from: walks into range and attacks
     #[default]
     Starter,
-    /// A reference bot (random for Rust; the starter for C++)
+    /// A reference bot (random for Rust; the starter for C++; py-starter, which reads history, for Python)
     Example,
 }
 
@@ -184,6 +202,13 @@ pub fn bot_files(name: &str, lang: Lang, template: Template) -> Vec<(String, Str
                 tpl("cpp/compile_flags.txt").to_string(),
             ),
         ],
+        Lang::Python => {
+            let main = match template {
+                Template::Starter => tpl("python/starter.py"),
+                Template::Example => file("bots/py-starter/src/main.py"),
+            };
+            vec![("src/main.py".into(), fill(main, &[("name", name)]))]
+        }
     }
 }
 
@@ -230,6 +255,16 @@ mod tests {
     }
 
     #[test]
+    fn python_runtime_is_the_c_sources() {
+        let names: Vec<_> = python_runtime().map(|(r, _)| r).collect();
+        assert_eq!(
+            names,
+            ["runtime/main.c", "vendor/pocketpy.c", "vendor/pocketpy.h"]
+        );
+        assert!(python_prelude().contains("def state()"));
+    }
+
+    #[test]
     fn kit_has_docs_and_no_maps() {
         assert_eq!(starting_files().map(|(path, _)| path), ["AGENTS.md"]);
         assert_eq!(default_map(), None);
@@ -241,6 +276,7 @@ mod tests {
             GUIDE,
             "docs/SDK-RUST.md",
             "docs/SDK-CPP.md",
+            "docs/SDK-PYTHON.md",
             "rules/duel.toml",
         ] {
             assert!(
@@ -252,7 +288,7 @@ mod tests {
 
     #[test]
     fn every_template_renders_completely() {
-        for lang in [Lang::Rust, Lang::Cpp] {
+        for lang in [Lang::Rust, Lang::Cpp, Lang::Python] {
             for template in [Template::Starter, Template::Example] {
                 let files = bot_files("my-bot", lang, template);
                 for (path, content) in &files {
@@ -274,6 +310,10 @@ mod tests {
                     Lang::Cpp => {
                         assert!(names.contains(&"src/main.cpp"));
                         assert!(files[0].1.contains("IBC_BOT("));
+                    }
+                    Lang::Python => {
+                        assert_eq!(names, ["src/main.py"]);
+                        assert!(files[0].1.contains("def turn(state)"));
                     }
                 }
             }

@@ -334,11 +334,16 @@ it on the current ten-map pool before acting; the numbers below predate the new 
   fill-ups whenever the workers have less than 120 s of work queued, at most 5 series per team per 15 minutes
   (up to 10 when drawn as an opponent). Rematches are allowed and weighted down, not capped per day. The cap
   and backlog are first guesses: measure storage per day on a real ladder before the event.
-- [ ] **Python SDK.** Not being tackled yet. It will need more fuel than Rust or C++ (Cambridge gave Python
-  25x); that multiplier is the main running-cost lever, so choose the number deliberately when the work starts.
-  The plan: stock CPython 3.14 or 3.15 on WASI, a Wizer snapshot after importing the bot's modules, and the
-  host API either through a statically linked extension module (needs a custom CPython build) or over a file
-  descriptor the WASI shim implements (no rebuild).
+- [ ] **Python on CPython.** Python bots run on pocketpy today (`sdk/python`, x10 fuel): small and quick to
+  build, but not full Python (no `try`/`finally`, no generator expressions, 64-bit ints, a short standard
+  library; `docs/SDK-PYTHON.md`). The long-term route is stock CPython 3.14 or 3.15 on WASI with a Wizer
+  snapshot taken after the bot's modules are imported, so start-up costs no fuel, and the host API through a
+  statically linked extension module or a file descriptor the WASI shim implements. Bots depend only on the
+  `ibc` module and `turn(state)` in `src/main.py`, so a CPython runtime can replace pocketpy, or sit beside it
+  as a second language row, without changing bots. A cheaper first step: compile the `ibc` module and the
+  bot's sources to pocketpy bytecode at build time. Of the 8 million fuel of start-up, that would save the
+  2.3 million spent compiling them (and about 15,000 per line of the bot); the other 5.7 million are
+  pocketpy's own initialisation.
 - [x] **Per-language allowances.** `[[language]]` rows in `rules/core.toml` (fuel and memory multipliers, a
   `default` row), hashed with the ruleset, applied by the runner by the bot's language and by the upload
   check; jobs carry the language, the replay header the applied multipliers. The coordinator's `--language`

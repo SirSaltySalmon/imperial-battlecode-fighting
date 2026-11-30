@@ -66,3 +66,11 @@ memory_milli = 1000
 name = "cpp"
 fuel_milli = 1000
 memory_milli = 1000
+
+# Python bots run on an interpreter (pocketpy) compiled to wasm: the same turn costs it about 77 times what
+# it costs a Rust bot, and the interpreter's start-up takes 8 to 9 million fuel on the first turn, which x10
+# fits with room for a bot of several hundred lines. Its objects are bigger: x2 memory (start-up uses 3 MiB).
+[[language]]
+name = "python"
+fuel_milli = 10000
+memory_milli = 2000

@@ -1,4 +1,5 @@
-//! Toolchains `ibc build` needs beyond cargo. Today that is wasi-sdk (clang for `wasm32-wasip1`) for C++ bots.
+//! Toolchains `ibc build` needs beyond cargo. Today that is wasi-sdk (clang for `wasm32-wasip1`) for C++
+//! and Python bots.
 //!
 //! Lookup order: the `IBC_WASI_SDK` environment variable (a wasi-sdk root), else the copy that
 //! `ibc toolchain install` unpacks into the per-user cache directory.
@@ -45,6 +46,11 @@ impl WasiSdk {
 
     pub fn clangxx(&self) -> PathBuf {
         self.root.join("bin").join(format!("clang++{EXE}"))
+    }
+
+    /// The C compiler, for the Python runtime (`build::python`).
+    pub fn clang(&self) -> PathBuf {
+        self.root.join("bin").join(format!("clang{EXE}"))
     }
 
     pub fn sysroot(&self) -> PathBuf {
