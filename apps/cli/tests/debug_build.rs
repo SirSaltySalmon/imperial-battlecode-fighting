@@ -49,7 +49,7 @@ fn write(path: &Path, text: &str) {
 }
 
 /// Prints on both streams every turn; on its third turn adds to i32::MAX, which panics in a debug build.
-const MAIN: &str = r#"use ibc::Bot;
+const MAIN: &str = r#"use ibc::{Action, Bot, State};
 
 struct Printer(i32);
 
@@ -58,13 +58,14 @@ impl Bot for Printer {
         Printer(0)
     }
 
-    fn turn(&mut self) {
+    fn turn(&mut self, _state: &State) -> Action {
         self.0 += 1;
         println!("stdout {}", self.0);
         eprintln!("stderr {}", self.0);
         if self.0 == 3 {
             println!("sum {}", std::hint::black_box(i32::MAX) + self.0);
         }
+        Action::Idle
     }
 }
 
@@ -98,14 +99,11 @@ fn a_debug_build_prints_and_faults_on_overflow() {
     );
 
     let out = dir.join("match");
-    let idle = repo().join("fixtures/golden/bots/idle.wasm");
-    let map = repo().join("maps/crossfire.ibcmap");
+    let idle = repo().join("fixtures/bots/idle.wasm");
     ok(&ibc(&[
         &"run",
         &wasm,
         &idle,
-        &"--map",
-        &map,
         &"--seed",
         &"1",
         &"--max-ticks",

@@ -1,5 +1,6 @@
-//! The smallest possible bot: it never acts. Useful as a punching bag and as a template.
-use ibc::Bot;
+//! The robot that never acts. A baseline: anything should beat it.
+
+use ibc::{Action, Bot, State};
 
 pub struct Idle;
 
@@ -8,5 +9,7 @@ impl Bot for Idle {
         Idle
     }
 
-    fn turn(&mut self) {}
+    fn turn(&mut self, _state: &State) -> Action {
+        Action::Idle
+    }
 }

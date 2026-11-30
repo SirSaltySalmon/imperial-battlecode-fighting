@@ -1,201 +1,222 @@
-//! Imperial Battlecode engine: a deterministic 2D attackers-vs-defenders tactical shooter.
+//! Duel: a deterministic 1v1 fighting game between two robots on a line of tiles. Each turn both bots choose
+//! one action; `resolve` plays them at the same time. See `docs/RULES.md` for the game and `docs/ABI.md` for
+//! what bots see.
 //!
-//! Rules of this crate (they keep matches bit-identical on every machine, natively and in wasm):
-//! integer and fixed-point math only (no f32/f64 in simulation), no HashMap iteration, no usize in state or
-//! output, no clocks, no I/O. See docs/RULES.md for the game and docs/ABI.md for what bots see.
+//! Rules of this crate (they keep matches bit-identical on every machine, natively and in wasm): integers
+//! only, no floats, no `HashMap` iteration, no `usize` in state or output, no clocks, no I/O, no randomness.
+//! The match seed never reaches the engine: it seeds the random numbers the platform gives each bot.
 
-pub mod abilities;
-pub mod combat;
-pub mod economy;
-pub mod fixed;
 mod game;
-mod host;
-pub mod map;
-mod objective;
-mod projectiles;
+mod report;
+pub mod resolve;
 pub mod rules;
-pub mod stats;
-pub mod vision;
-mod teamplay;
-pub mod world;
 
-pub use game::Entry;
-pub use host::MAX_ACTS;
 pub use ibc_abi as abi;
-pub use ibc_game::limits as language;
-pub use ibc_game::limits::LanguageRules;
-pub use ibc_game::{DebugDraw, StateHashes};
-pub use map::Map;
-pub use rules::{RulesSource, Ruleset};
-pub use stats::{Kill, MatchStats};
-pub use world::World;
+pub use ibc_game::StateHashes;
+pub use report::{frame as frame_json, rules as rules_json, summary as summary_json};
+pub use resolve::{Robot, Turn};
+pub use rules::Ruleset;
 
-use ibc_game::Fnv;
+use ibc_abi::{
+    bytes_of, Host, RobotInfo, State, TurnRecord, ACTION_COUNT, A_IDLE, ERR_BAD_ARG,
+    ERR_NOT_ALLOWED, OK,
+};
+use ibc_game::{Fnv, RecordedInput};
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// What a viewer needs from a ruleset to draw a match and name what is in it (sizes, timings, weapon names
-/// by id), as one JSON object.
-pub fn rules_json(rules: &Ruleset) -> String {
-    host::rules_json(rules)
-}
+/// The game, as the platform's apps name it (`the-game` in the workspace manifest).
+pub type Entry = Match;
 
-/// Everything a bot can do to the world. A replay records these per tick (`Input::into_recorded`): every
-/// accepted `Act`, and per team and scope one `MemWrite` of what the team's accepted writes left in memory
-/// (`Match::take_inputs`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Input {
-    Act { unit: u32, kind: u32, a: i32, b: i32, c: i32 },
-    MemWrite { unit: u32, scope: u32, off: u32, data: Vec<u8> },
-}
-
-/// One match. Drive it with: for each unit in `turn_order()` let its bot call the `Host` methods, then
-/// `take_inputs()` (for the replay) and `step()`.
+/// One match. Drive it with: let each robot's bot call the `Host` methods, then `step()`.
 pub struct Match {
-    pub world: World,
-    /// Accepted actions since the inputs were last taken, then the flushed memory writes.
-    inputs: Vec<Input>,
-    /// Memory written since the last flush, by team and scope (`MEM_*`).
-    written: [[Option<host::Written>; 3]; 2],
-    /// Actions accepted from each unit this tick (`MAX_ACTS`).
-    acts: Vec<u32>,
-    stats: MatchStats,
+    pub rules: Ruleset,
+    turn: u32,
+    robots: [Robot; 2],
+    /// A robot whose bot crashed idles for the rest of the match.
+    faulted: [bool; 2],
+    /// The action each robot has chosen for the turn being played.
+    chosen: [Option<i32>; 2],
+    /// Every finished turn: what `history` reads and the summary counts.
+    log: Vec<Turn>,
+    /// Hash of `log`, extended a turn at a time so that hashing the state does not walk the log.
+    log_hash: u64,
+    /// Accepted inputs since they were last taken, for the replay.
+    recorded: Vec<RecordedInput>,
 }
 
 impl Match {
-    pub fn new(rules: Ruleset, map: Map, seed: u64) -> Match {
-        let mut world = World::new(rules, map, seed);
-        // Tick 0 is the draft tick; nothing to see yet.
-        world.events.clear();
-        let acts = vec![0; world.units.len()];
-        Match { world, inputs: Vec::new(), written: [[None; 3]; 2], acts, stats: MatchStats::default() }
-    }
-
-    pub fn unit_count(&self) -> u32 {
-        self.world.units.len() as u32
-    }
-
-    pub fn unit_team(&self, unit: u32) -> i32 {
-        self.world.units.get(unit as usize).map(|u| u.team).unwrap_or(-1)
-    }
-
-    /// Units whose bots run this tick. Order alternates teams and rotates with the tick, so neither team
-    /// always writes shared memory first. Dead units only run outside the action phases.
-    pub fn turn_order(&self) -> Vec<u32> {
-        let w = &self.world;
-        if w.phase == abi::PHASE_MATCH_END {
-            return Vec::new();
-        }
-        let n = w.team_size as u32;
-        let mut out = Vec::with_capacity(2 * n as usize);
-        let first = w.tick % 2;
-        for i in 0..n {
-            let slot = (i + w.tick) % n;
-            for t in 0..2 {
-                let id = ((first + t) % 2) * n + slot;
-                let u = &w.units[id as usize];
-                if u.faulted || (w.in_action() && !u.alive) {
-                    continue;
-                }
-                out.push(id);
-            }
-        }
-        out
-    }
-
-    /// Fuel for this unit this tick, before any per-language multiplier.
-    pub fn fuel_budget(&self, _unit: u32) -> u64 {
-        let c = &self.world.rules.core;
-        let mult = match self.world.phase {
-            abi::PHASE_DRAFT => c.fuel_first_tick_mult,
-            abi::PHASE_BUY => c.fuel_buy_mult,
-            _ => 1,
-        };
-        (c.fuel_per_tick.max(0) as u64) * (mult.max(1) as u64)
-    }
-
-    /// What to record since the last call: the accepted actions in order, then for each team and scope it
-    /// wrote one `MemWrite` of the bytes those writes left. Refused calls leave no input. Call right before
-    /// `step()`, and before `fault()`, when recording a replay.
-    pub fn take_inputs(&mut self) -> Vec<Input> {
-        self.flush_writes();
-        std::mem::take(&mut self.inputs)
-    }
-
-    /// Replay path: re-apply a recorded input. Nothing is recorded again.
-    pub fn apply_input(&mut self, input: &Input) {
-        match input {
-            Input::Act { unit, kind, a, b, c } => {
-                self.apply_act(*unit, *kind, *a, *b, *c);
-            }
-            Input::MemWrite { unit, scope, off, data } => {
-                self.apply_mem_write(*unit, *scope, *off, data);
-            }
+    pub fn new(rules: Ruleset) -> Match {
+        Match {
+            robots: resolve::start(&rules.game),
+            rules,
+            turn: 0,
+            faulted: [false; 2],
+            chosen: [None; 2],
+            log: Vec::new(),
+            log_hash: Fnv::new().finish(),
+            recorded: Vec::new(),
         }
     }
 
+    pub fn turn(&self) -> u32 {
+        self.turn
+    }
+
+    pub fn robots(&self) -> &[Robot; 2] {
+        &self.robots
+    }
+
+    /// Every finished turn, oldest first.
+    pub fn log(&self) -> &[Turn] {
+        &self.log
+    }
+
+    pub fn finished(&self) -> bool {
+        self.robots.iter().any(|r| r.hp == 0) || self.turn >= self.rules.game.max_turns as u32
+    }
+
+    /// The robot with more HP once the match is over; `None` while it runs and for a draw.
+    pub fn winner(&self) -> Option<i32> {
+        let [a, b] = self.robots.map(|r| r.hp);
+        (self.finished() && a != b).then_some((b > a) as i32)
+    }
+
+    /// Play the turn with what the robots chose, then clear the choices.
     pub fn step(&mut self) {
         if self.finished() {
             return;
         }
-        // Round starts zero memory: a recorder that takes the inputs after the step still gets these bytes.
-        self.flush_writes();
-        self.acts.fill(0);
-        self.world.step();
-        self.stats.observe(&self.world);
+        let chosen = self.chosen.map(|c| c.unwrap_or(A_IDLE));
+        let turn = resolve::resolve(&self.rules.game, &mut self.robots, chosen);
+        let mut h = Fnv::new();
+        h.u64(self.log_hash);
+        let fields = [turn.actions, turn.outcomes, turn.damage, turn.from, turn.to];
+        for v in fields.into_iter().flatten() {
+            h.i32(v);
+        }
+        self.log_hash = h.finish();
+        self.log.push(turn);
+        self.chosen = [None; 2];
+        self.turn += 1;
     }
 
-    /// Plants per round and every kill so far, read from the events of each step (`stats`).
-    pub fn stats(&self) -> &MatchStats {
-        &self.stats
-    }
-
-    pub fn finished(&self) -> bool {
-        self.world.phase == abi::PHASE_MATCH_END
-    }
-
-    pub fn winner(&self) -> Option<i32> {
-        self.world.winner
-    }
-
-    pub fn score(&self) -> [i32; 2] {
-        self.world.score
-    }
-
-    pub fn tick(&self) -> u32 {
-        self.world.tick
-    }
-
-    pub fn state_hash(&self) -> u64 {
-        self.world.state_hash()
-    }
-
-    pub fn state_hashes(&self) -> StateHashes {
-        self.world.state_hashes()
-    }
-
-    /// Debug drawings made since the last call (or the last step, which discards them): team A's, then team
-    /// B's, each in call order. Call before `step()` to record them; they are not simulation inputs.
-    pub fn take_debug(&mut self) -> Vec<DebugDraw> {
-        let [mut a, b] = std::mem::take(&mut self.world.debug);
-        a.extend(b);
-        a
-    }
-
-    /// The bot of this unit crashed: it idles for the rest of the match.
-    pub fn fault(&mut self, unit: u32) {
-        if let Some(u) = self.world.units.get_mut(unit as usize) {
-            u.faulted = true;
+    /// The bot of `robot` crashed: the robot idles from the next turn on.
+    pub fn fault(&mut self, robot: u32) {
+        if let Some(f) = self.faulted.get_mut(robot as usize) {
+            *f = true;
         }
     }
 
-    /// Full, unfogged state of the current tick as one JSON object (viewer and analysis tools).
-    pub fn frame_json(&self) -> String {
-        host::frame_json(&self.world)
+    pub fn state_hashes(&self) -> StateHashes {
+        let mut h = Fnv::new();
+        h.u64(self.turn as u64);
+        for i in 0..2 {
+            let r = &self.robots[i];
+            for v in [r.pos, r.hp, r.energy, r.reboot] {
+                h.i32(v);
+            }
+            h.i32(self.faulted[i] as i32);
+            h.i32(self.chosen[i].unwrap_or(-1));
+        }
+        h.u64(self.log_hash);
+        // Duel has no private inputs, so nothing a team does changes a memory hash.
+        StateHashes {
+            world: h.finish(),
+            memory: [0, 0],
+        }
     }
 
-    /// End-of-match statistics as JSON.
-    pub fn summary_json(&self) -> String {
-        host::summary_json(&self.world, &self.stats)
+    /// `OK` if `robot` may choose `action` now, else why not.
+    fn may_act(&self, robot: u32, action: i32) -> i32 {
+        let Some(r) = self.robots.get(robot as usize) else {
+            return ERR_BAD_ARG;
+        };
+        if !(0..ACTION_COUNT as i32).contains(&action) {
+            ERR_BAD_ARG
+        } else if self.faulted[robot as usize] || r.reboot > 0 || self.finished() {
+            ERR_NOT_ALLOWED
+        } else {
+            OK
+        }
+    }
+
+    /// `act` without recording it: what a bot's call and a replayed input both do.
+    fn choose(&mut self, robot: u32, action: i32) -> i32 {
+        let code = self.may_act(robot, action);
+        if code == OK {
+            self.chosen[robot as usize] = Some(action);
+        }
+        code
+    }
+
+    fn info(&self, robot: usize) -> RobotInfo {
+        let r = &self.robots[robot];
+        let last = self.log.last();
+        RobotInfo {
+            pos: r.pos,
+            hp: r.hp,
+            energy: r.energy,
+            reboot: r.reboot,
+            last_action: last.map_or(-1, |t| t.actions[robot]),
+            last_outcome: last.map_or(0, |t| t.outcomes[robot]),
+        }
+    }
+}
+
+impl Host for Match {
+    fn state(&self, robot: u32, out: &mut Vec<u8>) -> i32 {
+        if robot > 1 {
+            return ERR_BAD_ARG;
+        }
+        let me = robot as usize;
+        let state = State {
+            turn: self.turn as i32,
+            side: me as i32,
+            me: self.info(me),
+            opponent: self.info(1 - me),
+        };
+        out.extend_from_slice(bytes_of(&state));
+        core::mem::size_of::<State>() as i32
+    }
+
+    fn history(&self, robot: u32, turn: i32, out: &mut Vec<u8>) -> i32 {
+        let Some(t) = usize::try_from(turn).ok().and_then(|i| self.log.get(i)) else {
+            return ERR_BAD_ARG;
+        };
+        if robot > 1 {
+            return ERR_BAD_ARG;
+        }
+        let (me, them) = (robot as usize, 1 - robot as usize);
+        let record = TurnRecord {
+            turn,
+            my_action: t.actions[me],
+            opponent_action: t.actions[them],
+            my_outcome: t.outcomes[me],
+            opponent_outcome: t.outcomes[them],
+            my_damage: t.damage[me],
+            opponent_damage: t.damage[them],
+            my_pos: t.to[me],
+            opponent_pos: t.to[them],
+        };
+        out.extend_from_slice(bytes_of(&record));
+        core::mem::size_of::<TurnRecord>() as i32
+    }
+
+    fn rules(&self, out: &mut Vec<u8>) -> i32 {
+        out.extend_from_slice(bytes_of(&self.rules.game));
+        core::mem::size_of::<ibc_abi::Rules>() as i32
+    }
+
+    fn act(&mut self, robot: u32, action: i32) -> i32 {
+        let code = self.choose(robot, action);
+        if code == OK {
+            self.recorded.push(RecordedInput {
+                unit: robot,
+                private: false,
+                data: vec![action as u8],
+            });
+        }
+        code
     }
 }

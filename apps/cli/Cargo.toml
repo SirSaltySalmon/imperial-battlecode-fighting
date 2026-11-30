@@ -9,26 +9,11 @@ description = "The `ibc` command: build bots, run matches and batches, inspect a
 name = "ibc"
 path = "src/main.rs"
 
-# The game's tests of this package, beside its game module (game/cli).
-[[test]]
-name = "shooter_exceptions"
-path = "../../game/cli/tests/shooter_exceptions.rs"
-
-[[test]]
-name = "shooter_host_calls"
-path = "../../game/cli/tests/shooter_host_calls.rs"
-
-[[test]]
-name = "shooter_replay"
-path = "../../game/cli/tests/shooter_replay.rs"
-
 [dependencies]
 ibc-replay = { workspace = true }
 ibc-runner = { workspace = true }
-# The game this `ibc` plays (`TheGame` in game/cli/mod.rs), and what its game module needs besides.
+# The game this `ibc` plays (`TheGame` in game/cli/mod.rs).
 the-game = { workspace = true }
-ibc-abi = { workspace = true }
-ibc-maptool = { workspace = true }
 anyhow = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
