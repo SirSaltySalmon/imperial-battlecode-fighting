@@ -1,356 +1,183 @@
-//! The ruleset: every tunable number in the game, loaded from `rules/*.toml`. Balance patches are data changes.
-//! Bots read the same values at runtime through T_RULES_CORE / T_WEAPON / T_ABILITY / T_ITEM / T_KIT.
+//! The ruleset: every tunable number of the game, parsed from `rules/duel.toml`. A balance change is a
+//! change to that file. Bots read the same numbers through the `rules` host call.
+//!
+//! Parsing is strict: every key must be present and no other key may be, so a typo in the file is an error
+//! instead of a silent default.
 
-use ibc_abi::{AbilityRules, CoreRules, ItemRules, KitRules, WeaponRules};
-use crate::language::{self, LanguageRules};
-use toml::Table;
+use ibc_abi::{
+    Rules as AbiRules, ACTION_COUNT, ACTION_NAMES, A_ATTACK, A_BLOCK, A_CHARGED_ATTACK,
+    A_CHARGED_FEINT, A_FEINT,
+};
+use ibc_game::limits::{self, LanguageRules, Limits, RawRow};
+use ibc_game::Fnv;
+use toml::{Table, Value};
 
-/// Economy numbers that bots do not need as a table (they see prices through items and weapons).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct EconRules {
-    pub start_credits: i32,
-    pub max_credits: i32,
-    pub win_reward: i32,
-    pub loss_reward: i32,
-    pub loss_streak_bonus: i32,
-    pub loss_streak_cap: i32,
-    pub plant_reward: i32,
-    pub default_sidearm: i32,
-    pub armor_absorb_pct: i32,
-}
+/// The name of the one source a replay carries (`ibc_game::Rules::sources`).
+pub const SOURCE: &str = "duel";
 
-/// The TOML texts a ruleset is parsed from. A replay carries them in its header so it can be re-simulated and
-/// drawn with the rules it was played under, not the ones compiled into the reader.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct RulesSource {
-    pub core: String,
-    pub weapons: String,
-    pub abilities: String,
-    pub economy: String,
-}
+/// The actions that do damage, as `[damage]` names them.
+const DAMAGING: [i32; 4] = [A_ATTACK, A_FEINT, A_CHARGED_ATTACK, A_CHARGED_FEINT];
 
-impl RulesSource {
-    pub fn builtin() -> RulesSource {
-        RulesSource {
-            core: include_str!("../../../rules/core.toml").into(),
-            weapons: include_str!("../../../rules/weapons.toml").into(),
-            abilities: include_str!("../../../rules/abilities.toml").into(),
-            economy: include_str!("../../../rules/economy.toml").into(),
-        }
-    }
-
-    pub fn parse(&self) -> Result<Ruleset, String> {
-        Ruleset::from_toml(&self.core, &self.weapons, &self.abilities, &self.economy)
-    }
-}
-
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ruleset {
-    pub core: CoreRules,
-    /// Pause after a round is decided.
-    pub round_end_ticks: i32,
-    /// Most linear memory one unit's wasm instance may have, in bytes: what it declares and what it grows to,
-    /// its stack included. Each unit has its own. Enforced by the runner.
+    /// The numbers of the game, in the record bots read.
+    pub game: AbiRules,
+    /// Fuel each bot gets every turn, before its language's multiplier.
+    pub fuel_per_turn: u64,
+    /// Most linear memory a bot's wasm instance may have, in bytes. Enforced by the runner.
     pub memory_bytes: i32,
-    /// Deepest call stack a bot may build, in stack units: each active call costs its function's parameters,
-    /// locals and largest operand stack height, plus 2. Going deeper traps. Enforced by the runner, which
-    /// counts it in the module so that it is the same on every CPU.
-    pub stack_limit: i32,
-    /// Per-language allowances (`[[language]]` in core.toml), sorted by name. Empty: every language gets x1.
-    /// Read through `language()`.
+    /// Deepest call stack a bot may build, in stack units. Enforced by the runner.
+    pub stack_limit: u32,
+    /// Per-language allowances, sorted by name.
     pub languages: Vec<LanguageRules>,
-    pub weapons: Vec<WeaponRules>,
-    pub weapon_names: Vec<String>,
-    pub abilities: Vec<AbilityRules>,
-    pub ability_names: Vec<String>,
-    pub kits: Vec<KitRules>,
-    pub kit_names: Vec<String>,
-    pub items: Vec<ItemRules>,
-    pub item_names: Vec<String>,
-    pub econ: EconRules,
-    /// CORE CHANGE (unit/economy): income and overtime numbers owned and parsed by the economy module.
-    pub flow: crate::economy::FlowRules,
-    /// What this ruleset was parsed from. Stale if a field above was changed after parsing (tests do that);
-    /// `hash()` is the identity, so compare `source.parse()?.hash()` before trusting it.
-    pub source: RulesSource,
+    /// The text these rules were parsed from. Stale if a field above was changed after parsing (tests do
+    /// that); `hash()` is the identity.
+    pub source: String,
 }
 
-fn gi(t: &Table, k: &str, d: i32) -> i32 {
-    t.get(k).and_then(|v| v.as_integer()).map(|v| v as i32).unwrap_or(d)
+/// The table `name` of `root`, with exactly the keys `keys`.
+fn table<'a>(root: &'a Table, name: &str, keys: &[&str]) -> Result<&'a Table, String> {
+    let t = root
+        .get(name)
+        .and_then(Value::as_table)
+        .ok_or_else(|| format!("missing table [{name}]"))?;
+    if let Some(extra) = t.keys().find(|k| !keys.contains(&k.as_str())) {
+        return Err(format!("[{name}] has an unknown key `{extra}`"));
+    }
+    Ok(t)
 }
 
-fn gs(t: &Table, k: &str) -> String {
-    t.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
+/// The integer `key` of table `name`, within `min..=max`.
+fn int(t: &Table, name: &str, key: &str, min: i64, max: i64) -> Result<i64, String> {
+    let v = t
+        .get(key)
+        .and_then(Value::as_integer)
+        .ok_or_else(|| format!("[{name}] needs an integer `{key}`"))?;
+    if !(min..=max).contains(&v) {
+        return Err(format!("[{name}] {key} = {v} is outside {min}..={max}"));
+    }
+    Ok(v)
 }
 
-fn list<'a>(t: &'a Table, k: &str) -> Vec<&'a Table> {
-    t.get(k).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|v| v.as_table()).collect()).unwrap_or_default()
-}
-
-/// The `[[language]]` rows of the core table (`language::parse`).
-fn languages(core: &Table) -> Result<Vec<LanguageRules>, String> {
-    let rows = match core.get("language") {
-        None => return Ok(Vec::new()),
-        Some(v) => v.as_array().ok_or("core: `language` must be an array of [[language]] tables")?,
-    };
-    language::parse(rows.iter().map(language_row)).map_err(|e| format!("core: {e}"))
-}
-
-/// One `[[language]]` row as written. A key that is missing or not an integer leaves its multiplier at x1.
-fn language_row(row: &toml::Value) -> Result<language::RawRow<'_>, String> {
+/// One `[[language]]` row as written.
+fn language_row(row: &Value) -> Result<RawRow<'_>, String> {
     let t = row.as_table().ok_or("every [[language]] must be a table")?;
-    let int = |key: &str| t.get(key).and_then(|v| v.as_integer());
-    let name = t.get("name").and_then(|v| v.as_str()).unwrap_or("");
-    Ok(language::RawRow { name, fuel_milli: int("fuel_milli"), memory_milli: int("memory_milli") })
+    let int = |key: &str| t.get(key).and_then(Value::as_integer);
+    Ok(RawRow {
+        name: t.get("name").and_then(Value::as_str).unwrap_or(""),
+        fuel_milli: int("fuel_milli"),
+        memory_milli: int("memory_milli"),
+    })
 }
 
 impl Ruleset {
     /// The ruleset compiled into this engine build.
     pub fn builtin() -> Ruleset {
-        RulesSource::builtin().parse().expect("built-in ruleset must parse")
+        Ruleset::from_toml(include_str!("../../../rules/duel.toml"))
+            .expect("the built-in ruleset parses")
     }
 
-    pub fn from_toml(core: &str, weapons: &str, abilities: &str, economy: &str) -> Result<Ruleset, String> {
-        let source = RulesSource {
-            core: core.into(),
-            weapons: weapons.into(),
-            abilities: abilities.into(),
-            economy: economy.into(),
-        };
-        let p = |s: &str, what: &str| s.parse::<Table>().map_err(|e| format!("{what}: {e}"));
-        let (c, w, a, e) = (p(core, "core")?, p(weapons, "weapons")?, p(abilities, "abilities")?, p(economy, "economy")?);
-
-        let mut weapon_names = Vec::new();
-        let weapons: Vec<WeaponRules> = list(&w, "weapon")
-            .iter()
-            .enumerate()
-            .map(|(i, t)| {
-                weapon_names.push(gs(t, "name"));
-                WeaponRules {
-                    id: i as i32,
-                    price: gi(t, "price", 0),
-                    damage: gi(t, "damage", 10),
-                    pellets: gi(t, "pellets", 1).max(1),
-                    spread: gi(t, "spread", 0),
-                    _reserved0: 0,
-                    recoil_spread: gi(t, "recoil_spread", 0),
-                    recoil_per_shot: gi(t, "recoil_per_shot", 0),
-                    recoil_recovery: gi(t, "recoil_recovery", 1),
-                    windup: gi(t, "windup", 1).max(0),
-                    cooldown: gi(t, "cooldown", 0),
-                    magazine: gi(t, "magazine", 10).max(1),
-                    reload_ticks: gi(t, "reload_ticks", 3).max(1),
-                    bullet_speed: gi(t, "bullet_speed", 8192).max(256),
-                    range: gi(t, "range", 20480),
-                    falloff_start: gi(t, "falloff_start", 20480),
-                    falloff_min_pct: gi(t, "falloff_min_pct", 100),
-                    move_pct: gi(t, "move_pct", 100),
-                    kill_reward: gi(t, "kill_reward", 200),
-                    slot: gi(t, "slot", 0).clamp(0, 1),
-                    unsteady_gain: gi(t, "unsteady_gain", 0).max(0),
-                    unsteady_decay: gi(t, "unsteady_decay", 1).max(1),
-                    unsteady_max: gi(t, "unsteady_max", 0).max(0),
-                    startup_per_point: gi(t, "startup_per_point", 0).max(0),
-                }
-            })
-            .collect();
-        if weapons.is_empty() {
-            return Err("weapons: need at least one [[weapon]]".into());
+    pub fn from_toml(text: &str) -> Result<Ruleset, String> {
+        const TOP: [&str; 7] = [
+            "arena", "robot", "match", "cost", "damage", "limits", "language",
+        ];
+        const BIG: i64 = 1_000_000;
+        let root: Table = text.parse().map_err(|e| format!("rules: {e}"))?;
+        if let Some(extra) = root.keys().find(|k| !TOP.contains(&k.as_str())) {
+            return Err(format!("rules: unknown table [{extra}]"));
         }
+        let arena = table(&root, "arena", &["width", "start_gap"])?;
+        let robot = table(
+            &root,
+            "robot",
+            &[
+                "max_hp",
+                "max_energy",
+                "energy_regen",
+                "reboot_turns",
+                "reboot_energy",
+            ],
+        )?;
+        let matches = table(&root, "match", &["max_turns"])?;
+        let mut cost_keys = ACTION_NAMES.to_vec();
+        cost_keys.push("block_fail");
+        let cost_t = table(&root, "cost", &cost_keys)?;
+        let damage_keys = DAMAGING.map(|a| ACTION_NAMES[a as usize]);
+        let damage_t = table(&root, "damage", &damage_keys)?;
+        let lim = table(
+            &root,
+            "limits",
+            &["fuel_per_turn", "memory_bytes", "stack_limit"],
+        )?;
 
-        let mut ability_names = Vec::new();
-        let abilities: Vec<AbilityRules> = list(&a, "ability")
-            .iter()
-            .enumerate()
-            .map(|(i, t)| {
-                ability_names.push(gs(t, "name"));
-                AbilityRules {
-                    id: i as i32,
-                    effect: gi(t, "effect", 0),
-                    price: gi(t, "price", 0),
-                    max_charges: gi(t, "max_charges", 1),
-                    cooldown: gi(t, "cooldown", 0),
-                    range: gi(t, "range", 0),
-                    radius: gi(t, "radius", 0),
-                    duration: gi(t, "duration", 0),
-                    power: gi(t, "power", 0),
-                    delay: gi(t, "delay", 0).max(0),
-                    speed: gi(t, "speed", 0).max(0),
-                }
-            })
-            .collect();
-
-        let mut kit_names = Vec::new();
-        let kits: Vec<KitRules> = list(&a, "kit")
-            .iter()
-            .enumerate()
-            .map(|(i, t)| {
-                kit_names.push(gs(t, "name"));
-                let ab: Vec<i32> = t
-                    .get("abilities")
-                    .and_then(|v| v.as_array())
-                    .map(|v| v.iter().filter_map(|x| x.as_integer()).map(|x| x as i32).collect())
-                    .unwrap_or_default();
-                KitRules {
-                    id: i as i32,
-                    abilities: [ab.first().copied().unwrap_or(-1), ab.get(1).copied().unwrap_or(-1)],
-                    hp: gi(t, "hp", 100),
-                    speed_pct: gi(t, "speed_pct", 100),
-                }
-            })
-            .collect();
-        if kits.is_empty() {
-            return Err("abilities: need at least one [[kit]]".into());
+        let width = int(arena, "arena", "width", 3, 1000)?;
+        let start_gap = int(arena, "arena", "start_gap", 0, width - 2)?;
+        if (width - start_gap) % 2 != 0 {
+            return Err(
+                "[arena] width and start_gap must both be even or both be odd, so that the robots \
+                 start the same distance from their walls"
+                    .into(),
+            );
         }
-
-        let mut item_names = Vec::new();
-        let items: Vec<ItemRules> = list(&e, "item")
-            .iter()
-            .enumerate()
-            .map(|(i, t)| {
-                item_names.push(gs(t, "name"));
-                ItemRules { id: i as i32, kind: gi(t, "kind", 0), price: gi(t, "price", 0), value: gi(t, "value", 0) }
-            })
-            .collect();
-
-        let core = CoreRules {
-            team_size: gi(&c, "team_size", 5),
-            rounds_to_win: gi(&c, "rounds_to_win", 7),
-            rounds_per_half: gi(&c, "rounds_per_half", 6),
-            buy_ticks: gi(&c, "buy_ticks", 6).max(1),
-            round_ticks: gi(&c, "round_ticks", 120),
-            fuse_ticks: gi(&c, "fuse_ticks", 80),
-            plant_ticks: gi(&c, "plant_ticks", 12),
-            defuse_ticks: gi(&c, "defuse_ticks", 21),
-            defuse_kit_ticks: gi(&c, "defuse_kit_ticks", 16),
-            unit_radius: gi(&c, "unit_radius", 300),
-            walk_speed: gi(&c, "walk_speed", 350),
-            run_speed: gi(&c, "run_speed", 700),
-            turn_rate: gi(&c, "turn_rate", 20000),
-            fov_half: gi(&c, "fov_half", 9100),
-            vision_range: gi(&c, "vision_range", 24576),
-            sense_radius: gi(&c, "sense_radius", 1536),
-            max_hp: gi(&c, "max_hp", 100),
-            step_sound_radius: gi(&c, "step_sound_radius", 8192),
-            shot_sound_radius: gi(&c, "shot_sound_radius", 30720),
-            substeps: gi(&c, "substeps", 8).clamp(1, 64),
-            fuel_per_tick: gi(&c, "fuel_per_tick", 100_000),
-            fuel_first_tick_mult: gi(&c, "fuel_first_tick_mult", 10),
-            fuel_buy_mult: gi(&c, "fuel_buy_mult", 4),
-            team_mem_bytes: gi(&c, "team_mem_bytes", 64),
-            draft_mem_bytes: gi(&c, "draft_mem_bytes", 1024),
-            pickup_reach: gi(&c, "pickup_reach", 900),
-            interact_reach: gi(&c, "interact_reach", 1200),
-            weapons: weapons.len() as i32,
-            abilities: abilities.len() as i32,
-            items: items.len() as i32,
-            kits: kits.len() as i32,
-            max_ticks: gi(&c, "max_ticks", 4000),
-            blast_radius: gi(&c, "blast_radius", 12288),
-            buy_mem_bytes: gi(&c, "buy_mem_bytes", 256),
-        };
-        let econ = EconRules {
-            start_credits: gi(&e, "start_credits", 800),
-            max_credits: gi(&e, "max_credits", 9000),
-            win_reward: gi(&e, "win_reward", 3000),
-            loss_reward: gi(&e, "loss_reward", 1900),
-            loss_streak_bonus: gi(&e, "loss_streak_bonus", 500),
-            loss_streak_cap: gi(&e, "loss_streak_cap", 2),
-            plant_reward: gi(&e, "plant_reward", 300),
-            default_sidearm: gi(&e, "default_sidearm", 0).clamp(0, weapons.len() as i32 - 1),
-            armor_absorb_pct: gi(&e, "armor_absorb_pct", 100),
+        let max_energy = int(robot, "robot", "max_energy", 1, BIG)?;
+        let mut cost = [0; ACTION_COUNT];
+        for (c, name) in cost.iter_mut().zip(ACTION_NAMES) {
+            *c = int(cost_t, "cost", name, 0, BIG)? as i32;
+        }
+        if cost[A_BLOCK as usize] != 0 {
+            return Err("[cost] block must be 0: a block is paid for only when it fails".into());
+        }
+        let mut damage = [0; ACTION_COUNT];
+        for a in DAMAGING {
+            damage[a as usize] = int(damage_t, "damage", ACTION_NAMES[a as usize], 0, BIG)? as i32;
+        }
+        let rows = match root.get("language") {
+            None => Vec::new(),
+            Some(v) => v
+                .as_array()
+                .ok_or("rules: `language` must be [[language]] tables")?
+                .iter()
+                .map(language_row)
+                .collect(),
         };
         Ok(Ruleset {
-            core,
-            round_end_ticks: gi(&c, "round_end_ticks", 2).max(1),
-            memory_bytes: gi(&c, "memory_bytes", 8 << 20).max(0),
-            stack_limit: gi(&c, "stack_limit", 65536).clamp(1, 1 << 30),
-            languages: languages(&c)?,
-            weapons,
-            weapon_names,
-            abilities,
-            ability_names,
-            kits,
-            kit_names,
-            items,
-            item_names,
-            econ,
-            flow: crate::economy::FlowRules::from_table(&e),
-            source,
+            game: AbiRules {
+                arena_width: width as i32,
+                start_gap: start_gap as i32,
+                max_hp: int(robot, "robot", "max_hp", 1, BIG)? as i32,
+                max_energy: max_energy as i32,
+                energy_regen: int(robot, "robot", "energy_regen", 0, BIG)? as i32,
+                max_turns: int(matches, "match", "max_turns", 1, 100_000)? as i32,
+                reboot_turns: int(robot, "robot", "reboot_turns", 1, 1000)? as i32,
+                reboot_energy: int(robot, "robot", "reboot_energy", 1, max_energy)? as i32,
+                block_fail_cost: int(cost_t, "cost", "block_fail", 0, BIG)? as i32,
+                cost,
+                damage,
+            },
+            fuel_per_turn: int(lim, "limits", "fuel_per_turn", 1, 1 << 40)? as u64,
+            memory_bytes: int(lim, "limits", "memory_bytes", 65536, i32::MAX as i64)? as i32,
+            stack_limit: int(lim, "limits", "stack_limit", 1, u32::MAX as i64)? as u32,
+            languages: limits::parse(rows).map_err(|e| format!("rules: {e}"))?,
+            source: text.to_string(),
         })
     }
 
-    /// The allowances of a bot written in `language`: its row, else the `default` row, else x1.
-    pub fn language(&self, language: &str) -> LanguageRules {
-        language::lookup(&self.languages, language)
-    }
-
-    /// Hash of every number that affects simulation. Part of the patch identity.
+    /// Hash of every number here. Part of a match's identity.
     pub fn hash(&self) -> u64 {
-        let mut h = crate::Fnv::new();
-        h.bytes(ibc_abi::bytes_of(&self.core));
-        h.i32(self.round_end_ticks);
+        let mut h = Fnv::new();
+        h.bytes(ibc_abi::bytes_of(&self.game));
+        h.u64(self.fuel_per_turn);
         h.i32(self.memory_bytes);
-        h.i32(self.stack_limit);
-        language::hash(&self.languages, &mut h);
-        for w in &self.weapons {
-            h.bytes(ibc_abi::bytes_of(w));
-        }
-        for a in &self.abilities {
-            h.bytes(ibc_abi::bytes_of(a));
-        }
-        for k in &self.kits {
-            h.bytes(ibc_abi::bytes_of(k));
-        }
-        for i in &self.items {
-            h.bytes(ibc_abi::bytes_of(i));
-        }
-        let e = &self.econ;
-        for v in [
-            e.start_credits,
-            e.max_credits,
-            e.win_reward,
-            e.loss_reward,
-            e.loss_streak_bonus,
-            e.loss_streak_cap,
-            e.plant_reward,
-            e.default_sidearm,
-            e.armor_absorb_pct,
-        ] {
-            h.i32(v);
-        }
-        self.flow.hash(&mut h);
+        h.u64(self.stack_limit as u64);
+        limits::hash(&self.languages, &mut h);
         h.finish()
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn rows(text: &str) -> Result<Vec<LanguageRules>, String> {
-        languages(&text.parse::<Table>().unwrap())
-    }
-
-    #[test]
-    fn language_rows_are_read_from_the_core_table() {
-        let r = rows(
-            "[[language]]\nname = \"python\"\nfuel_milli = 20000\nmemory_milli = 4000\n\
-             [[language]]\nname = \"default\"\nfuel_milli = 500\n",
-        )
-        .unwrap();
-        assert_eq!(r[0], LanguageRules { name: "default".into(), fuel_milli: 500, memory_milli: 1000 });
-        assert_eq!((r[1].fuel_milli, r[1].memory_milli), (20000, 4000));
-        assert_eq!(rows(""), Ok(Vec::new()));
-    }
-
-    #[test]
-    fn bad_language_rows_say_where_they_are() {
-        let err = |text: &str| rows(text).unwrap_err();
-        assert_eq!(err("[[language]]\nname = \"Rust\"\n"), "core: [[language]] name \"Rust\" must be 1 to 32 of a-z, 0-9 and _");
-        assert_eq!(err("[[language]]\nname = \"rust\"\nfuel_milli = 0\n"), "core: [[language]] rust: fuel_milli 0 is out of range (1 ..= 1000000)");
-        assert_eq!(err("[[language]]\nname = \"rust\"\n[[language]]\nname = \"rust\"\n"), "core: [[language]] rust appears twice");
-        assert_eq!(err("language = 3\n"), "core: `language` must be an array of [[language]] tables");
-        assert_eq!(err("language = [3]\n"), "core: every [[language]] must be a table");
+    pub fn limits(&self) -> Limits {
+        Limits {
+            languages: self.languages.clone(),
+            memory_bytes: self.memory_bytes,
+            stack_limit: self.stack_limit,
+        }
     }
 }

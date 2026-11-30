@@ -87,6 +87,8 @@ impl Response {
         Response { status, content_type: "text/plain; charset=utf-8", body: format!("{message}\n").into_bytes() }
     }
 
+    /// For a game's own routes (`game::ViewRoutes`); a game without any leaves it unused.
+    #[allow(dead_code)]
     pub fn json(status: &'static str, value: &serde_json::Value) -> Response {
         Response { status, content_type: "application/json", body: value.to_string().into_bytes() }
     }

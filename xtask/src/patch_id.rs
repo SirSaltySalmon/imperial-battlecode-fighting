@@ -92,11 +92,13 @@ fn wasmtime_version_from(lib: &str, manifest: &str, lock: &str) -> Result<String
 
 /// The patch identity of the sources in this checkout.
 pub fn source() -> Result<PatchId> {
+    use ibc_game::Game;
+    type TheGame = the_game::Entry;
     Ok(PatchId {
-        engine: ibc_engine::ENGINE_VERSION.to_string(),
-        ruleset_hash: ibc_replay::hash_hex(ibc_engine::Ruleset::builtin().hash()),
+        engine: TheGame::ENGINE_VERSION.to_string(),
+        ruleset_hash: ibc_replay::hash_hex(<TheGame as Game>::Rules::builtin().hash()),
         wasmtime: wasmtime_version(&util::root())?,
-        abi: ibc_abi::ABI_VERSION,
+        abi: TheGame::ABI_VERSION,
     })
 }
 

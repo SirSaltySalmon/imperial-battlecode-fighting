@@ -449,7 +449,7 @@ fn replay_download_saves_and_reads_the_replay() {
 
 #[test]
 fn submit_uploads_a_prebuilt_module() {
-    let wasm = std::fs::read(repo().join("fixtures/golden/bots/idle.wasm")).unwrap();
+    let wasm = std::fs::read(repo().join("fixtures/bots/idle.wasm")).unwrap();
     let mock = Mock::start(|r| {
         let hash = sha_bytes(&r.body);
         Response::json(
@@ -459,7 +459,7 @@ fn submit_uploads_a_prebuilt_module() {
     });
     let cfg = scratch("submit");
     save_creds(&cfg, &mock.url, "ibt_t1");
-    let path = repo().join("fixtures/golden/bots/idle.wasm");
+    let path = repo().join("fixtures/bots/idle.wasm");
     let out = ibc(
         &cfg,
         &[

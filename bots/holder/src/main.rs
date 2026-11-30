@@ -1,1 +1,0 @@
-ibc::bot!(holder::Holder);

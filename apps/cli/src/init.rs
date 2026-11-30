@@ -273,11 +273,12 @@ pub(crate) mod tests {
         assert!(workspace::staleness(&root.join("bots/starter")).is_empty());
         let config = read(&root.join("ibc.toml"));
         assert!(config.contains(&format!("version = \"{}\"", env!("CARGO_PKG_VERSION"))));
-        let map = game::default_map().expect("the kit has maps");
-        assert!(
-            config.contains(&format!("map = \"maps/{map}\""))
-                && config.contains("opponent = \"bots/starter\"")
-        );
+        assert!(config.contains("opponent = \"bots/starter\""));
+        // A game with a map pool defaults `ibc run` to one of its maps; a game without names none.
+        match game::default_map() {
+            Some(map) => assert!(config.contains(&format!("map = \"maps/{map}\""))),
+            None => assert!(!config.contains("map =")),
+        }
         // Nothing the workspace builds from points back into the repo: every path dependency is a crate of
         // the workspace.
         let mut deps = 0;
@@ -307,11 +308,18 @@ pub(crate) mod tests {
         let user_bot = root.join(&starter(Lang::Cpp)[0]);
         assert!(user_bot.is_file());
         std::fs::write(&user_bot, "// mine\n").unwrap();
+        // The map pool, if the game has one: a map the user edited and one they deleted.
         let pool: Vec<&str> = game::maps().map(|(name, _)| name).collect();
-        let (edited, removed) = (pool[0], pool[1]);
+        let touched = match pool[..] {
+            [edited, removed, ..] => Some((edited, removed)),
+            _ => None,
+        };
+        std::fs::create_dir_all(root.join("maps")).unwrap();
         std::fs::write(root.join("maps/custom-map"), "mine").unwrap();
-        std::fs::write(root.join("maps").join(edited), "edited").unwrap();
-        std::fs::remove_file(root.join("maps").join(removed)).unwrap();
+        if let Some((edited, removed)) = touched {
+            std::fs::write(root.join("maps").join(edited), "edited").unwrap();
+            std::fs::remove_file(root.join("maps").join(removed)).unwrap();
+        }
         std::fs::write(root.join(".gitignore"), "mine\n").unwrap();
         let config = read(&root.join("ibc.toml"))
             .replace(env!("CARGO_PKG_VERSION"), "0.0.0")
@@ -334,8 +342,20 @@ pub(crate) mod tests {
             "re-init must not add a bot when there is one"
         );
         assert_eq!(read(&root.join("maps/custom-map")), "mine");
-        assert_eq!(read(&root.join("maps").join(edited)), "edited");
-        assert!(root.join("maps").join(removed).is_file());
+        if let Some((edited, removed)) = touched {
+            assert_eq!(read(&root.join("maps").join(edited)), "edited");
+            assert!(root.join("maps").join(removed).is_file());
+            assert!(
+                notes.iter().any(|n| *n == format!("added maps/{removed}")),
+                "{notes:?}"
+            );
+            assert!(
+                notes
+                    .iter()
+                    .any(|n| n.starts_with(&format!("kept maps/{edited}"))),
+                "{notes:?}"
+            );
+        }
         assert_eq!(read(&root.join(".gitignore")), "mine\n");
         assert_eq!(read(&root.join(&sdk.path)), sdk.content);
         assert!(!root.join(dir).join("gone.rs").exists());
@@ -346,16 +366,6 @@ pub(crate) mod tests {
             config.replace("0.0.0", env!("CARGO_PKG_VERSION"))
         );
         assert!(workspace::staleness(&root.join("bots/starter")).is_empty());
-        assert!(
-            notes.iter().any(|n| *n == format!("added maps/{removed}")),
-            "{notes:?}"
-        );
-        assert!(
-            notes
-                .iter()
-                .any(|n| n.starts_with(&format!("kept maps/{edited}"))),
-            "{notes:?}"
-        );
 
         // A third run has nothing left to do.
         assert!(init(&root, Lang::Rust)

@@ -1,72 +1,90 @@
-# Participant quickstart
+# Writing a bot
 
-Everything runs through one binary, `ibc`. A match is a pure function of (patch, map, bots, seed), so a game
-you play locally is the game the servers would play.
+You write a bot that fights another bot in [Duel](RULES.md). This page takes you from nothing to a fight you
+can watch in a few minutes.
 
-## 1. Install
+## Set up
 
-```sh
-pip install imperial-battlecode            # puts `ibc` on PATH; or download a release binary
-ibc version                                # the patch: engine, ruleset hash, wasmtime, ABI
+Install `ibc` and the Rust toolchain with the `wasm32-wasip1` target (`rustup target add wasm32-wasip1`).
+Then make a workspace:
+
+```
+ibc init my-workspace
+cd my-workspace
 ```
 
-Rust bots need Rust and the wasm target: `rustup target add wasm32-wasip1`.
-C++ bots need wasi-sdk, which `ibc` fetches for you: `ibc toolchain install` (then `ibc toolchain status`).
+`ibc init` writes the SDK (under `.ibc/`), these docs (under `docs/`), the rules (`rules/duel.toml`) and a
+starter bot, `bots/starter`.
 
-## 2. Make a workspace
+## The loop
 
-```sh
-ibc init mybots          # or `ibc init` in an empty directory; --lang cpp for a C++ starter bot
-cd mybots
+```
+ibc build bots/starter                      # compile the bot to WebAssembly
+ibc run bots/starter bots/starter --seed 1  # play a match; prints the result
+ibc view out/run/replay.ibcr                # watch it in the browser
 ```
 
-| Path | What it is | Yours to edit? |
-|---|---|---|
-| `bots/` | Your bots, one directory each. `ibc init` adds `bots/starter` to an empty workspace | Yes |
-| `maps/` | The map pool of this patch. Add your own `.ibcmap` files here | Yes |
-| `ibc.toml` | The ibc version this workspace is pinned to, and `ibc run` defaults (map, opponent) | Yes |
-| `docs/` | Rules, ABI, SDK reference, this page | Refreshed by `ibc init` |
-| `rules/` | The ruleset of this patch, for reading (the engine uses its built-in copy) | Refreshed by `ibc init` |
-| `.ibc/` | The SDK the bots build against (Rust crates, C++ headers), from the `ibc` binary itself | No: refreshed by `ibc init` |
+`ibc run` writes into `out/run/`:
 
-After updating `ibc`, run `ibc init` again in the workspace: it refreshes `.ibc/` and `docs/`, adds new maps,
-moves the version pin, and leaves your bots and custom maps alone. `ibc build` warns when the workspace and
-the binary disagree. `.ibc/` is in `.gitignore`; a teammate who clones the workspace runs `ibc init` once.
+| File | |
+|---|---|
+| `summary.json` | who won, each robot's HP, how often each robot chose each action and what came of it, fuel used |
+| `replay.ibcr` | the whole match; `ibc view` plays it, `ibc replay dump` prints one JSON object per turn |
+| `team-a.log`, `team-b.log` | what each bot logged |
 
-## 3. Write a bot
+Make a second bot to fight (`ibc new rival`), change one, and run again. A match is deterministic: the same
+bots and seed always give the same result, so to learn something new change the seed, the opponent, or the
+side (`ibc run A B` and `ibc run B A`).
 
-```sh
-ibc new mybot                              # Rust starter: bots/mybot/src/lib.rs
-ibc new mybot2 --lang cpp                  # C++ starter: bots/mybot2/src/main.cpp
-ibc new ref --template example             # a complete reference bot to read or start from
+## A bot
+
+```rust
+use ibc::{Action, Bot, Rules, State};
+
+pub struct Player {
+    rules: Rules,
+}
+
+impl Bot for Player {
+    fn new() -> Self {
+        Player { rules: ibc::rules() }
+    }
+
+    fn turn(&mut self, state: &State) -> Action {
+        if !state.in_range() {
+            return Action::Forward;
+        }
+        Action::Attack
+    }
+}
 ```
 
-Every unit runs its own copy of your bot. Each tick it reads its fogged view and queues actions; read every
-number from the rules tables instead of hard-coding it. Start with `docs/RULES.md` (the game), then
-`docs/SDK-RUST.md` or `docs/SDK-CPP.md` (the API) and `docs/ABI.md` (the exact contract and fuel costs).
+`turn` is called once per turn and returns what your robot does. `state` has both robots' position, HP,
+energy and last action. `ibc::history(turn)` gives what both robots chose on any earlier turn, which is how a
+bot learns its opponent's habits. `ibc::random_below(n)` gives random numbers that replay exactly.
+[SDK-RUST.md](SDK-RUST.md) and [SDK-CPP.md](SDK-CPP.md) list everything.
 
-## 4. Build, run, watch
+Your bot value lives for the whole match, so anything you store in it is still there next turn.
 
-```sh
-ibc build bots/mybot                       # -> bots/mybot/.ibc/bot.wasm
-ibc run bots/mybot                         # against `opponent` on `map` from ibc.toml
-ibc run bots/mybot bots/starter --map maps/tunnels.ibcmap --seed 7 -o out/t7
-ibc view out/t7/replay.ibcr                # replay viewer on localhost
+## Things to try
+
+- Block when the opponent tends to attack, feint when it tends to block, attack when it tends to feint.
+- Step back as the opponent attacks: the attack misses and still costs it energy.
+- Keep off your own wall. A robot against its wall is not knocked back, so it stays in range.
+- Watch energy: an action you cannot pay for is a wasted turn, and reaching 0 costs you two.
+
+## Limits
+
+A bot gets a fuel budget every turn and a memory cap ([ABI.md](ABI.md)). A simple bot uses a tiny fraction of
+either. A bot that runs out of fuel is paused and its robot idles that turn; `summary.json` reports how many
+turns that happened (`out_of_fuel_turns`).
+
+## Submitting
+
+```
+ibc login
+ibc submit bots/starter
+ibc ladder
 ```
 
-`ibc run` writes `replay.ibcr`, `summary.json` and each team's log under `-o` (default `out/run`). Games are
-deterministic: rerunning the same seed proves nothing, so compare across seeds, maps and both sides.
-`ibc replay verify FILE` re-simulates a replay and checks every state hash.
-
-## 5. Submit
-
-Once the platform commands are in your `ibc` (`ibc --help` lists them): sign in with `ibc login`, upload with
-`ibc submit bots/mybot`, and pick which upload plays ranked games in `ibc submissions`. The server compiles
-nothing: it runs the same `bot.wasm` you tested.
-
-## Working with an AI agent
-
-`ibc init` writes `AGENTS.md`, which points an agent at the docs and the SDK source in `.ibc/`. Give the agent
-the whole `docs/` folder (rules, ABI, SDK reference); everything there matches your `ibc` version because it
-came out of the same binary. Ask it to check its work with `ibc build` and a few `ibc run` seeds, and to read
-the team logs in the run's output directory when a bot misbehaves.
+[CLI.md](CLI.md) covers the remote commands: submissions, the ladder, scrims and replays of your matches.

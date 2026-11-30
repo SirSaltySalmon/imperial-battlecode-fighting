@@ -1,0 +1,68 @@
+# Duel: every number of the game. The engine compiles this file in; a replay carries its text.
+# Changing a number changes the ruleset hash.
+
+[arena]
+# Tiles in the line the robots stand on.
+width = 10
+# Free tiles between the robots at the start. They start the same distance from their walls, so width
+# and start_gap must both be even or both be odd.
+start_gap = 2
+
+[robot]
+max_hp = 100
+max_energy = 100
+# Energy regained at the end of every turn by a robot that is not rebooting.
+energy_regen = 6
+# A robot whose energy reaches 0 reboots: it loses this many turns, then has reboot_energy.
+reboot_turns = 2
+reboot_energy = 100
+
+[match]
+# The match ends after this many turns; the robot with more HP wins.
+max_turns = 200
+
+# Energy an action costs when chosen. A block is free unless it stops no attack (block_fail).
+[cost]
+idle = 0
+attack = 12
+block = 0
+feint = 10
+charged_attack = 30
+charged_feint = 26
+forward = 0
+back = 0
+block_fail = 14
+
+# Damage an action does when it lands. A feint lands only on a block, or on a weaker feint.
+[damage]
+attack = 10
+feint = 8
+charged_attack = 18
+charged_feint = 15
+
+[limits]
+# Fuel each bot gets every turn, before its language's multiplier. A bot that runs out is paused and
+# resumes next turn; its robot idles unless it had already chosen an action.
+fuel_per_turn = 2000000
+# Linear memory of a bot's wasm instance in bytes (16 MiB), its stack included.
+memory_bytes = 16777216
+# Deepest call stack a bot may build, in stack units (parameters, locals and operand stack of each active
+# call, plus 2). Going deeper faults the bot.
+stack_limit = 65536
+
+# Per-language allowances in thousandths (1000 = x1) of fuel_per_turn and memory_bytes. A bot's language is
+# the `ibc.language` section `ibc build` writes; a module with no row here gets `default`.
+[[language]]
+name = "default"
+fuel_milli = 1000
+memory_milli = 1000
+
+[[language]]
+name = "rust"
+fuel_milli = 1000
+memory_milli = 1000
+
+[[language]]
+name = "cpp"
+fuel_milli = 1000
+memory_milli = 1000

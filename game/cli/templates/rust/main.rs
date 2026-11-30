@@ -1,2 +1,2 @@
-// The wasm entry point: runs one `{{type}}` per unit, one `turn` per tick. The bot itself is in lib.rs.
+// The wasm entry point: one `{{type}}` for the match, one `turn` per turn. The bot itself is in lib.rs.
 ibc::bot!({{crate}}::{{type}});

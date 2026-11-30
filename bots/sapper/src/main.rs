@@ -1,1 +1,0 @@
-ibc::bot!(sapper::Sapper);

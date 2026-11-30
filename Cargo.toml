@@ -7,7 +7,7 @@ members = ["platform/*", "game/*", "apps/*", "xtask"]
 exclude = ["game/cli", "sdk", "bots", "viewer", "target", "out"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.1.0"
 edition = "2021"
 license = "MIT"
 
@@ -24,7 +24,6 @@ ibc-abi = { path = "game/abi" }
 ibc-engine = { path = "game/engine" }
 ibc-engine-wasm = { path = "game/engine-wasm" }
 ibc-sim = { path = "game/sim" }
-ibc-maptool = { path = "game/maptool" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"

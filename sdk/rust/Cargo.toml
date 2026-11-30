@@ -3,7 +3,7 @@ name = "ibc"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Rust bot SDK for Imperial Battlecode (wasm bots + native simulation backend)."
+description = "Rust bot SDK for Duel (wasm bots, and a native backend for the simulator)."
 
 [workspace]
 

@@ -3,7 +3,7 @@ name = "ibc-abi"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Frozen v0 bot<->host ABI for Imperial Battlecode: ids, records, error codes, Host trait."
+description = "The bot ABI of Duel: actions, outcome flags, records, error codes, fuel prices, the Host trait."
 
 [features]
 default = []

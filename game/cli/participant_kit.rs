@@ -1,6 +1,6 @@
-//! The shooter's participant kit, made from the files `participant_kit_files.rs` lists: what `ibc init`
-//! writes into a workspace (the SDK crates and headers under `.ibc/`, the docs and rules, the map pool) and
-//! the bots `ibc new` renders. (Not to be confused with the kit a unit drafts, `play`'s `--kit`.)
+//! Duel's participant kit, made from the files `participant_kit_files.rs` lists: what `ibc init` writes
+//! into a workspace (the SDK crates and headers under `.ibc/`, the docs and rules) and the bots `ibc new`
+//! renders.
 
 use crate::embedded::{file, under, KitFile};
 use crate::new::Lang;
@@ -11,9 +11,7 @@ const SDK_DIR: &str = ".ibc/sdk";
 const INCLUDE_DIR: &str = ".ibc/include";
 /// The directories `sdk_files` writes into; `ibc init` leaves nothing else in them.
 pub const SDK_DIRS: [&str; 2] = [SDK_DIR, INCLUDE_DIR];
-/// The map `ibc run` in a new workspace and `ibc play` default to.
-pub const DEFAULT_MAP: &str = "crossfire.ibcmap";
-/// The file extension of a map.
+/// The file extension the platform's map commands use. Duel has no maps.
 pub const MAP_EXT: &str = "ibcmap";
 /// The participant guide `ibc init` points to.
 pub const GUIDE: &str = "docs/PARTICIPANTS.md";
@@ -26,12 +24,7 @@ const TEMPLATES: &str = "game/cli/templates";
 const FIXUPS: &[(&str, &str, &str)] = &[
     // The SDK crate depends on the ABI crate by path; in a workspace it sits next to it.
     ("sdk/rust/Cargo.toml", "\"../../game/abi\"", "\"../abi\""),
-    // Quickstarts written for the repo layout.
-    (
-        "sdk/rust/README.md",
-        "\"../../sdk/rust\"",
-        "\"../../.ibc/sdk/rust\"",
-    ),
+    // Written for the repo layout.
     (
         "docs/ABI.md",
         "(../game/abi/src/lib.rs)",
@@ -76,7 +69,7 @@ pub fn cpp_headers() -> impl Iterator<Item = (&'static str, &'static str)> {
     under("sdk/cpp").filter(|(r, _)| r.ends_with(".h"))
 }
 
-/// Everything `ibc init` writes under `.ibc/` except the marker: the Rust SDK and ABI crates, the C++ headers.
+/// Everything `ibc init` writes under `.ibc/` except the marker: the Rust SDK and ABI crates, the C++ header.
 pub fn sdk_files() -> Vec<KitFile> {
     let mut out = Vec::new();
     for (rel, _) in under("sdk/rust").filter(|(r, _)| *r == "Cargo.toml" || r.starts_with("src/")) {
@@ -115,7 +108,7 @@ pub fn doc_files() -> Vec<KitFile> {
         .collect();
     out.push(KitFile {
         path: "docs/SDK-RUST.md".into(),
-        content: fixed("sdk/rust/README.md"),
+        content: file("sdk/rust/README.md").to_string(),
     });
     out.push(KitFile {
         path: "docs/SDK-CPP.md".into(),
@@ -128,17 +121,14 @@ pub fn doc_files() -> Vec<KitFile> {
     out
 }
 
-/// The bundled map pool, as (file name, content).
+/// The bundled map pool, as (file name, content). Duel has no maps.
 pub fn maps() -> impl Iterator<Item = (&'static str, &'static str)> {
-    under("maps")
+    std::iter::empty()
 }
 
-/// The map a new workspace's `ibc run` defaults to: `DEFAULT_MAP` if the pool has it, else the pool's first.
+/// The map a new workspace's `ibc run` defaults to: none.
 pub fn default_map() -> Option<&'static str> {
-    maps()
-        .find(|(n, _)| *n == DEFAULT_MAP)
-        .or_else(|| maps().next())
-        .map(|(n, _)| n)
+    None
 }
 
 /// Files a new workspace gets beside the platform's, written only when missing, as (path, content).
@@ -149,15 +139,12 @@ pub fn starting_files() -> [(&'static str, &'static str); 1] {
 /// What `ibc new --template` makes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
 pub enum Template {
-    /// A small bot to grow from: buys, walks to a site, shoots, plants and defuses
+    /// A small bot to grow from: walks into range and attacks
     #[default]
     Starter,
-    /// A complete reference bot (rusher for Rust, cpp-starter for C++)
+    /// A reference bot (random for Rust; the starter for C++)
     Example,
 }
-
-/// The opponent and map in the C++ example's "Build and run" line; `ibc run` takes both from ibc.toml.
-const EXAMPLE_CPP_OPPONENT: &str = " bots/rusher --map maps/tunnels.ibcmap";
 
 fn fill(text: &str, vars: &[(&str, &str)]) -> String {
     vars.iter().fold(text.to_string(), |t, (k, v)| {
@@ -166,8 +153,8 @@ fn fill(text: &str, vars: &[(&str, &str)]) -> String {
 }
 
 /// The files of a new bot called `name`, as (path relative to the bot directory, content). `starter` is
-/// a small bot to grow from (`templates/`); `example` is a complete reference bot (`rusher` for Rust,
-/// `cpp-starter` for C++), taken from the repo's own bots so it never drifts from them.
+/// a small bot to grow from (`templates/`); `example` is a reference bot taken from the repo's own bots,
+/// so it never drifts from them.
 pub fn bot_files(name: &str, lang: Lang, template: Template) -> Vec<(String, String)> {
     let krate = name.replace('-', "_");
     let tpl = |path: &str| file(&format!("{TEMPLATES}/{path}"));
@@ -175,7 +162,7 @@ pub fn bot_files(name: &str, lang: Lang, template: Template) -> Vec<(String, Str
         Lang::Rust => {
             let (lib, ty) = match template {
                 Template::Starter => (tpl("rust/starter.rs"), "Player"),
-                Template::Example => (file("bots/rusher/src/lib.rs"), "Rusher"),
+                Template::Example => (file("bots/random/src/lib.rs"), "Random"),
             };
             let vars = [("name", name), ("crate", krate.as_str()), ("type", ty)];
             vec![
@@ -184,25 +171,19 @@ pub fn bot_files(name: &str, lang: Lang, template: Template) -> Vec<(String, Str
                 ("src/main.rs".into(), fill(tpl("rust/main.rs"), &vars)),
             ]
         }
-        Lang::Cpp => {
-            let main = match template {
-                Template::Starter => fill(
+        Lang::Cpp => vec![
+            (
+                "src/main.cpp".into(),
+                fill(
                     tpl("cpp/starter.cpp"),
                     &[("name", name), ("type", "Player")],
                 ),
-                // Its header names its own directory and a repo opponent the workspace does not have.
-                Template::Example => file("bots/cpp-starter/src/main.cpp")
-                    .replace(EXAMPLE_CPP_OPPONENT, "")
-                    .replace("cpp-starter", name),
-            };
-            vec![
-                ("src/main.cpp".into(), main),
-                (
-                    "compile_flags.txt".into(),
-                    tpl("cpp/compile_flags.txt").to_string(),
-                ),
-            ]
-        }
+            ),
+            (
+                "compile_flags.txt".into(),
+                tpl("cpp/compile_flags.txt").to_string(),
+            ),
+        ],
     }
 }
 
@@ -240,7 +221,6 @@ mod tests {
             ".ibc/sdk/rust/src/lib.rs",
             ".ibc/sdk/abi/src/lib.rs",
             ".ibc/include/ibc.h",
-            ".ibc/include/ibc_abi.h",
         ] {
             assert!(files.iter().any(|f| f.path == want), "{want} missing");
         }
@@ -250,11 +230,10 @@ mod tests {
     }
 
     #[test]
-    fn kit_has_maps_and_docs() {
+    fn kit_has_docs_and_no_maps() {
         assert_eq!(starting_files().map(|(path, _)| path), ["AGENTS.md"]);
-        assert_eq!(default_map(), Some(DEFAULT_MAP));
-        assert!(maps().any(|(name, _)| name == "tunnels.ibcmap"));
-        assert!(maps().all(|(name, _)| name.ends_with(&format!(".{MAP_EXT}"))));
+        assert_eq!(default_map(), None);
+        assert_eq!(maps().count(), 0);
         let docs = doc_files();
         for want in [
             "docs/RULES.md",
@@ -262,14 +241,13 @@ mod tests {
             GUIDE,
             "docs/SDK-RUST.md",
             "docs/SDK-CPP.md",
+            "rules/duel.toml",
         ] {
             assert!(
                 docs.iter().any(|d| d.path == want),
                 "{want} missing from the kit"
             );
         }
-        assert!(docs.iter().any(|d| d.path.starts_with("docs/rules/")));
-        assert!(docs.iter().any(|d| d.path == "rules/economy.toml"));
     }
 
     #[test]
@@ -296,8 +274,6 @@ mod tests {
                     Lang::Cpp => {
                         assert!(names.contains(&"src/main.cpp"));
                         assert!(files[0].1.contains("IBC_BOT("));
-                        assert!(!files[0].1.contains("bots/rusher"));
-                        assert!(!files[0].1.contains("cpp-starter"));
                     }
                 }
             }

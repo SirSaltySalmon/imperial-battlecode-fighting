@@ -1,1 +1,0 @@
-ibc::bot!(retaker::Retaker);

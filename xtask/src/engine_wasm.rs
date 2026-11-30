@@ -83,11 +83,11 @@ fn load_in_node(wasm: &Path, replays: &[PathBuf]) -> Result<Vec<Result<Loaded>>>
         .map(|line| {
             let l: NodeLine =
                 serde_json::from_str(line).map_err(|e| format!("node output {line:?}: {e}"))?;
-            if l.engine != ibc_engine::ENGINE_VERSION {
+            if l.engine != the_game::ENGINE_VERSION {
                 return Err(format!(
                     "the wasm reports engine {} but this checkout is {}",
                     l.engine,
-                    ibc_engine::ENGINE_VERSION
+                    the_game::ENGINE_VERSION
                 ));
             }
             Ok(

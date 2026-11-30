@@ -677,14 +677,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
-name = "forcer"
-version = "0.1.0"
-dependencies = [
- "ibc",
- "squad",
-]
-
-[[package]]
 name = "form_urlencoded"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -835,13 +827,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
-name = "holder"
-version = "0.1.0"
-dependencies = [
- "ibc",
-]
-
-[[package]]
 name = "http"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -938,30 +923,15 @@ dependencies = [
 
 [[package]]
 name = "ibc-abi"
-version = "0.4.0"
-
-[[package]]
-name = "ibc-bench"
-version = "0.4.0"
-dependencies = [
- "ibc",
- "ibc-abi",
- "ibc-engine",
- "ibc-replay",
- "ibc-sim",
- "serde",
- "serde_json",
-]
+version = "0.1.0"
 
 [[package]]
 name = "ibc-cli"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "ibc-abi",
  "ibc-engine",
- "ibc-maptool",
  "ibc-replay",
  "ibc-runner",
  "serde",
@@ -973,18 +943,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "ibc-combatviz"
-version = "0.4.0"
-dependencies = [
- "ibc-engine",
- "ibc-engine-wasm",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "ibc-coordinator"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1008,17 +968,16 @@ dependencies = [
 
 [[package]]
 name = "ibc-engine"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "ibc-abi",
  "ibc-game",
- "serde_json",
  "toml",
 ]
 
 [[package]]
 name = "ibc-engine-wasm"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "ibc-engine",
  "ibc-replay",
@@ -1027,28 +986,18 @@ dependencies = [
 
 [[package]]
 name = "ibc-game"
-version = "0.4.0"
-
-[[package]]
-name = "ibc-maptool"
-version = "0.4.0"
-dependencies = [
- "ibc-engine",
- "serde",
- "serde_json",
- "toml",
-]
+version = "0.1.0"
 
 [[package]]
 name = "ibc-rating"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "ibc-replay"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "ibc-game",
  "ibc-testgame",
@@ -1061,7 +1010,7 @@ dependencies = [
 
 [[package]]
 name = "ibc-runner"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "ibc-game",
@@ -1077,7 +1026,7 @@ dependencies = [
 
 [[package]]
 name = "ibc-server"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "ibc-coordinator",
@@ -1089,33 +1038,24 @@ dependencies = [
 
 [[package]]
 name = "ibc-sim"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
- "forcer",
- "holder",
  "ibc",
- "ibc-abi",
  "ibc-engine",
  "idle",
- "lurker",
- "retaker",
- "rusher",
- "sapper",
- "saver",
- "serde_json",
- "utility",
+ "random",
 ]
 
 [[package]]
 name = "ibc-testgame"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "ibc-game",
 ]
 
 [[package]]
 name = "ibc-worker"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
  "ctrlc",
  "ibc-coordinator",
@@ -1324,14 +1264,6 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
-
-[[package]]
-name = "lurker"
-version = "0.1.0"
-dependencies = [
- "ibc",
- "squad",
-]
 
 [[package]]
 name = "mach2"
@@ -1562,6 +1494,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
+name = "random"
+version = "0.1.0"
+dependencies = [
+ "ibc",
+]
+
+[[package]]
 name = "regalloc2"
 version = "0.15.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1574,14 +1513,6 @@ dependencies = [
  "rustc-hash",
  "serde",
  "smallvec",
-]
-
-[[package]]
-name = "retaker"
-version = "0.1.0"
-dependencies = [
- "ibc",
- "squad",
 ]
 
 [[package]]
@@ -1605,13 +1536,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
 dependencies = [
  "thiserror",
-]
-
-[[package]]
-name = "rusher"
-version = "0.1.0"
-dependencies = [
- "ibc",
 ]
 
 [[package]]
@@ -1694,22 +1618,6 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
-
-[[package]]
-name = "sapper"
-version = "0.1.0"
-dependencies = [
- "ibc",
- "squad",
-]
-
-[[package]]
-name = "saver"
-version = "0.1.0"
-dependencies = [
- "ibc",
- "squad",
-]
 
 [[package]]
 name = "semver"
@@ -1867,13 +1775,6 @@ checksum = "a6cd504cecbfe7eef649988840f9a6cb768d11085efec138f8e99f160632d867"
 dependencies = [
  "cc",
  "rsqlite-vfs",
-]
-
-[[package]]
-name = "squad"
-version = "0.1.0"
-dependencies = [
- "ibc",
 ]
 
 [[package]]
@@ -2144,14 +2045,6 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
-
-[[package]]
-name = "utility"
-version = "0.1.0"
-dependencies = [
- "ibc",
- "rusher",
-]
 
 [[package]]
 name = "vcpkg"
@@ -2604,17 +2497,14 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xtask"
-version = "0.4.0"
+version = "0.1.0"
 dependencies = [
- "ibc-abi",
  "ibc-engine",
  "ibc-engine-wasm",
+ "ibc-game",
  "ibc-replay",
- "ibc-sim",
  "serde",
  "serde_json",
- "syn",
- "toml",
 ]
 
 [[package]]
