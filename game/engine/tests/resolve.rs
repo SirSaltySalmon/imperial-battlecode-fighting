@@ -3,7 +3,7 @@
 
 use ibc_engine::abi::{
     Rules, A_ATTACK, A_BACK, A_BLOCK, A_CHARGED_ATTACK, A_CHARGED_FEINT, A_FEINT, A_FORWARD,
-    A_IDLE, O_BLOCKED, O_BLOCK_FAILED, O_HIT, O_KNOCKED_BACK, O_KO, O_LANDED, O_MOVED,
+    A_IDLE, O_ADVANCED, O_BLOCKED, O_BLOCK_FAILED, O_HIT, O_KNOCKED_BACK, O_KO, O_LANDED, O_MOVED,
     O_MOVE_BLOCKED, O_REBOOTING, O_REBOOT_START, O_UNAFFORDABLE, O_WAS_BLOCKED, O_WHIFFED,
 };
 use ibc_engine::resolve::{resolve, start};
@@ -43,13 +43,18 @@ fn robots_start_either_side_of_the_centre() {
 }
 
 #[test]
-fn block_beats_attack_for_free() {
-    let (r, robots, t) = clash(A_ATTACK, A_BLOCK);
+fn block_beats_attack_and_gains_energy() {
+    let r = rules();
+    let mut robots = at(&r, 3, 4);
+    robots[1].energy = 1;
+    let t = resolve(&r, &mut robots, [A_ATTACK, A_BLOCK]);
     assert!(has(t.outcomes[0], O_WAS_BLOCKED) && has(t.outcomes[1], O_BLOCKED));
     assert_eq!(t.damage, [0, 0]);
+    assert_eq!(robots[1].energy, 1 + r.block_gain + r.energy_regen);
     assert_eq!(
-        robots[1].energy, r.max_energy,
-        "a block that works costs nothing"
+        robots[0].energy,
+        r.max_energy - r.cost[A_ATTACK as usize] - r.drain[A_BLOCK as usize] + r.energy_regen,
+        "the attacker pays for the attack and loses what the block drains"
     );
     assert_eq!(
         (robots[0].pos, robots[1].pos),
@@ -73,6 +78,51 @@ fn feint_beats_block_and_the_block_is_paid_for() {
 }
 
 #[test]
+fn a_strike_that_lands_advances_into_the_tile_its_target_left() {
+    for strike in [A_ATTACK, A_CHARGED_ATTACK] {
+        let (_, robots, t) = clash(strike, A_IDLE);
+        assert!(has(t.outcomes[0], O_ADVANCED) && has(t.outcomes[1], O_KNOCKED_BACK));
+        assert_eq!((robots[0].pos, robots[1].pos), (4, 5), "still in range");
+    }
+    for feint in [A_FEINT, A_CHARGED_FEINT] {
+        let (_, robots, t) = clash(A_BLOCK, feint);
+        assert!(has(t.outcomes[1], O_ADVANCED));
+        assert_eq!((robots[0].pos, robots[1].pos), (2, 3), "the mirror image");
+    }
+    let (_, robots, t) = clash(A_ATTACK, A_BLOCK);
+    assert!(!has(t.outcomes[0], O_ADVANCED) && !has(t.outcomes[1], O_ADVANCED));
+    assert_eq!((robots[0].pos, robots[1].pos), (3, 4));
+}
+
+#[test]
+fn a_strike_that_lands_drains_its_drain_and_can_start_a_reboot() {
+    for strike in [A_ATTACK, A_CHARGED_ATTACK] {
+        let (r, robots, _) = clash(strike, A_IDLE);
+        assert_eq!(
+            robots[1].energy,
+            (r.max_energy - r.drain[strike as usize] + r.energy_regen).min(r.max_energy),
+            "{strike}"
+        );
+    }
+    let (r, robots, _) = clash(A_BLOCK, A_CHARGED_FEINT);
+    assert_eq!(
+        robots[0].energy,
+        r.max_energy - r.block_fail_cost - r.drain[A_CHARGED_FEINT as usize] + r.energy_regen
+    );
+    // A strike that does not land drains nothing.
+    let (r, robots, _) = clash(A_CHARGED_ATTACK, A_BACK);
+    assert_eq!(robots[1].energy, r.max_energy);
+    // Draining the last energy starts a reboot.
+    let mut robots = at(&r, 3, 4);
+    robots[1].energy = 1;
+    let t = resolve(&r, &mut robots, [A_CHARGED_ATTACK, A_IDLE]);
+    if r.drain[A_CHARGED_ATTACK as usize] > 0 {
+        assert!(has(t.outcomes[1], O_REBOOT_START));
+        assert_eq!((robots[1].energy, robots[1].reboot), (0, r.reboot_turns));
+    }
+}
+
+#[test]
 fn attack_beats_feint() {
     let (r, _, t) = clash(A_ATTACK, A_FEINT);
     assert!(has(t.outcomes[0], O_LANDED) && has(t.outcomes[1], O_HIT | O_WHIFFED));
@@ -85,6 +135,7 @@ fn two_attacks_hit_both_and_knock_both_back() {
     let d = r.damage[A_ATTACK as usize];
     assert_eq!(t.damage, [d, d]);
     assert_eq!((robots[0].pos, robots[1].pos), (2, 5));
+    assert!(!has(t.outcomes[0] | t.outcomes[1], O_ADVANCED));
 }
 
 #[test]
@@ -96,17 +147,34 @@ fn two_feints_do_nothing() {
 }
 
 #[test]
-fn a_charged_action_beats_its_plain_form() {
-    let (r, _, t) = clash(A_CHARGED_ATTACK, A_ATTACK);
-    assert_eq!(t.damage, [0, r.damage[A_CHARGED_ATTACK as usize]]);
-    assert!(has(t.outcomes[1], O_WHIFFED | O_HIT));
+fn a_charged_attack_trades_with_a_plain_one_and_takes_the_ground() {
+    let (r, robots, t) = clash(A_CHARGED_ATTACK, A_ATTACK);
+    assert_eq!(
+        t.damage,
+        [
+            r.damage[A_ATTACK as usize],
+            r.damage[A_CHARGED_ATTACK as usize]
+        ],
+        "both are hit"
+    );
+    assert!(has(t.outcomes[0], O_LANDED | O_HIT | O_ADVANCED));
+    assert!(!has(t.outcomes[0], O_KNOCKED_BACK));
+    assert!(has(t.outcomes[1], O_LANDED | O_HIT | O_KNOCKED_BACK));
+    assert_eq!((robots[0].pos, robots[1].pos), (4, 5));
 
-    let (r, _, t) = clash(A_FEINT, A_CHARGED_FEINT);
-    assert_eq!(t.damage, [r.damage[A_CHARGED_FEINT as usize], 0]);
-
-    let (r, _, t) = clash(A_CHARGED_ATTACK, A_CHARGED_ATTACK);
+    let (r, robots, t) = clash(A_CHARGED_ATTACK, A_CHARGED_ATTACK);
     let d = r.damage[A_CHARGED_ATTACK as usize];
     assert_eq!(t.damage, [d, d], "equal charge hits both");
+    assert_eq!((robots[0].pos, robots[1].pos), (2, 5), "and pushes both");
+}
+
+#[test]
+fn a_charged_feint_beats_a_plain_one_and_advances() {
+    let (r, robots, t) = clash(A_FEINT, A_CHARGED_FEINT);
+    assert_eq!(t.damage, [r.damage[A_CHARGED_FEINT as usize], 0]);
+    assert!(has(t.outcomes[0], O_WHIFFED | O_HIT | O_KNOCKED_BACK));
+    assert!(has(t.outcomes[1], O_LANDED | O_ADVANCED));
+    assert_eq!((robots[0].pos, robots[1].pos), (2, 3));
 }
 
 #[test]
@@ -165,6 +233,7 @@ fn stepping_forward_into_range_gets_hit_by_an_attack() {
         (2, 2),
         "walked in, knocked back out"
     );
+    assert_eq!(robots[1].pos, 3, "and followed");
 }
 
 #[test]
@@ -215,7 +284,12 @@ fn a_robot_on_its_wall_is_not_knocked_back() {
     let mut robots = at(&r, w - 1, w);
     let t = resolve(&r, &mut robots, [A_ATTACK, A_IDLE]);
     assert!(has(t.outcomes[1], O_HIT) && !has(t.outcomes[1], O_KNOCKED_BACK));
-    assert_eq!(robots[1].pos, w, "still in range next turn");
+    assert!(!has(t.outcomes[0], O_ADVANCED));
+    assert_eq!((robots[0].pos, robots[1].pos), (w - 1, w), "in range");
+    // In a trade against the wall only the other robot is pushed, and the cornered one follows it out.
+    let t = resolve(&r, &mut robots, [A_ATTACK, A_ATTACK]);
+    assert!(has(t.outcomes[0], O_KNOCKED_BACK) && has(t.outcomes[1], O_ADVANCED));
+    assert_eq!((robots[0].pos, robots[1].pos), (w - 2, w - 1));
 }
 
 #[test]

@@ -67,13 +67,14 @@ pub enum Action {
     Idle = A_IDLE,
     /// Hits anything in range except a block.
     Attack = A_ATTACK,
-    /// Stops an attack for free; costs energy if no attack comes.
+    /// Stops an attack, gains energy and drains the attacker's; costs energy if no attack comes.
     Block = A_BLOCK,
     /// Hits only a block.
     Feint = A_FEINT,
-    /// An attack that costs more, hits harder and beats a plain attack.
+    /// An attack that costs more, hits harder and drains energy when it lands. Against a plain attack
+    /// both are hit, but it holds its ground: the plain attacker is pushed back and it follows.
     ChargedAttack = A_CHARGED_ATTACK,
-    /// A feint that costs more, hits harder and beats a plain feint.
+    /// A feint that costs more, hits harder, drains energy when it lands and beats a plain feint.
     ChargedFeint = A_CHARGED_FEINT,
     /// One tile toward the opponent.
     Forward = A_FORWARD,

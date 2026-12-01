@@ -73,11 +73,12 @@ access in a bot.
 
 ## Limits
 
-- **Fuel**: 2,000,000 per turn (`ibc rules` has the current number), counted in wasm instructions plus
+- **Fuel**: 20,000 per turn (`ibc rules` has the current number), counted in wasm instructions plus
   each host call's price (`state`, `history` and `rules` 200, `act` 100). Unused fuel is lost. A bot that
   runs out is paused where it is and goes on next turn; if it had not chosen an action yet, its robot
   idles. The report's `fuel` column and its `out-of-fuel turns` row show it. A simple bot uses about 1,000 a
-  turn, so reading the whole history every turn (up to 200 calls) is fine.
+  turn. Reading the whole history every turn (up to 200 calls, 40,000 fuel) does not fit: read the turn
+  that just finished and keep your own counts.
 - **Memory**: 16 MiB per bot, stack included. Store what you learn in the bot's struct: it lives for the
   whole match.
 - **Crashes**: a bot that panics or traps idles for the rest of the match. The report marks the turn
@@ -89,9 +90,12 @@ access in a bot.
   returns (`state.me.reboot > 0`). Do not count those turns as things your plan did.
 - **Spending to exactly 0 energy.** 0 energy starts a reboot: two lost turns in which the opponent hits
   freely. Keep an action's cost below your energy, and remember a block that stops nothing costs
-  `rules.block_fail_cost` (14), so blocking on low energy can reboot you too.
-- **Standing on your wall.** With its wall behind it a robot is not knocked back, so it stays in range
-  and can be hit turn after turn. `state.room_behind(&rules)` is the room you have.
+  `rules.block_fail_cost` (14), so blocking on low energy can reboot you too. The opponent can also drain
+  you to 0: a charged strike that lands takes `rules.drain[charged_attack]` (20) and a block that stops
+  your attack takes `rules.drain[block]` (14) on top of what the attack cost.
+- **Standing on your wall.** With its wall behind it a robot cannot step back out of range, so it cannot
+  make a strike miss: `Back` does nothing. (A robot that is hit stays in range anywhere, because the
+  striker follows it.) `state.room_behind(&rules)` is the room you have.
 - **Reading the wrong turn.** `ibc::history(t)` works for finished turns only, `0 .. state.turn - 1`;
   the current turn returns `None`.
 - **Assuming the side.** Forward is +1 tile on the left (`side` 0) and -1 on the right. Use `Action::Forward`

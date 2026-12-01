@@ -1068,7 +1068,9 @@ dependencies = [
  "ibc-engine",
  "idle",
  "piston",
+ "ram",
  "random",
+ "siphon",
 ]
 
 [[package]]
@@ -1509,6 +1511,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
+name = "ram"
+version = "0.1.0"
+dependencies = [
+ "ibc",
+]
+
+[[package]]
 name = "rand"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1772,6 +1781,13 @@ checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
 dependencies = [
  "errno",
  "libc",
+]
+
+[[package]]
+name = "siphon"
+version = "0.1.0"
+dependencies = [
+ "ibc",
 ]
 
 [[package]]

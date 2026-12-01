@@ -78,11 +78,11 @@ pub const O_MOVE_BLOCKED: i32 = 1 << 3;
 pub const O_LANDED: i32 = 1 << 4;
 /// The robot took damage.
 pub const O_HIT: i32 = 1 << 5;
-/// The robot's block stopped an attack.
+/// The robot's block stopped an attack, and gained energy.
 pub const O_BLOCKED: i32 = 1 << 6;
 /// The robot's attack was stopped by a block.
 pub const O_WAS_BLOCKED: i32 = 1 << 7;
-/// The robot's attack or feint did nothing: out of range, or it met an action it does not beat.
+/// The robot's attack or feint did nothing: out of range, or a feint that met nothing it beats.
 pub const O_WHIFFED: i32 = 1 << 8;
 /// The robot's block met no attack and cost energy.
 pub const O_BLOCK_FAILED: i32 = 1 << 9;
@@ -92,7 +92,9 @@ pub const O_KNOCKED_BACK: i32 = 1 << 10;
 pub const O_REBOOT_START: i32 = 1 << 11;
 /// The robot's HP reached 0.
 pub const O_KO: i32 = 1 << 12;
-pub const OUTCOME_COUNT: usize = 13;
+/// The robot stepped forward after its strike landed, onto the tile the robot it knocked back left.
+pub const O_ADVANCED: i32 = 1 << 13;
+pub const OUTCOME_COUNT: usize = 14;
 
 /// Lower-case names of the outcome flags, by bit.
 pub const OUTCOME_NAMES: [&str; OUTCOME_COUNT] = [
@@ -109,6 +111,7 @@ pub const OUTCOME_NAMES: [&str; OUTCOME_COUNT] = [
     "knocked_back",
     "reboot_start",
     "ko",
+    "advanced",
 ];
 
 // ---- fuel prices ----
@@ -196,6 +199,11 @@ pub struct Rules {
     pub cost: [i32; ACTION_COUNT],
     /// Damage each action does when it lands.
     pub damage: [i32; ACTION_COUNT],
+    /// Energy a block gains when it stops an attack.
+    pub block_gain: i32,
+    /// Energy the opponent loses when the action succeeds: a strike that lands, a block that stops an
+    /// attack.
+    pub drain: [i32; ACTION_COUNT],
 }
 
 impl State {

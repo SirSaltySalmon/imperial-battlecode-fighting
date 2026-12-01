@@ -45,15 +45,15 @@ the first build compiles the interpreter, about a minute, and caches it, so late
 
 Actions are ints: `IDLE, ATTACK, BLOCK, FEINT, CHARGED_ATTACK, CHARGED_FEINT, FORWARD, BACK`, all in
 `ibc.ACTIONS`. Outcome flags are bits: `O_REBOOTING, O_UNAFFORDABLE, O_MOVED, O_MOVE_BLOCKED, O_LANDED, O_HIT,
-O_BLOCKED, O_WAS_BLOCKED, O_WHIFFED, O_BLOCK_FAILED, O_KNOCKED_BACK, O_REBOOT_START, O_KO`; test one with
-`record.my_outcome & ibc.O_HIT`.
+O_BLOCKED, O_WAS_BLOCKED, O_WHIFFED, O_BLOCK_FAILED, O_KNOCKED_BACK, O_REBOOT_START, O_KO, O_ADVANCED`; test
+one with `record.my_outcome & ibc.O_HIT`.
 
 | Object | Attributes |
 |---|---|
 | `State` | `turn`, `side` (0: you started on the left), `me`, `opponent`; `distance()`, `in_range()`, `room_behind(rules)`, `opponent_room_behind(rules)` |
 | `Robot` (`state.me`, `state.opponent`) | `pos`, `hp`, `energy`, `reboot` (turns of reboot left), `last_action` (-1 before the first turn), `last_outcome` |
 | `TurnRecord` | `turn`, `my_action`, `opponent_action`, `my_outcome`, `opponent_outcome`, `my_damage`, `opponent_damage`, `my_pos`, `opponent_pos` |
-| `Rules` | `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`, `reboot_energy`, `block_fail_cost`, `cost` and `damage` (lists by action); `cost_of(a)`, `damage_of(a)` |
+| `Rules` | `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`, `reboot_energy`, `block_fail_cost`, `cost`, `damage` and `drain` (lists by action), `block_gain`; `cost_of(a)`, `damage_of(a)` |
 
 The names are the Rust SDK's. The game is in [RULES.md](RULES.md) and the calls and their fuel prices in
 [ABI.md](ABI.md).
@@ -78,15 +78,16 @@ than re-reading the whole history every turn.
 
 ## Fuel and memory
 
-A Python bot gets 10 times the fuel of a Rust or C++ bot per turn and twice the memory (the `python` row of
-`rules/duel.toml`). Interpreted code is still much slower than compiled code: a Python port of the Rust
-`random` bot spends about 32,000 fuel a turn where the Rust one spends about 400, 77 times as much. A
-history-reading bot like the example spends about 70,000, and one that re-reads all 200 turns of history
-every turn up to 760,000; the budget is 20 million.
+A Python bot gets 25 times the fuel of a Rust or C++ bot per turn and twice the memory (the `python` row of
+`rules/duel.toml`): 500,000 fuel a turn. Interpreted code is still much slower than compiled code: a Python
+port of the Rust `random` bot spends about 32,000 fuel a turn where the Rust one spends about 400, 77 times
+as much. A history-reading bot like the example spends about 70,000. One that re-reads all 200 turns of
+history every turn needs up to 760,000, more than the budget, so it runs out of fuel late in a match: fold
+each finished turn into your own counts instead, as the example does.
 
-Start-up happens on turn 0: about 8 million fuel to start the interpreter and load `ibc`, plus about 15,000
-per line of your source to compile it. That fits in turn 0's budget for bots of up to about 700 lines; a
-bigger one takes more than one turn to start and idles until it has.
+Start-up does not fit in one turn: about 8 million fuel to start the interpreter and load `ibc`, plus about
+15,000 per line of your source to compile it. The bot is out of fuel, and its robot idles, until that is
+paid: about the first 17 turns of every match for a short bot, and one turn more for every 33 lines.
 
 ## What Python this is
 

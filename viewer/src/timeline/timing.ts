@@ -5,6 +5,9 @@
 //   hitstop  a held freeze when actions meet: present only for clashes (see `TurnClass.clash`)
 //   resolve  damage and knockback applied, bars change
 //   recover  the result stays on screen before the next turn
+//
+// Turns that are not a clash (`TurnClass.clash`: moves, whiffs and plain hits) are most of a match and say
+// little, so they pass quickly; the time goes to the turns where the two actions met.
 
 import type { TurnKind } from "./classify";
 
@@ -24,15 +27,16 @@ export interface Timing {
   rebootHold: number;
 }
 
-const QUICK: PhaseDurations = { startup: 180, hitstop: 0, resolve: 100, recover: 40 };
-const COMBAT: PhaseDurations = { startup: 260, hitstop: 0, resolve: 260, recover: 160 };
+const QUICK: PhaseDurations = { startup: 110, hitstop: 0, resolve: 60, recover: 20 };
+const WHIFF: PhaseDurations = { startup: 150, hitstop: 0, resolve: 120, recover: 50 };
+const HIT: PhaseDurations = { startup: 200, hitstop: 0, resolve: 200, recover: 120 };
 const CLASH: PhaseDurations = { startup: 420, hitstop: 260, resolve: 300, recover: 220 };
 
 export const TIMING: Timing = {
   kinds: {
     move: QUICK,
-    whiff: COMBAT,
-    hit: { ...COMBAT, recover: 200 },
+    whiff: WHIFF,
+    hit: HIT,
     trade: CLASH,
     block: CLASH,
     feint_break: CLASH,

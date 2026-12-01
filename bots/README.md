@@ -1,7 +1,8 @@
 # Reference bots
 
-Six bots in Rust, each its own crate (`ibc build bots/<name>`), and each a short example of one idea. They are
-also the pool the native league plays (`game/sim`), which is how the ruleset in `rules/duel.toml` is balanced.
+Eight bots in Rust, each its own crate (`ibc build bots/<name>`), and each a short example of one idea. They
+are also the pool the native league plays (`game/sim`), which is how the ruleset in `rules/duel.toml` is
+balanced.
 
 | Bot | Idea |
 |---|---|
@@ -11,30 +12,54 @@ also the pool the native league plays (`game/sim`), which is how the ruleset in 
 | `bulwark` | The counter-blocker. |
 | `gyro` | The spacer. |
 | `cortex` | The predictor. |
+| `ram` | The cornerer. |
+| `siphon` | The energy fighter. |
 
-**Piston** walks in and keeps hitting. When its attack is blocked it feints next, since a feint beats a
-block, and when it has energy to spare it throws a charged attack, which also beats an opponent who swings
-back. A robot that steps back to make its attacks whiff gets chased: a step forward in the same turn keeps it
-in range until its wall stops it. Two tiles apart it waits out an opponent that swings at the tile in front of
-it and swings at one that likes to step in. When its energy is low it steps back to recharge rather than risk
-a reboot.
+**Piston** walks in and keeps hitting: a hit pushes the opponent back and carries Piston forward, so its next
+swing is already in range. It feints as often as the opponent has blocked, and at once when its attack was
+just blocked, and when it has energy to spare it throws a charged attack, which does the most damage for its
+energy and wins the trade against an opponent who swings back. A robot that steps back to make its attacks
+whiff gets chased: a step forward in the same turn keeps it in range until its wall stops it. Two tiles apart
+it waits out an opponent that swings at the tile in front of it and swings at one that likes to step in. When
+its energy is low it steps back to recharge rather than risk a reboot, or blocks an opponent that keeps
+swinging, which refills the tank. It attacks only with enough energy to survive a block, which drains the
+attacker.
 
-**Bulwark** blocks up close, which is free against an attack, and punishes everything else. It counts what the
-opponent does in range: the more often that is a feint, a wait or a step, the more often it attacks instead of
-blocking. It feints a robot that blocked its attack, hits a robot too poor to attack, and gives a rebooting
-robot a charged attack. It steps in only when the opponent is unlikely to swing, and when ahead on HP it lets
-the opponent come to it, unless its wall is close behind.
+**Bulwark** blocks up close, which gains energy against an attack, and punishes everything else. It counts
+what the opponent does in range: the more often that is a feint, a wait or a step, the more often it attacks
+instead of blocking. The energy its blocks bring in pays for charged strikes: with a full tank its attacks
+and feints are the charged ones. It feints a robot that blocked its attack, hits a robot too poor to attack
+(or feints it, if that robot blocks when it is poor), and gives a rebooting robot a charged attack. It steps
+in only when the opponent is unlikely to swing, and when ahead on HP it lets the opponent come to it, unless
+its wall is close behind.
 
 **Gyro** plays on movement happening before combat. A step back makes the opponent's attack whiff, and a
 robot that steps into range walks into an attack thrown from two tiles away. Gyro counts what the opponent
 does at each distance: when a strike is likely it steps back, when a step in is likely it swings first, and
-when the opponent swings at empty air it waits and lets it spend its energy.
+when the opponent swings at empty air it waits and lets it spend its energy. A strike of its own that lands
+carries it forward, which gives it back the room it stepped away.
 
 **Cortex** reads `ibc::history` to count what the opponent chose in each situation (the distance, and the
 opponent's previous action), turns the counts into a guess of what comes next, and scores each of its own
 actions against that guess with a one-turn model of the rules (damage dealt minus taken, energy spent,
-reboot risk). It then picks among the actions that score close to the best, weighted by how close, with
-`ibc::random_below`, so it cannot be read in turn.
+gained or drained, ground taken, reboot risk). It then picks among the actions that score close to the best, weighted by
+how close, with `ibc::random_below`, so it cannot be read in turn.
+
+**Ram** plays for ground. A strike that lands pushes the opponent a tile back and carries Ram a tile forward,
+so one hit leads to the next until the opponent has its wall behind it and cannot step out of range. Ram
+counts how the opponent answers in range (a swing, a block, a step back, or anything else) after each of its
+answers the turn before, and plays what is worth most against that, counting every tile of ground as three
+HP. That favours the charged attack into a swing (both are hit, but Ram does more damage and takes the
+ground), the charged feint into a block, and a step forward after a robot that backs away. It throws more
+charged attacks than plain ones.
+
+**Siphon** plays for the opponent's energy. It scores its actions against a guess of the opponent's next one,
+like Cortex, but counts energy on both sides: what a block gains it and drains from the attacker, what a
+charged strike that lands drains, what a strike that is blocked or whiffs costs the opponent, and above all
+a reboot. It also prices its own reserve: every point short of a charged attack that a block might stop
+counts extra, so it does not spend itself poor. So it blocks and steps away from a robot that swings, feints
+a robot too poor to survive a failed block, and throws mostly charged strikes, most of all when the drain
+would empty the opponent's tank.
 
 ## The league
 
@@ -46,112 +71,142 @@ cargo run -p ibc-sim --release -- league --seeds 50
 
 ```
 bot         games   wins  draws losses  score%      95% CI
+idle          700      0     20    680       1         1-3
+random        700    102     21    577      16       14-19
+piston        700    271     22    407      40       37-44
+bulwark       700    373     19    308      55       51-58
+gyro          700    443     18    239      65       61-68
+cortex        700    379      9    312      55       51-58
+ram           700    535     11    154      77       74-80
+siphon        700    633      8     59      91       89-93
+
+score % of the row bot against the column bot:
+               idle   random   piston  bulwark     gyro   cortex      ram   siphon
+idle              -       10        0        0        0        0        0        0
+random           90        -        2        8        3        8        1        0
+piston          100       98        -       18       34       29        2        1
+bulwark         100       92       82        -       34       36       38        0
+gyro            100       97       66       66        -       80       14       30
+cortex          100       92       71       64       20        -       28       10
+ram             100       99       98       62       86       72        -       22
+siphon          100      100       99      100       70       90       78        -
+
+            reboots/match    attack     feint ch.attack  ch.feint     block
+idle                 0.00       0.0       0.0       0.0       0.0       0.0
+random               6.72       9.1       9.7       5.0       7.1      14.1
+piston               0.20       8.7       1.8       5.0       0.0       8.0
+bulwark              0.89       7.1       1.2       2.1       0.1      13.1
+gyro                 0.53      17.5       7.0       1.0       0.0       0.8
+cortex               1.04       8.0       6.3       3.8       3.3       8.7
+ram                  0.59       7.6       0.8       8.9       2.8       5.3
+siphon               0.28       2.4       2.1       9.0       2.6       7.2
+all                  1.28       7.4       3.8       4.1       2.1       7.3
+
+average match length: 81.2 turns
+ended by:  ko 2507 (90%)  turn_limit 265 (9%)  double_ko 28 (1%)
+sides: left won 1378, right won 1358, 64 drawn; left's share of decided matches 50% (95% CI 48-52)
+```
+
+The score counts a win as 1 and a draw as 1/2; the interval is the Wilson 95% interval over the bot's 700
+games. The third table says how each bot played: how often its robot rebooted in a match, and how many of
+every 100 turns it chose each strike or a block. The command also prints, per pair, the share of matches that
+ended by KO: 100% for every pair of the six real bots except `piston` against `bulwark` (73%), `cortex`
+against `siphon` (86%) and `piston` against `cortex` (99%). The other turn-limit endings are matches with
+`idle`, which never comes within reach, and with `random`.
+
+`ram` and `siphon` were written for the current rules and beat each of the four older bots: `ram` scores 98,
+62, 86 and 72% against `piston`, `bulwark`, `gyro` and `cortex`, `siphon` 99, 100, 70 and 90%. `siphon` beats
+`ram` 78 to 22 and has no losing matchup: the rules reward the bot that counts energy on both sides. The
+left robot wins 50% of the decided matches; the test `game/sim/tests/symmetry.rs` checks that a mirrored pair
+plays the mirrored match turn for turn.
+
+### Probes
+
+`game/sim/src/probes.rs` has three one-idea strategies the rules must not reward: `spam` (attack in range,
+walk in otherwise), `turtle` (block in range, never move) and `rebooter` (`spam` that blocks when it cannot
+afford an attack: the block refills the tank if it stops an attack, and empties it if it does not, for a
+reboot that brings energy back). They are not in the default pool:
+
+```
+cargo run -p ibc-sim --release -- league --seeds 50 --bots random,piston,bulwark,gyro,cortex,ram,siphon,spam,turtle,rebooter
+```
+
+Every real bot beats every probe 100%, except `piston` (94%) and `gyro` (99%) against `rebooter`. Overall the
+probes score spam 21%, turtle 12%, rebooter 22%, all below the six real bots. Rebooting on purpose scores no
+better than not doing it (the intervals of `spam`, 18 to 24, and `rebooter`, 19 to 25, overlap).
+
+## How the rules were balanced
+
+Each number is in `rules/duel.toml`, measured with `ibc-sim league --rules <file>`. To repeat a measurement,
+copy `rules/duel.toml`, change one number and pass the copy with `--rules`; no rebuild is needed.
+
+The current rules come from two changes to the mechanics and four to the numbers, made to give matches more
+to watch: longer exchanges up close, charged strikes, and energy that matters.
+
+**Before.** Six bots, the rules before the change (a hit only knocked back, a block that worked was free, a
+charged attack beat a plain one outright; `energy_regen` 5, attack 12, feint 10, charged attack 30 for 18
+damage, charged feint 26 for 15):
+
+```
+bot         games   wins  draws losses  score%      95% CI
 idle          500      0     18    482       2         1-3
 random        500    109     21    370      24       20-28
 piston        500    282      6    212      57       53-61
 bulwark       500    355      7    138      72       68-75
 gyro          500    353      4    143      71       67-75
 cortex        500    370      6    124      75       71-78
-
-score % of the row bot against the column bot:
-               idle   random   piston  bulwark     gyro   cortex
-idle              -        9        0        0        0        0
-random           91        -        5        8        8        7
-piston          100       95        -       34       34       22
-bulwark         100       92       66        -       44       56
-gyro            100       92       66       56        -       42
-cortex          100       93       78       44       58        -
-
 average match length: 78.6 turns
 ended by:  ko 1242 (83%)  turn_limit 247 (16%)  double_ko 11 (1%)
-sides: left won 742, right won 727, 31 drawn; left's share of decided matches 51% (95% CI 48-53)
 ```
 
-The score counts a win as 1 and a draw as 1/2; the interval is the Wilson 95% interval over the bot's 500
-games. The command also prints, per pair, the share of matches that ended by KO: every pair of the four real
-bots ends by KO in 100% of its matches. The turn-limit endings are matches with `idle`, which never comes
-within reach, and `random` against `cortex`, which `cortex` wins on HP.
+**1. Advance, block gain, charged trade** (`resolve.rs`): a robot whose strike lands advances after the robot
+it knocked back; a block that stops an attack gains `block_gain` energy, set to what a failed block costs
+(14); a charged attack against a plain one hits both, and the charged attacker is not knocked back. With the
+same bots, not yet changed for it, and the same numbers: matches are shorter (56.2 turns from 78.6) and more
+of them end by KO (90% from 83%), because a hit no longer resets the distance.
 
-Against the other three real bots only, the scores are piston 30%, bulwark 55%, gyro 55%, cortex 60%. Each
-real bot has a losing matchup, and three of them form a cycle: bulwark beats cortex, cortex beats gyro, gyro
-beats bulwark. Piston is the weakest, but it is the bot that punishes simple play hardest (95% against
-`random`, 100% against every probe). The left robot wins 51% of the decided matches, inside the noise; the
-test `game/sim/tests/symmetry.rs` checks that a mirrored pair plays the mirrored match turn for turn.
+**2. Energy: `energy_regen` 5 to 4, attack 12 to 16, feint 10 to 14.** Measured over 30 seeds with `random`
+and the four older bots, of which only `cortex` had been changed for the new mechanics:
 
-### Probes
+| | reboots per robot per match, all bots | bulwark | gyro | match length |
+|---|---|---|---|---|
+| regen 5, attack 12, feint 10 | 0.46 | 0.00 | 0.00 | 49.2 |
+| regen 3 | 1.00 | 0.00 | 0.15 | 64.1 |
+| attack 16, feint 14 | 0.74 | 0.27 | 0.14 | 55.9 |
+| **attack 16, feint 14, regen 4** | 1.27 | 0.55 | 0.62 | 66.4 |
+| attack 16, feint 14, regen 3 | 1.62 | 0.75 | 0.94 | 85.7 |
 
-`game/sim/src/probes.rs` has three one-idea strategies the rules must not reward: `spam` (attack in range,
-walk in otherwise), `turtle` (block in range, never move) and `rebooter` (`spam` that empties its tank with a
-failed block when it cannot afford an attack, to reboot and come back with energy). They are not in the
-default pool:
+Kept: regen 4 with the dearer plain strikes. Regen 3 adds reboots but also 20 turns of waiting per match.
 
-```
-cargo run -p ibc-sim --release -- league --seeds 50 --bots random,piston,bulwark,gyro,cortex,spam,turtle,rebooter
-```
+These numbers alone did not make a careful bot reboot. Without a drain a robot's energy only drops by its
+own action (a strike it pays for, or a block that fails), so a bot that never spends its last energy and
+never blocks with less than `block_fail_cost` never reboots. Once `piston`, `bulwark` and `gyro` kept that
+margin their reboots went to 0, and stayed there under `energy_regen` 3 and 2 (which only lengthen matches,
+to 86 and 130 turns), `block_fail` and `block_gain` 20, and `reboot_turns` 1. That is what change 5 is for.
 
-Every real bot beats every probe 100%. Overall the probes score spam 35%, turtle 8%, rebooter 28%, all below
-the four real bots and above only `random`.
+**3. Charged damage: charged attack 18 to 22, charged feint 15 to 18.** With plain strikes dearer and the
+charged costs unchanged, a charged attack does more damage per energy than a plain one (22 for 30 against 10
+for 16). The older bots, which choose charged strikes by fixed habits, did not use them more for it; the
+bots written or changed for the rules do.
 
-## How the rules were balanced
+**4. `charged_feint` cost 26 to 20.** At 26 the charged feint was the one strike nobody threw (at most 1
+turn in 100). At 20 the three bots that score their actions used it two to three times as often (cortex 1.0
+to 2.9, ram 0.8 to 1.6, siphon 1.0 to 1.5 per 100 turns), and no pairing among the six real bots changed
+sides.
 
-Each change is one number in `rules/duel.toml`, measured with the bots above held fixed, with
-`ibc-sim league --seeds 50 --rules <file>`. "vs real" is a bot's mean score against the other three real bots.
+**5. Drain** (`resolve.rs`, `[drain]`): an action that succeeds takes energy from the opponent: a charged
+strike that lands, and a block that stops an attack. A robot can now be taken to 0 energy by the other one.
+Measured over 30 seeds with all eight bots, after `cortex`, `ram` and `siphon` were changed to count the
+drain and before the other three were. Reboots are per robot per match:
 
-**Before (the rules on `main`).** Cortex scores 84% against the other three (87, 76 and 90), above the 70%
-goal, and has no losing matchup.
-
-```
-bot         games   wins  draws losses  score%      95% CI
-idle          500      0     12    488       1         1-3
-random        500    162     16    322      34       30-38
-piston        500    301      6    193      61       56-65
-bulwark       500    282      5    213      57       53-61
-gyro          500    289      5    206      58       54-63
-cortex        500    443      2     55      89       86-91
-               idle   random   piston  bulwark     gyro   cortex
-piston          100       84        -       60       48       13
-bulwark         100       75       40        -       44       24
-gyro            100       73       52       56        -       10
-cortex          100       92       87       76       90        -
-ended by:  ko 1253 (84%)  turn_limit 236 (16%)  double_ko 11 (1%)
-```
-
-**1. `energy_regen` 6 to 5: kept.** Energy is tighter, so a bot that spends on every edge it sees (cortex)
-pays for it, and a bot that waits and makes the opponent spend (bulwark, gyro) gains. Cortex drops to 60% vs
-real and loses to bulwark; KO endings are unchanged. 4 was also measured and overshoots: gyro reaches 81%
-overall and beats piston 89%.
-
-| `energy_regen` | piston | bulwark | gyro | cortex | random | KO % |
+| charged strikes drain, block drains | bulwark | gyro | cortex | ram | siphon | match length |
 |---|---|---|---|---|---|---|
-| 6 (main) | 61 | 57 | 58 | 89 | 34 | 84 |
-| **5** | 56 | 71 | 69 | 74 | 30 | 83 |
-| 4 | 56 | 77 | 81 | 54 | 31 | 80 |
+| 0, 0 | 0.00 | 0.00 | 0.02 | 0.00 | 0.00 | 71.4 |
+| 12, 8 | 0.91 | 0.62 | 0.60 | 0.85 | 0.23 | 71.2 |
+| **20, 14** | 1.08 | 0.94 | 0.82 | 0.98 | 0.45 | 74.0 |
+| 30, 14 | 1.21 | 1.20 | 0.94 | 1.13 | 0.56 | 74.6 |
 
-**2. The reboot rule.** The real bots rarely reboot (0.04 reboots per robot per match among the four, final
-rules), so the reboot rule does not decide matches between them: every variant below leaves every
-real-bot pairing exactly as it was.
-What it decides is how much a wasteful bot gets back. With a full refill (`reboot_energy` 100) emptying the
-tank is cheap: `random` lives off it, and the `rebooter` probe does as well as plain `spam` (27% each), so
-deliberately rebooting is not punished. Tested on top of change 1:
-
-| Variant | piston | bulwark | gyro | cortex | random | spam | rebooter |
-|---|---|---|---|---|---|---|---|
-| full recharge, 2 turns (as in 1) | 56 | 71 | 69 | 74 | 30 | 27 | 27 |
-| **`reboot_energy` 50** | 57 | 72 | 71 | 75 | 24 | 35 | 28 |
-| `reboot_energy` 25 | 57 | 72 | 72 | 75 | 22 | 35 | 35 |
-| `reboot_turns` 3 | 57 | 72 | 71 | 74 | 24 | 27 | 27 |
-| `reboot_turns` 4 | 57 | 72 | 72 | 74 | 23 | 28 | 28 |
-
-(Overall scores; the probe columns are from the league with the probes in the pool.)
-
-**Kept: `reboot_energy` 50**, a partial recharge. It is the only variant where deliberately rebooting
-scores clearly below not doing it (rebooter 28% against spam 35%), and `random` drops from 30% to 24%. At 25
-the gap closes again (35% each). A longer stun hurts `random` about as much but does not separate the
-rebooter from spam. Since partial recharge already makes the stun a net loss, the rule is not degenerate, and
-no structural alternative (such as extra damage taken while rebooting) was needed.
-
-**Rejected: cheaper attacks.** `[cost] attack` 12 to 10 put cortex back at 83% overall, and
-`charged_attack` 30 to 24 at 90%: cheaper aggression rewards the bot that spends best.
-
-To repeat a measurement, copy `rules/duel.toml`, change one number and pass the copy with `--rules`; no
-rebuild is needed.
+Kept: 20 for a charged strike and 14 for a block, the block's own gain. Reboots now happen between good
+bots without longer matches; going to 30 adds little. With every bot changed for the rule (the league above)
+the six real bots reboot between 0.2 and 1.0 times a match each. Under this rule `siphon` beats everything;
+`piston`, `bulwark` and `gyro` only keep a margin for the block's drain and do not otherwise play for energy.

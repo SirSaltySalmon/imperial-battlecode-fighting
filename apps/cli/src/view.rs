@@ -30,7 +30,10 @@ pub(crate) const MAX_BODY: usize = 64 * 1024;
 const DRAIN_LIMIT: usize = 4 * 1024 * 1024;
 
 #[derive(Parser, Debug)]
-#[command(name = "ibc view", about = "Serve the replay viewer on localhost and print its URL")]
+#[command(
+    name = "ibc view",
+    about = "Serve the replay viewer on localhost and print its URL"
+)]
 struct Args {
     /// Replay to open (without one the viewer starts empty: drop a file onto the page)
     replay: Option<PathBuf>,
@@ -68,7 +71,11 @@ pub(crate) struct Request {
 impl Request {
     /// The value of the last header called `name` (lower case).
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.iter().rev().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
+        self.headers
+            .iter()
+            .rev()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
     }
 }
 
@@ -80,17 +87,29 @@ pub(crate) struct Response {
 
 impl Response {
     pub fn ok(content_type: &'static str, body: Vec<u8>) -> Response {
-        Response { status: "200 OK", content_type, body }
+        Response {
+            status: "200 OK",
+            content_type,
+            body,
+        }
     }
 
     pub fn text(status: &'static str, message: &str) -> Response {
-        Response { status, content_type: "text/plain; charset=utf-8", body: format!("{message}\n").into_bytes() }
+        Response {
+            status,
+            content_type: "text/plain; charset=utf-8",
+            body: format!("{message}\n").into_bytes(),
+        }
     }
 
     /// For a game's own routes (`game::ViewRoutes`); a game without any leaves it unused.
     #[allow(dead_code)]
     pub fn json(status: &'static str, value: &serde_json::Value) -> Response {
-        Response { status, content_type: "application/json", body: value.to_string().into_bytes() }
+        Response {
+            status,
+            content_type: "application/json",
+            body: value.to_string().into_bytes(),
+        }
     }
 }
 
@@ -98,16 +117,20 @@ pub fn run(args: Vec<String>) -> Result<()> {
     let args = Args::parse_from(std::iter::once("ibc view".to_string()).chain(args));
     let root = find_viewer_dir(args.viewer_dir.as_deref())?;
     if let Some(replay) = &args.replay {
-        let bytes = std::fs::read(replay).with_context(|| format!("reading {}", replay.display()))?;
+        let bytes =
+            std::fs::read(replay).with_context(|| format!("reading {}", replay.display()))?;
         ibc_replay::Replay::decode(&bytes).map_err(|e| anyhow!("{}: {e}", replay.display()))?;
     }
     let library = match &args.replays {
-        Some(dir) => Some(dir.canonicalize().with_context(|| format!("replay folder {}", dir.display()))?),
+        Some(dir) => Some(
+            dir.canonicalize()
+                .with_context(|| format!("replay folder {}", dir.display()))?,
+        ),
         None => None,
     };
     let routes = game::ViewRoutes::new(&args.game, &root)?;
-    let listener =
-        TcpListener::bind(("127.0.0.1", args.port)).with_context(|| format!("listening on 127.0.0.1:{}", args.port))?;
+    let listener = TcpListener::bind(("127.0.0.1", args.port))
+        .with_context(|| format!("listening on 127.0.0.1:{}", args.port))?;
     let port = listener.local_addr()?.port();
     let page = match (routes.page(), &args.replay) {
         (Some(page), _) => page.to_string(),
@@ -122,7 +145,15 @@ pub fn run(args: Vec<String>) -> Result<()> {
     for note in routes.notes() {
         eprintln!("{note}");
     }
-    serve(listener, Arc::new(Site { root, replay: args.replay, library, game: routes }));
+    serve(
+        listener,
+        Arc::new(Site {
+            root,
+            replay: args.replay,
+            library,
+            game: routes,
+        }),
+    );
     Ok(())
 }
 
@@ -133,7 +164,11 @@ const PIP_SHARE: &str = "share/imperial-battlecode";
 /// `<prefix>/bin` (or `Scripts`); and for a Windows `--user` install, whose scripts are one level deeper
 /// (`%APPDATA%\Python\Python3XX\Scripts`), `%APPDATA%\Python\share\imperial-battlecode`.
 pub fn pip_share_dirs(exe: &Path) -> Vec<PathBuf> {
-    exe.ancestors().skip(2).take(2).map(|prefix| prefix.join(PIP_SHARE)).collect()
+    exe.ancestors()
+        .skip(2)
+        .take(2)
+        .map(|prefix| prefix.join(PIP_SHARE))
+        .collect()
 }
 
 /// The viewer shipped with this binary: `<exe dir>/viewer` in a release archive, or the pip data dir.
@@ -141,7 +176,9 @@ fn bundled_viewer() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let mut candidates = vec![exe.parent()?.join("viewer")];
     candidates.extend(pip_share_dirs(&exe).into_iter().map(|d| d.join("viewer")));
-    candidates.into_iter().find(|dir| dir.join("index.html").is_file())
+    candidates
+        .into_iter()
+        .find(|dir| dir.join("index.html").is_file())
 }
 
 /// The directory to serve: `--viewer-dir`, the bundled viewer, `IBC_VIEWER_DIR`, then a checkout's
@@ -153,9 +190,14 @@ pub(crate) fn find_viewer_dir(flag: Option<&Path>) -> Result<PathBuf> {
         .or_else(|| std::env::var_os(VIEWER_DIR_ENV).map(PathBuf::from));
     if let Some(dir) = explicit {
         if !dir.join("index.html").is_file() {
-            bail!("{} has no index.html: build the viewer with `npm run build` in viewer/", dir.display());
+            bail!(
+                "{} has no index.html: build the viewer with `npm run build` in viewer/",
+                dir.display()
+            );
         }
-        return dir.canonicalize().with_context(|| format!("resolving {}", dir.display()));
+        return dir
+            .canonicalize()
+            .with_context(|| format!("resolving {}", dir.display()));
     }
     // A checkout: `viewer/dist` beside the working directory or beside the binary (target/release/ibc).
     let mut starts = Vec::new();
@@ -165,7 +207,9 @@ pub(crate) fn find_viewer_dir(flag: Option<&Path>) -> Result<PathBuf> {
         for dir in start.ancestors() {
             let candidate = dir.join("viewer").join("dist");
             if candidate.join("index.html").is_file() {
-                return candidate.canonicalize().with_context(|| format!("resolving {}", candidate.display()));
+                return candidate
+                    .canonicalize()
+                    .with_context(|| format!("resolving {}", candidate.display()));
             }
         }
     }
@@ -193,27 +237,44 @@ fn read_request(stream: &TcpStream) -> std::io::Result<Result<Request, Response>
     let mut request_line = String::new();
     reader.read_line(&mut request_line)?;
     let mut parts = request_line.split_whitespace();
-    let (method, target) = (parts.next().unwrap_or("").to_string(), parts.next().unwrap_or("").to_string());
-    let mut request = Request { method, target, headers: Vec::new(), body: Vec::new() };
+    let (method, target) = (
+        parts.next().unwrap_or("").to_string(),
+        parts.next().unwrap_or("").to_string(),
+    );
+    let mut request = Request {
+        method,
+        target,
+        headers: Vec::new(),
+        body: Vec::new(),
+    };
     // Read the headers to the blank line (so the client sees a clean close).
     let mut line = String::new();
     while reader.read_line(&mut line)? > 2 {
         if let Some((name, value)) = line.split_once(':') {
-            request.headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
+            request
+                .headers
+                .push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
         }
         line.clear();
     }
-    let length = request.header("content-length").map_or(Some(0), |v| v.parse::<usize>().ok());
+    let length = request
+        .header("content-length")
+        .map_or(Some(0), |v| v.parse::<usize>().ok());
     let Some(length) = length else {
         return Ok(Err(Response::text("400 Bad Request", "bad Content-Length")));
     };
     if length > MAX_BODY {
         // Read what the client sends (up to a limit) before answering: closing a socket with unread bytes
         // resets the connection, and the client would never see the 413.
-        let unread = length.min(DRAIN_LIMIT).saturating_sub(reader.buffer().len());
+        let unread = length
+            .min(DRAIN_LIMIT)
+            .saturating_sub(reader.buffer().len());
         let rest = reader.into_inner().into_inner();
         let _ = std::io::copy(&mut rest.take(unread as u64), &mut std::io::sink());
-        return Ok(Err(Response::text("413 Payload Too Large", "the body is too large")));
+        return Ok(Err(Response::text(
+            "413 Payload Too Large",
+            "the body is too large",
+        )));
     }
     request.body = vec![0; length];
     reader.read_exact(&mut request.body)?;
@@ -264,7 +325,10 @@ pub(crate) fn is_local_host(host: &str) -> bool {
         Some(v6) => v6.split(']').next().unwrap_or(""),
         None => host.rsplit_once(':').map_or(host, |(name, _port)| name),
     };
-    matches!(name.to_ascii_lowercase().as_str(), "127.0.0.1" | "localhost" | "::1")
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "127.0.0.1" | "localhost" | "::1"
+    )
 }
 
 fn respond(site: &Site, target: &str) -> Response {
@@ -275,8 +339,15 @@ fn respond(site: &Site, target: &str) -> Response {
     if path == REPLAY_ROUTE {
         // Read on every request: re-running a match and reloading the page shows the new replay.
         return match site.replay.as_ref().map(std::fs::read) {
-            Some(Ok(body)) => Response { status: "200 OK", content_type: "application/octet-stream", body },
-            Some(Err(e)) => Response::text("500 Internal Server Error", &format!("reading the replay: {e}")),
+            Some(Ok(body)) => Response {
+                status: "200 OK",
+                content_type: "application/octet-stream",
+                body,
+            },
+            Some(Err(e)) => Response::text(
+                "500 Internal Server Error",
+                &format!("reading the replay: {e}"),
+            ),
             None => Response::text("404 Not Found", "no replay was given to `ibc view`"),
         };
     }
@@ -296,7 +367,11 @@ fn respond(site: &Site, target: &str) -> Response {
     // Resolving links and then checking the prefix keeps a symlink in the directory from leading outside it.
     match file.canonicalize() {
         Ok(real) if real.starts_with(&site.root) && real.is_file() => match std::fs::read(&real) {
-            Ok(body) => Response { status: "200 OK", content_type: content_type(&real), body },
+            Ok(body) => Response {
+                status: "200 OK",
+                content_type: content_type(&real),
+                body,
+            },
             Err(e) => Response::text("500 Internal Server Error", &e.to_string()),
         },
         _ => Response::text("404 Not Found", "not found"),
@@ -308,13 +383,17 @@ fn respond(site: &Site, target: &str) -> Response {
 fn respond_library(site: &Site, path: &str) -> Option<Response> {
     let rest = path.strip_prefix(library::FILE_PREFIX)?;
     let Some(dir) = &site.library else {
-        return Some(Response::text("404 Not Found", "no replay folder was given to `ibc view` (--replays DIR)"));
+        return Some(Response::text(
+            "404 Not Found",
+            "no replay folder was given to `ibc view` (--replays DIR)",
+        ));
     };
     if path == library::LIST_ROUTE {
         let body = serde_json::to_vec(&library::list(dir)).unwrap_or_else(|_| b"[]".to_vec());
         return Some(Response::ok("application/json", body));
     }
-    let bytes = safe_relative(&format!("/{rest}")).and_then(|relative| library::read(dir, &relative));
+    let bytes =
+        safe_relative(&format!("/{rest}")).and_then(|relative| library::read(dir, &relative));
     Some(match bytes {
         Some(body) => Response::ok("application/octet-stream", body),
         None => Response::text("404 Not Found", "no such replay"),
@@ -373,7 +452,8 @@ mod tests {
 
     /// A viewer directory with a few files, and a secret next to it that must never be served.
     fn site(name: &str, replay: bool) -> (PathBuf, Site) {
-        let base = std::env::temp_dir().join(format!("ibc-view-test-{}-{name}", std::process::id()));
+        let base =
+            std::env::temp_dir().join(format!("ibc-view-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let root = base.join("dist");
         std::fs::create_dir_all(root.join("engine")).unwrap();
@@ -383,17 +463,31 @@ mod tests {
         std::fs::write(base.join("match.ibcr"), b"IBCRdata").unwrap();
         let replay = replay.then(|| base.join("match.ibcr"));
         let game = game::ViewRoutes::default();
-        (base, Site { root: root.canonicalize().unwrap(), replay, library: None, game })
+        (
+            base,
+            Site {
+                root: root.canonicalize().unwrap(),
+                replay,
+                library: None,
+                game,
+            },
+        )
     }
 
     #[test]
     fn serves_viewer_files_with_types() {
         let (base, site) = site("files", false);
         let index = respond(&site, "/?replay=/replay.ibcr");
-        assert_eq!((index.status, index.content_type), ("200 OK", "text/html; charset=utf-8"));
+        assert_eq!(
+            (index.status, index.content_type),
+            ("200 OK", "text/html; charset=utf-8")
+        );
         assert_eq!(index.body, b"<!doctype html>viewer");
         let wasm = respond(&site, "/engine/0.1.0.wasm");
-        assert_eq!((wasm.status, wasm.content_type), ("200 OK", "application/wasm"));
+        assert_eq!(
+            (wasm.status, wasm.content_type),
+            ("200 OK", "application/wasm")
+        );
         assert_eq!(respond(&site, "/engine/0%2E1.0.wasm").status, "200 OK");
         assert_eq!(respond(&site, "/missing.js").status, "404 Not Found");
         assert_eq!(respond(&site, "/replay.ibcr").status, "404 Not Found");
@@ -435,13 +529,25 @@ mod tests {
         };
         let get = request("GET /replay.ibcr HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
         assert!(get.starts_with("HTTP/1.1 200 OK\r\n"), "{get}");
-        assert!(get.contains("Content-Length: 8\r\n") && get.ends_with("\r\n\r\nIBCRdata"), "{get}");
+        assert!(
+            get.contains("Content-Length: 8\r\n") && get.ends_with("\r\n\r\nIBCRdata"),
+            "{get}"
+        );
         let head = request("HEAD / HTTP/1.1\r\nHost: localhost\r\n\r\n");
-        assert!(head.starts_with("HTTP/1.1 200 OK\r\n") && head.ends_with("\r\n\r\n"), "{head}");
+        assert!(
+            head.starts_with("HTTP/1.1 200 OK\r\n") && head.ends_with("\r\n\r\n"),
+            "{head}"
+        );
         assert!(request("POST / HTTP/1.1\r\n\r\n").starts_with("HTTP/1.1 405 "));
         let rebound = request("GET /replay.ibcr HTTP/1.1\r\nhost: evil.example:8080\r\n\r\n");
-        assert!(rebound.starts_with("HTTP/1.1 403 ") && !rebound.contains("IBCRdata"), "{rebound}");
-        let local = format!("GET /replay.ibcr HTTP/1.1\r\nHost: localhost:{}\r\n\r\n", addr.port());
+        assert!(
+            rebound.starts_with("HTTP/1.1 403 ") && !rebound.contains("IBCRdata"),
+            "{rebound}"
+        );
+        let local = format!(
+            "GET /replay.ibcr HTTP/1.1\r\nHost: localhost:{}\r\n\r\n",
+            addr.port()
+        );
         assert!(request(&local).starts_with("HTTP/1.1 200 OK\r\n"));
         std::fs::remove_dir_all(base).unwrap();
     }
@@ -449,7 +555,10 @@ mod tests {
     #[test]
     fn offers_a_replay_folder_and_nothing_else_from_it() {
         let (base, mut site) = site("library", false);
-        assert_eq!(respond(&site, "/replays/index.json").status, "404 Not Found");
+        assert_eq!(
+            respond(&site, "/replays/index.json").status,
+            "404 Not Found"
+        );
         let dir = base.join("replays");
         std::fs::create_dir_all(dir.join("nested")).unwrap();
         let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/sample.ibcr");
@@ -459,17 +568,32 @@ mod tests {
         site.library = Some(dir.canonicalize().unwrap());
 
         let listing = respond(&site, "/replays/index.json");
-        assert_eq!((listing.status, listing.content_type), ("200 OK", "application/json"));
+        assert_eq!(
+            (listing.status, listing.content_type),
+            ("200 OK", "application/json")
+        );
         let entries: serde_json::Value = serde_json::from_slice(&listing.body).unwrap();
         let entries = entries.as_array().unwrap();
-        assert_eq!(entries.len(), 1, "only the replay that decodes is listed: {entries:?}");
+        assert_eq!(
+            entries.len(),
+            1,
+            "only the replay that decodes is listed: {entries:?}"
+        );
         assert_eq!(entries[0]["path"], "nested/good one.ibcr");
-        assert!(entries[0]["bots"][0].is_string() && entries[0]["map"].is_string(), "{entries:?}");
+        assert!(
+            entries[0]["bots"][0].is_string() && entries[0]["map"].is_string(),
+            "{entries:?}"
+        );
 
         let file = respond(&site, "/replays/nested/good%20one.ibcr");
         assert_eq!(file.status, "200 OK");
         assert_eq!(file.body, std::fs::read(sample).unwrap());
-        for target in ["/replays/notes.txt", "/replays/../secret.txt", "/replays/%2e%2e/match.ibcr", "/replays/missing.ibcr"] {
+        for target in [
+            "/replays/notes.txt",
+            "/replays/../secret.txt",
+            "/replays/%2e%2e/match.ibcr",
+            "/replays/missing.ibcr",
+        ] {
             let r = respond(&site, target);
             assert_ne!(r.status, "200 OK", "{target}");
             assert_ne!(r.body, b"secret", "{target}");
@@ -485,7 +609,9 @@ mod tests {
         std::thread::spawn(move || serve(listener, Arc::new(site)));
         let post = |length: &str, body: &[u8]| {
             let mut s = TcpStream::connect(addr).unwrap();
-            let head = format!("POST /api/x HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {length}\r\n\r\n");
+            let head = format!(
+                "POST /api/x HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {length}\r\n\r\n"
+            );
             s.write_all(head.as_bytes()).unwrap();
             let _ = s.write_all(body);
             let mut out = Vec::new();
@@ -502,10 +628,23 @@ mod tests {
 
     #[test]
     fn recognises_local_host_names() {
-        for ok in ["127.0.0.1", "127.0.0.1:8080", "localhost:1", "LOCALHOST", "[::1]:9", "[::1]"] {
+        for ok in [
+            "127.0.0.1",
+            "127.0.0.1:8080",
+            "localhost:1",
+            "LOCALHOST",
+            "[::1]:9",
+            "[::1]",
+        ] {
             assert!(is_local_host(ok), "{ok}");
         }
-        for bad in ["evil.example", "evil.example:80", "127.0.0.1.evil.example", "localhost.evil.example:1", ""] {
+        for bad in [
+            "evil.example",
+            "evil.example:80",
+            "127.0.0.1.evil.example",
+            "localhost.evil.example:1",
+            "",
+        ] {
             assert!(!is_local_host(bad), "{bad}");
         }
     }
@@ -513,7 +652,10 @@ mod tests {
     #[test]
     fn finds_an_explicit_viewer_dir_or_explains() {
         let (base, site) = site("find", false);
-        assert_eq!(find_viewer_dir(Some(&base.join("dist"))).unwrap(), site.root);
+        assert_eq!(
+            find_viewer_dir(Some(&base.join("dist"))).unwrap(),
+            site.root
+        );
         let err = find_viewer_dir(Some(&base)).unwrap_err().to_string();
         assert!(err.contains("npm run build"), "{err}");
         std::fs::remove_dir_all(base).unwrap();

@@ -75,15 +75,16 @@ Bits of `RobotInfo.last_outcome`, `TurnRecord.my_outcome` and `TurnRecord.oppone
 | `O_MOVE_BLOCKED` | `1 << 3` = 8 | `i32` | The robot tried to move and could not: a wall, the opponent, or it lost the tile to the opponent. |
 | `O_LANDED` | `1 << 4` = 16 | `i32` | The robot's attack or feint did damage. |
 | `O_HIT` | `1 << 5` = 32 | `i32` | The robot took damage. |
-| `O_BLOCKED` | `1 << 6` = 64 | `i32` | The robot's block stopped an attack. |
+| `O_BLOCKED` | `1 << 6` = 64 | `i32` | The robot's block stopped an attack, and gained energy. |
 | `O_WAS_BLOCKED` | `1 << 7` = 128 | `i32` | The robot's attack was stopped by a block. |
-| `O_WHIFFED` | `1 << 8` = 256 | `i32` | The robot's attack or feint did nothing: out of range, or it met an action it does not beat. |
+| `O_WHIFFED` | `1 << 8` = 256 | `i32` | The robot's attack or feint did nothing: out of range, or a feint that met nothing it beats. |
 | `O_BLOCK_FAILED` | `1 << 9` = 512 | `i32` | The robot's block met no attack and cost energy. |
 | `O_KNOCKED_BACK` | `1 << 10` = 1024 | `i32` | The robot was pushed back one tile by a hit. |
 | `O_REBOOT_START` | `1 << 11` = 2048 | `i32` | The robot's energy reached 0 this turn: it reboots for the next turns. |
 | `O_KO` | `1 << 12` = 4096 | `i32` | The robot's HP reached 0. |
-| `OUTCOME_COUNT` | `13` | `usize` |  |
-| `OUTCOME_NAMES` | `["rebooting", "unaffordable", "moved", "move_blocked", "landed", "hit", "blocked", "was_blocked", "whiffed", "block_failed", "knocked_back", "reboot_start", "ko"]` | `[&str; 13]` | Lower-case names of the outcome flags, by bit. |
+| `O_ADVANCED` | `1 << 13` = 8192 | `i32` | The robot stepped forward after its strike landed, onto the tile the robot it knocked back left. |
+| `OUTCOME_COUNT` | `14` | `usize` |  |
+| `OUTCOME_NAMES` | `["rebooting", "unaffordable", "moved", "move_blocked", "landed", "hit", "blocked", "was_blocked", "whiffed", "block_failed", "knocked_back", "reboot_start", "ko", "advanced"]` | `[&str; 14]` | Lower-case names of the outcome flags, by bit. |
 
 ### Fuel prices
 
@@ -178,7 +179,7 @@ One finished turn, as the calling robot sees it.
 
 Every number of the game, as `rules/duel.toml` sets it. Costs and damage are indexed by action id.
 
-100 bytes, 11 fields.
+136 bytes, 13 fields.
 
 | Offset | Field | Type | Bytes | Meaning |
 | --- | --- | --- | --- | --- |
@@ -193,4 +194,6 @@ Every number of the game, as `rules/duel.toml` sets it. Costs and damage are ind
 | 32 | `block_fail_cost` | `i32` | 4 | Energy a block costs when it stops no attack. |
 | 36 | `cost` | `[i32; 8]` | 32 | Energy each action costs when chosen. |
 | 68 | `damage` | `[i32; 8]` | 32 | Damage each action does when it lands. |
+| 100 | `block_gain` | `i32` | 4 | Energy a block gains when it stops an attack. |
+| 104 | `drain` | `[i32; 8]` | 32 | Energy the opponent loses when the action succeeds: a strike that lands, a block that stops an attack. |
 

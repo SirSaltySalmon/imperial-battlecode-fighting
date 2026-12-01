@@ -93,14 +93,15 @@ bot that does not call it idles.
 
 **Attack.** Hits a robot in range unless it blocks.
 
-**Block.** Stops an attack. Free when it stops one; when it stops none it **fails** and costs
-`block_fail_cost` energy.
+**Block.** Stops an attack. When it stops one it gains `block_gain` energy, up to `max_energy`, and drains
+the attacker; when it stops none it **fails** and costs `block_fail_cost` energy.
 
 **Feint.** Hits a robot in range that blocks. Against anything else it does nothing.
 
-**Charged.** The stronger form of an attack or a feint: `charged_attack`, `charged_feint`. It costs more,
-does more damage, and beats the plain form of the same action. Against everything else it behaves as the
-plain form.
+**Charged.** The stronger form of an attack or a feint: `charged_attack`, `charged_feint`. It costs more and
+does more damage. A charged feint beats a plain feint: only the plain feinter is hit. A charged attack
+against a plain attack hits and is hit, but **holds its ground**: it is not knocked back, and it advances.
+Against everything else, a charged action behaves as the plain form.
 
 **Move.** Forward or back. Free. A move into a wall or onto the other robot does not happen
 (`move_blocked`).
@@ -116,21 +117,33 @@ other penalty (outcome `unaffordable`).
 flags"). A frame, a `TurnRecord` and `last_outcome` carry one per robot.
 
 **Hit.** A robot is hit when a strike lands on it: it loses HP (the damage of the strike, `damage[action]`)
-and is knocked back. The striker's outcome is `landed`, the target's `hit`.
+and is knocked back while the striker advances, with the exceptions below. The striker's outcome is
+`landed`, the target's `hit`.
 
-**Knockback.** A robot that is hit is pushed one tile back, unless its own wall is directly behind it
-(`knocked_back`). A robot against the wall stays in range.
+**Knockback.** A robot that is hit is pushed one tile back (`knocked_back`), unless its own wall is
+directly behind it or it holds its ground (its charged attack met a plain attack).
 
-**Blocked.** A block stopped an attack: `blocked` for the blocker, `was_blocked` for the attacker.
+**Advance.** A robot whose strike landed, and that was not knocked back itself, steps one tile forward onto
+the tile the robot it knocked back has just left (`advanced`), so the two stay in range. Nobody advances
+when the target was not knocked back (its wall was behind it), or when both robots were (two attacks of
+equal charge).
 
-**Whiff.** A strike that hit nothing (`whiffed`): any strike out of range, a feint against anything but a
-block (a charged feint also lands on a plain feint), or a plain strike that lost to the charged form of the
-same action. Its cost is still paid. **Whiff punishing** is making the
-opponent whiff (usually by stepping out of range) and striking while it has spent the energy.
+**Blocked.** A block stopped an attack: `blocked` for the blocker, which gains `block_gain` energy,
+`was_blocked` for the attacker, which is drained.
 
-**Clash.** Both robots strike in range on the same turn. Attack against attack (both plain or both charged)
-hits both; a charged strike against the plain form of the same action hits only the plain striker; an
-attack against a feint hits the feinter.
+**Drain.** The energy an action takes from the opponent when it succeeds (`drain[action]`): a strike when
+it lands, a block when it stops an attack. Only the charged strikes and the block drain anything. A drain
+takes at most what the robot has left; a robot drained to 0 starts rebooting like any other.
+
+**Whiff.** A strike that hit nothing (`whiffed`): any strike out of range, or a feint in range against
+anything but a block (a charged feint also lands on a plain feint). An attack in range never whiffs. Its
+cost is still paid. **Whiff punishing** is making the opponent whiff (usually by stepping out of range) and
+striking while it has spent the energy.
+
+**Clash.** Both robots strike in range on the same turn. Attack against attack hits both: of equal charge,
+both are knocked back; a charged attack against a plain one holds its ground and advances. A charged feint
+against a plain feint hits only the plain feinter, and two feints of equal charge do nothing. An attack
+against a feint hits the feinter.
 
 **Rebooting.** A robot whose energy reaches 0 at the end of a turn starts a reboot (`reboot_start`): it
 loses the next `reboot_turns` turns (`rebooting`), then has `reboot_energy`. It can be hit and knocked back
@@ -318,7 +331,7 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
 | | |
 |---|---|
 | HP | Starts at the maximum. At 0 the robot is knocked out. |
-| Energy | Starts at the maximum. Actions cost energy; a robot regains some at the end of every turn, up to the maximum. |
+| Energy | Starts at the maximum. Actions cost energy, a block that stops an attack gains some, and a charged strike or a block can drain the opponent's; a robot regains some at the end of every turn, up to the maximum. |
 | Rebooting | A robot whose energy reaches 0 reboots: it loses its next few turns (`reboot_turns`), then comes back with part of its energy (`reboot_energy`). |
 
 ## Actions
@@ -327,10 +340,10 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
 |---|---|---|
 | idle | free | Nothing. |
 | attack | energy | Hits a robot in range, unless it blocks. |
-| block | free if it stops an attack, energy if it does not | Stops an attack. |
+| block | gains energy if it stops an attack, costs energy if it does not | Stops an attack, and drains the attacker's energy. |
 | feint | energy | Hits a robot in range that blocks. Does nothing otherwise. |
-| charged attack | more energy | An attack that does more damage and beats a plain attack. |
-| charged feint | more energy | A feint that does more damage and beats a plain feint. |
+| charged attack | more energy | An attack that does more damage, drains energy when it lands, and holds its ground against a plain attack. |
+| charged feint | more energy | A feint that does more damage, drains energy when it lands, and beats a plain feint. |
 | forward | free | One tile toward the opponent. |
 | back | free | One tile toward your own wall. |
 
@@ -347,18 +360,30 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
    | | vs attack | vs block | vs feint | vs idle or a move |
    |---|---|---|---|---|
    | **attack** | both are hit | stopped | the attack hits | the attack hits |
-   | **block** | stops it, free | both blocks fail | the feint hits, the block fails | the block fails |
+   | **block** | stops it, gains energy | both blocks fail | the feint hits, the block fails | the block fails |
    | **feint** | the feinter is hit | the feint hits | nothing | nothing |
 
-   A charged attack against a plain attack: only the plain attacker is hit. A charged feint against a plain
-   feint: the plain feinter is hit. Charged against charged is the same as plain against plain. A block
-   stops a charged attack like any other, and an attack beats a charged feint like any other.
+   A charged attack against a plain attack: both are hit, but the charged attacker holds its ground (see
+   step 4). A charged feint against a plain feint: only the plain feinter is hit. Charged against charged
+   is the same as plain against plain. A block stops a charged attack like any other, and an attack beats
+   a charged feint like any other.
 
-   A block **fails** when it stops no attack, and then costs energy (at most what the robot has left). Out
-   of range, attacks and feints miss (their cost is still paid) and a block fails.
-4. **Damage and knockback.** A robot that is hit loses HP and is pushed one tile back. With its own wall
-   directly behind it, it is not pushed, so its opponent is still in range next turn. Knockback comes after
-   movement: a robot that steps forward into range and is hit ends the turn where it started.
+   A block that stops an attack gains energy (`block_gain`, up to the maximum). A block **fails** when it
+   stops no attack, and then costs energy (at most what the robot has left). Out of range, attacks and
+   feints miss (their cost is still paid) and a block fails.
+
+   **Drain.** An action that succeeds can take energy from the opponent (`drain`, at most what it has
+   left): a charged attack or charged feint that lands drains the robot it hits, and a block that stops an
+   attack drains the attacker. A robot drained to 0 starts rebooting in step 5, so a reboot can be forced.
+4. **Damage, knockback and advance.** A robot that is hit loses HP and is pushed one tile back, unless its
+   own wall is directly behind it or it holds its ground (its charged attack met a plain attack). Then a
+   robot whose strike landed, and that was not pushed itself, **advances**: it steps one tile forward, onto
+   the tile the robot it pushed has just left, so the two are still in range next turn. When two attacks
+   of equal charge trade, both robots are pushed, neither advances, and they end the turn out of range; if
+   one of them has its wall behind it, only the other is pushed, and the one at the wall follows it. A
+   robot hit with its wall behind it is not pushed, so its opponent does not advance and the two stay in
+   range. Knockback comes after movement: a robot that steps forward into range and is hit ends the turn
+   where it started, and the striker follows it.
 5. **Energy again.** A robot whose energy is now 0 starts rebooting (it does not regain energy this turn).
    A robot whose reboot just ended comes back with `reboot_energy`. Every other robot regains energy, up to
    the maximum.
@@ -460,7 +485,8 @@ Records are sequences of little-endian `i32`.
 - Damage is what each robot took. Positions are after the turn.
 
 **`Rules`**: `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`,
-`reboot_energy`, `block_fail_cost`, then `cost[8]` and `damage[8]`, indexed by action id.
+`reboot_energy`, `block_fail_cost`, then `cost[8]` and `damage[8]`, indexed by action id, then `block_gain`,
+then `drain[8]`, indexed by action id: the energy the opponent loses when the action succeeds.
 
 ## Outcome flags
 
@@ -474,13 +500,14 @@ An outcome is a set of bits: what happened to one robot in one turn.
 | 3 | `move_blocked` | tried to move and could not |
 | 4 | `landed` | did damage with its attack or feint |
 | 5 | `hit` | took damage |
-| 6 | `blocked` | stopped an attack with its block |
+| 6 | `blocked` | stopped an attack with its block, and gained energy |
 | 7 | `was_blocked` | had its attack stopped by a block |
 | 8 | `whiffed` | attacked or feinted and hit nothing |
 | 9 | `block_failed` | blocked no attack, and paid for it |
 | 10 | `knocked_back` | was pushed back a tile by a hit |
 | 11 | `reboot_start` | reached 0 energy and starts rebooting |
 | 12 | `ko` | reached 0 HP |
+| 13 | `advanced` | landed a strike and stepped forward onto the tile the robot it knocked back left |
 
 ## Fuel, memory and other limits
 
@@ -511,23 +538,24 @@ A bot may import the usual `wasi_snapshot_preview1` functions a standard library
 
 # Ruleset reference
 
-Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
+Ruleset hash `60e8d8d9d1406ebb`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
 
 ## Actions
 
 - `cost`: Energy each action costs when chosen.
 - `damage`: Damage each action does when it lands.
+- `drain`: Energy the opponent loses when the action succeeds: a strike that lands, a block that stops an attack.
 
-| Id | Action | cost | damage |
-| --- | --- | --- | --- |
-| 0 | `idle` | 0 | 0 |
-| 1 | `attack` | 12 | 10 |
-| 2 | `block` | 0 | 0 |
-| 3 | `feint` | 10 | 8 |
-| 4 | `charged_attack` | 30 | 18 |
-| 5 | `charged_feint` | 26 | 15 |
-| 6 | `forward` | 0 | 0 |
-| 7 | `back` | 0 | 0 |
+| Id | Action | cost | damage | drain |
+| --- | --- | --- | --- | --- |
+| 0 | `idle` | 0 | 0 | 0 |
+| 1 | `attack` | 16 | 10 | 0 |
+| 2 | `block` | 0 | 0 | 14 |
+| 3 | `feint` | 14 | 8 | 0 |
+| 4 | `charged_attack` | 30 | 22 | 20 |
+| 5 | `charged_feint` | 20 | 18 | 20 |
+| 6 | `forward` | 0 | 0 | 0 |
+| 7 | `back` | 0 | 0 | 0 |
 
 ## Arena
 
@@ -542,7 +570,8 @@ Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read 
 | --- | --- | --- |
 | `max_hp` | 100 |  |
 | `max_energy` | 100 |  |
-| `energy_regen` | 5 | Energy a robot that is not rebooting regains at the end of every turn. |
+| `energy_regen` | 4 | Energy a robot that is not rebooting regains at the end of every turn. |
+| `block_gain` | 14 | Energy a block gains when it stops an attack. |
 | `reboot_turns` | 2 | Turns a robot loses when its energy reaches 0. |
 | `reboot_energy` | 50 | Energy a robot has when its reboot ends. |
 
@@ -562,7 +591,7 @@ Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read 
 
 | Field | Value | Meaning |
 | --- | --- | --- |
-| `fuel_per_turn` | 2000000 | Fuel each bot gets every turn, before its language's multiplier. |
+| `fuel_per_turn` | 20000 | Fuel each bot gets every turn, before its language's multiplier. |
 | `memory_bytes` | 16777216 | Most linear memory a bot's wasm instance may have, in bytes. Enforced by the runner. |
 | `stack_limit` | 65536 | Deepest call stack a bot may build, in stack units. Enforced by the runner. |
 
@@ -572,7 +601,7 @@ Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read 
 | --- | --- | --- | --- |
 | `cpp` | x1 | x1 | 16777216 |
 | `default` | x1 | x1 | 16777216 |
-| `python` | x10 | x2 | 33554432 |
+| `python` | x25 | x2 | 33554432 |
 | `rust` | x1 | x1 | 16777216 |
 
 A bot's language is the `ibc.language` section `ibc build` writes; a module of a language with no row gets the `default` row. The fuel multiplier scales `fuel_per_turn` and the memory multiplier `memory_bytes`.
@@ -658,15 +687,16 @@ Bits of `RobotInfo.last_outcome`, `TurnRecord.my_outcome` and `TurnRecord.oppone
 | `O_MOVE_BLOCKED` | `1 << 3` = 8 | `i32` | The robot tried to move and could not: a wall, the opponent, or it lost the tile to the opponent. |
 | `O_LANDED` | `1 << 4` = 16 | `i32` | The robot's attack or feint did damage. |
 | `O_HIT` | `1 << 5` = 32 | `i32` | The robot took damage. |
-| `O_BLOCKED` | `1 << 6` = 64 | `i32` | The robot's block stopped an attack. |
+| `O_BLOCKED` | `1 << 6` = 64 | `i32` | The robot's block stopped an attack, and gained energy. |
 | `O_WAS_BLOCKED` | `1 << 7` = 128 | `i32` | The robot's attack was stopped by a block. |
-| `O_WHIFFED` | `1 << 8` = 256 | `i32` | The robot's attack or feint did nothing: out of range, or it met an action it does not beat. |
+| `O_WHIFFED` | `1 << 8` = 256 | `i32` | The robot's attack or feint did nothing: out of range, or a feint that met nothing it beats. |
 | `O_BLOCK_FAILED` | `1 << 9` = 512 | `i32` | The robot's block met no attack and cost energy. |
 | `O_KNOCKED_BACK` | `1 << 10` = 1024 | `i32` | The robot was pushed back one tile by a hit. |
 | `O_REBOOT_START` | `1 << 11` = 2048 | `i32` | The robot's energy reached 0 this turn: it reboots for the next turns. |
 | `O_KO` | `1 << 12` = 4096 | `i32` | The robot's HP reached 0. |
-| `OUTCOME_COUNT` | `13` | `usize` |  |
-| `OUTCOME_NAMES` | `["rebooting", "unaffordable", "moved", "move_blocked", "landed", "hit", "blocked", "was_blocked", "whiffed", "block_failed", "knocked_back", "reboot_start", "ko"]` | `[&str; 13]` | Lower-case names of the outcome flags, by bit. |
+| `O_ADVANCED` | `1 << 13` = 8192 | `i32` | The robot stepped forward after its strike landed, onto the tile the robot it knocked back left. |
+| `OUTCOME_COUNT` | `14` | `usize` |  |
+| `OUTCOME_NAMES` | `["rebooting", "unaffordable", "moved", "move_blocked", "landed", "hit", "blocked", "was_blocked", "whiffed", "block_failed", "knocked_back", "reboot_start", "ko", "advanced"]` | `[&str; 14]` | Lower-case names of the outcome flags, by bit. |
 
 ### Fuel prices
 
@@ -761,7 +791,7 @@ One finished turn, as the calling robot sees it.
 
 Every number of the game, as `rules/duel.toml` sets it. Costs and damage are indexed by action id.
 
-100 bytes, 11 fields.
+136 bytes, 13 fields.
 
 | Offset | Field | Type | Bytes | Meaning |
 | --- | --- | --- | --- | --- |
@@ -776,6 +806,8 @@ Every number of the game, as `rules/duel.toml` sets it. Costs and damage are ind
 | 32 | `block_fail_cost` | `i32` | 4 | Energy a block costs when it stops no attack. |
 | 36 | `cost` | `[i32; 8]` | 32 | Energy each action costs when chosen. |
 | 68 | `damage` | `[i32; 8]` | 32 | Damage each action does when it lands. |
+| 100 | `block_gain` | `i32` | 4 | Energy a block gains when it stops an attack. |
+| 104 | `drain` | `[i32; 8]` | 32 | Energy the opponent loses when the action succeeds: a strike that lands, a block that stops an attack. |
 
 ---
 
@@ -926,22 +958,32 @@ habits, and keep enough randomness that the opponent cannot do the same to you.
 with this much energy, after it was hit, after it was blocked. A bot that repeats itself after a given event
 is easy to read. Make sure yours is not.
 
-**Charged actions.** A charged attack beats a plain attack, and a charged feint a plain feint. They cost more
-and lose to the same things as the plain form. They pay off when you expect the opponent to choose the plain
-form of the same action.
+**Charged actions.** A charged strike costs more and does more damage (with the current numbers, more for
+its energy than the plain form), and when it lands it drains the opponent's energy too, but it puts more
+energy on one guess. A charged feint beats a plain feint.
+A charged attack against a plain attack does not avoid the hit: both robots are hit, but the charged
+attacker holds its ground and follows the plain attacker, who is pushed back. Otherwise a charged action
+loses to the same things as the plain form: a block stops a charged attack, and an attack hits a charged
+feint.
 
 **Spacing.** A strike only connects at distance 1, and movement happens before combat. If you step back as
 the opponent strikes, its strike whiffs and its energy is gone. Stepping forward into range is risky for the
 same reason: you arrive and the opponent's strike lands on you.
 
-**Wall pressure.** A robot that is hit is pushed back a tile, so it leaves range, unless its wall is directly
-behind it. With its back to the wall, a robot stays in range and can be hit again next turn. Keep room
-behind you; push the opponent toward its wall.
+**Ground.** A robot that lands a strike pushes the other back a tile and steps after it, so the two stay in
+range and the fight moves toward the wall of the robot that was hit. Only a trade of attacks of equal charge
+separates them: both are pushed back. A robot with its wall directly behind it is not pushed, but it cannot
+step back out of range either; in a trade it is the other robot that is pushed, and the one at the wall
+follows it out. Keep room behind you; push the opponent toward its wall.
 
-**Energy is tempo.** Everything but idle, moving and a successful block costs energy, and energy comes back
-slowly. An action you cannot pay for is a wasted turn. Reaching 0 costs you several turns of reboot, during
-which the opponent strikes for free. Watch the opponent's energy too: an opponent that cannot afford to
-attack is not going to attack, so do not pay to block.
+**Energy is tempo.** Every action but idle, moving and blocking costs energy, and energy comes back slowly.
+A block gains energy when it stops an attack and costs some when it stops nothing. An action you cannot pay
+for is a wasted turn. Reaching 0 costs you several turns of reboot, during which the opponent strikes for
+free. The opponent can take you there: a charged strike that lands and a block that stops your attack both
+drain your energy (`rules.drain`), so keeping a little energy back is not enough when you attack into a
+block or stand in front of a charged strike. Do the same to the opponent when its energy is low. Watch its
+energy for another reason too: an opponent that cannot afford to attack is not going to attack, so do not
+pay to block.
 
 **The turn limit.** A match that reaches the last turn goes to the robot with more HP. A robot that is ahead
 does not need to fight.
@@ -976,11 +1018,12 @@ opponent instead.
 ## Limits
 
 A bot gets a fuel budget every turn and a memory cap ([ABI.md](ABI.md), "Fuel, memory and other limits").
-A simple bot uses a few hundred fuel a turn, a tiny fraction of the budget. A bot that runs out of fuel is
+A simple bot uses a few hundred fuel a turn, a small part of the budget. A bot that runs out of fuel is
 paused and resumes next turn; its robot idles that turn unless it had already chosen an action.
 `summary.json` reports how many turns that happened (`teams[i].fuel.out_of_fuel_turns`). A bot that crashes
-idles for the rest of the match. The budgets are scaled per language so that Python is not at a
-disadvantage; `ibc rules` prints them.
+idles for the rest of the match. The budgets are scaled per language, since interpreted code costs more
+fuel for the same work; `ibc rules` prints them. A Python bot still spends about its first 17 turns out of
+fuel while its interpreter starts (`SDK-PYTHON.md`, "Fuel and memory").
 
 Build with `ibc build` (optimised) for anything you measure. `ibc build --debug` is for finding a crash: an
 arithmetic overflow panics with its file and line in your log, but the build costs more fuel and can play a
@@ -1039,10 +1082,10 @@ Every constant and record of the ABI (`ibc-abi`) is re-exported at the crate roo
 - `pub enum Action`: What a robot can do in a turn. `docs/RULES.md` says what beats what.
 - `Action::Idle`: Do nothing. Free.
 - `Action::Attack`: Hits anything in range except a block.
-- `Action::Block`: Stops an attack for free; costs energy if no attack comes.
+- `Action::Block`: Stops an attack, gains energy and drains the attacker's; costs energy if no attack comes.
 - `Action::Feint`: Hits only a block.
-- `Action::ChargedAttack`: An attack that costs more, hits harder and beats a plain attack.
-- `Action::ChargedFeint`: A feint that costs more, hits harder and beats a plain feint.
+- `Action::ChargedAttack`: An attack that costs more, hits harder and drains energy when it lands. Against a plain attack both are hit, but it holds its ground: the plain attacker is pushed back and it follows.
+- `Action::ChargedFeint`: A feint that costs more, hits harder, drains energy when it lands and beats a plain feint.
 - `Action::Forward`: One tile toward the opponent.
 - `Action::Back`: One tile toward your own wall.
 - `pub fn from_id(id: i32) -> Option<Action>` (`Action`): The action with this ABI id (`A_*`), as records give it. `None` for -1 ("no turn yet") or an id this SDK does not know.

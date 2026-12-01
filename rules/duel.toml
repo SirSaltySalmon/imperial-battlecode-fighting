@@ -12,7 +12,9 @@ start_gap = 2
 max_hp = 100
 max_energy = 100
 # Energy regained at the end of every turn by a robot that is not rebooting.
-energy_regen = 5
+energy_regen = 4
+# Energy a block gains when it stops an attack. What it costs when it stops none is [cost] block_fail.
+block_gain = 14
 # A robot whose energy reaches 0 reboots: it loses this many turns, then has reboot_energy.
 reboot_turns = 2
 reboot_energy = 50
@@ -21,29 +23,39 @@ reboot_energy = 50
 # The match ends after this many turns; the robot with more HP wins.
 max_turns = 200
 
-# Energy an action costs when chosen. A block is free unless it stops no attack (block_fail).
+# Energy an action costs when chosen. A block costs nothing when chosen: it gains [robot] block_gain if it
+# stops an attack and pays block_fail if it stops none.
 [cost]
 idle = 0
-attack = 12
+attack = 16
 block = 0
-feint = 10
+feint = 14
 charged_attack = 30
-charged_feint = 26
+charged_feint = 20
 forward = 0
 back = 0
 block_fail = 14
 
-# Damage an action does when it lands. A feint lands only on a block, or on a weaker feint.
+# Damage an action does when it lands. A feint lands only on a block; a charged feint also on a plain feint.
 [damage]
 attack = 10
 feint = 8
-charged_attack = 18
-charged_feint = 15
+charged_attack = 22
+charged_feint = 18
+
+# Energy the opponent loses when the action succeeds: a strike that lands, a block that stops an attack.
+# It can empty the opponent's tank, which starts its reboot.
+[drain]
+attack = 0
+feint = 0
+charged_attack = 20
+charged_feint = 20
+block = 14
 
 [limits]
 # Fuel each bot gets every turn, before its language's multiplier. A bot that runs out is paused and
 # resumes next turn; its robot idles unless it had already chosen an action.
-fuel_per_turn = 2000000
+fuel_per_turn = 20000
 # Linear memory of a bot's wasm instance in bytes (16 MiB), its stack included.
 memory_bytes = 16777216
 # Deepest call stack a bot may build, in stack units (parameters, locals and operand stack of each active
@@ -68,9 +80,10 @@ fuel_milli = 1000
 memory_milli = 1000
 
 # Python bots run on an interpreter (pocketpy) compiled to wasm: the same turn costs it about 77 times what
-# it costs a Rust bot, and the interpreter's start-up takes 8 to 9 million fuel on the first turn, which x10
-# fits with room for a bot of several hundred lines. Its objects are bigger: x2 memory (start-up uses 3 MiB).
+# it costs a Rust bot, which x25 leaves room for. The interpreter's start-up takes 8 to 9 million fuel, more
+# than one turn's budget: a Python bot is out of fuel, and its robot idles, for about its first 17 turns.
+# Its objects are bigger: x2 memory (start-up uses 3 MiB).
 [[language]]
 name = "python"
-fuel_milli = 10000
+fuel_milli = 25000
 memory_milli = 2000

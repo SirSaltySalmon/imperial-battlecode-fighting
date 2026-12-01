@@ -15,6 +15,7 @@ const COUNTS: [keyof RobotSummary, string][] = [
   ["reboots", "reboots"],
   ["turns_rebooting", "turns rebooting"],
   ["knocked_back", "knocked back"],
+  ["advanced", "advanced after a hit"],
   ["moved", "moved"],
   ["move_blocked", "move blocked"],
   ["damage_dealt", "damage dealt"],

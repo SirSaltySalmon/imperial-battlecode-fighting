@@ -70,14 +70,15 @@ inline constexpr int32_t O_MOVED = 1 << 2;          // it moved one tile by its 
 inline constexpr int32_t O_MOVE_BLOCKED = 1 << 3;   // it tried to move and could not
 inline constexpr int32_t O_LANDED = 1 << 4;         // its attack or feint did damage
 inline constexpr int32_t O_HIT = 1 << 5;            // it took damage
-inline constexpr int32_t O_BLOCKED = 1 << 6;        // its block stopped an attack
+inline constexpr int32_t O_BLOCKED = 1 << 6;        // its block stopped an attack, and gained energy
 inline constexpr int32_t O_WAS_BLOCKED = 1 << 7;    // its attack was stopped by a block
 inline constexpr int32_t O_WHIFFED = 1 << 8;        // its attack or feint did nothing
 inline constexpr int32_t O_BLOCK_FAILED = 1 << 9;   // its block met no attack and cost energy
 inline constexpr int32_t O_KNOCKED_BACK = 1 << 10;  // it was pushed back one tile by a hit
 inline constexpr int32_t O_REBOOT_START = 1 << 11;  // its energy reached 0: it reboots for the next turns
 inline constexpr int32_t O_KO = 1 << 12;            // its HP reached 0
-inline constexpr size_t OUTCOME_COUNT = 13;
+inline constexpr int32_t O_ADVANCED = 1 << 13;      // its strike landed: it followed the robot it pushed
+inline constexpr size_t OUTCOME_COUNT = 14;
 
 // Lower-case names of the outcome flags, by bit.
 inline constexpr std::string_view OUTCOME_NAMES[OUTCOME_COUNT] = {
@@ -94,6 +95,7 @@ inline constexpr std::string_view OUTCOME_NAMES[OUTCOME_COUNT] = {
     "knocked_back",
     "reboot_start",
     "ko",
+    "advanced",
 };
 
 // ---- fuel prices ----
@@ -130,8 +132,11 @@ struct Rules {
     int32_t block_fail_cost; // energy a block costs when it stops no attack
     int32_t cost[ACTION_COUNT];
     int32_t damage[ACTION_COUNT];
+    int32_t block_gain;      // energy a block gains when it stops an attack
+    // Energy the opponent loses when the action succeeds: a strike that lands, a block that stops an attack.
+    int32_t drain[ACTION_COUNT];
 };
-static_assert(sizeof(Rules) == 100);
+static_assert(sizeof(Rules) == 136);
 
 // The match as the calling robot sees it at the start of a turn. Nothing is hidden.
 struct State {
@@ -176,9 +181,9 @@ static_assert(sizeof(TurnRecord) == 36);
 enum class Action : int32_t {
     Idle = A_IDLE,                    // do nothing; free
     Attack = A_ATTACK,                // hits anything in range except a block
-    Block = A_BLOCK,                  // stops an attack for free; costs energy if no attack comes
+    Block = A_BLOCK,                  // stops an attack and gains energy; costs energy if no attack comes
     Feint = A_FEINT,                  // hits only a block
-    ChargedAttack = A_CHARGED_ATTACK, // costs more, hits harder, beats a plain attack
+    ChargedAttack = A_CHARGED_ATTACK, // costs more, hits harder; against a plain attack, holds its ground
     ChargedFeint = A_CHARGED_FEINT,   // costs more, hits harder, beats a plain feint
     Forward = A_FORWARD,              // one tile toward the opponent
     Back = A_BACK,                    // one tile toward your own wall

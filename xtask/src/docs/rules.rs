@@ -21,6 +21,7 @@ const SECTIONS: &[(&str, &[&str])] = &[
             "max_hp",
             "max_energy",
             "energy_regen",
+            "block_gain",
             "reboot_turns",
             "reboot_energy",
         ],

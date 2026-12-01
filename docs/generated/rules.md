@@ -2,23 +2,24 @@
 
 # Ruleset reference
 
-Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
+Ruleset hash `60e8d8d9d1406ebb`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
 
 ## Actions
 
 - `cost`: Energy each action costs when chosen.
 - `damage`: Damage each action does when it lands.
+- `drain`: Energy the opponent loses when the action succeeds: a strike that lands, a block that stops an attack.
 
-| Id | Action | cost | damage |
-| --- | --- | --- | --- |
-| 0 | `idle` | 0 | 0 |
-| 1 | `attack` | 12 | 10 |
-| 2 | `block` | 0 | 0 |
-| 3 | `feint` | 10 | 8 |
-| 4 | `charged_attack` | 30 | 18 |
-| 5 | `charged_feint` | 26 | 15 |
-| 6 | `forward` | 0 | 0 |
-| 7 | `back` | 0 | 0 |
+| Id | Action | cost | damage | drain |
+| --- | --- | --- | --- | --- |
+| 0 | `idle` | 0 | 0 | 0 |
+| 1 | `attack` | 16 | 10 | 0 |
+| 2 | `block` | 0 | 0 | 14 |
+| 3 | `feint` | 14 | 8 | 0 |
+| 4 | `charged_attack` | 30 | 22 | 20 |
+| 5 | `charged_feint` | 20 | 18 | 20 |
+| 6 | `forward` | 0 | 0 | 0 |
+| 7 | `back` | 0 | 0 | 0 |
 
 ## Arena
 
@@ -33,7 +34,8 @@ Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read 
 | --- | --- | --- |
 | `max_hp` | 100 |  |
 | `max_energy` | 100 |  |
-| `energy_regen` | 5 | Energy a robot that is not rebooting regains at the end of every turn. |
+| `energy_regen` | 4 | Energy a robot that is not rebooting regains at the end of every turn. |
+| `block_gain` | 14 | Energy a block gains when it stops an attack. |
 | `reboot_turns` | 2 | Turns a robot loses when its energy reaches 0. |
 | `reboot_energy` | 50 | Energy a robot has when its reboot ends. |
 
@@ -53,7 +55,7 @@ Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read 
 
 | Field | Value | Meaning |
 | --- | --- | --- |
-| `fuel_per_turn` | 2000000 | Fuel each bot gets every turn, before its language's multiplier. |
+| `fuel_per_turn` | 20000 | Fuel each bot gets every turn, before its language's multiplier. |
 | `memory_bytes` | 16777216 | Most linear memory a bot's wasm instance may have, in bytes. Enforced by the runner. |
 | `stack_limit` | 65536 | Deepest call stack a bot may build, in stack units. Enforced by the runner. |
 
@@ -63,7 +65,7 @@ Ruleset hash `5df2974ecfef7773`. Every number as the engine loads it. Bots read 
 | --- | --- | --- | --- |
 | `cpp` | x1 | x1 | 16777216 |
 | `default` | x1 | x1 | 16777216 |
-| `python` | x10 | x2 | 33554432 |
+| `python` | x25 | x2 | 33554432 |
 | `rust` | x1 | x1 | 16777216 |
 
 A bot's language is the `ibc.language` section `ibc build` writes; a module of a language with no row gets the `default` row. The fuel multiplier scales `fuel_per_turn` and the memory multiplier `memory_bytes`.

@@ -89,17 +89,24 @@ pub fn build_bot(bot_dir: &Path, release: bool) -> Result<BuiltBot> {
         Language::Cpp => cpp::build(bot_dir, release)?,
         Language::Python => python::build(bot_dir, release)?,
     };
-    let wasm = std::fs::read(&artifact).with_context(|| format!("reading {}", artifact.display()))?;
+    let wasm =
+        std::fs::read(&artifact).with_context(|| format!("reading {}", artifact.display()))?;
     let wasm = with_language_section(wasm, language);
-    ibc_runner::check_wasm::<TheGame>(&wasm).with_context(|| format!("{} is not a usable bot", artifact.display()))?;
+    ibc_runner::check_wasm::<TheGame>(&wasm)
+        .with_context(|| format!("{} is not a usable bot", artifact.display()))?;
     let out_dir = bot_dir.join(".ibc");
     std::fs::create_dir_all(&out_dir).with_context(|| format!("creating {}", out_dir.display()))?;
     let wasm_path = out_dir.join("bot.wasm");
     // Leave an identical file alone so its mtime stays meaningful.
     if std::fs::read(&wasm_path).ok().as_deref() != Some(&wasm[..]) {
-        std::fs::write(&wasm_path, &wasm).with_context(|| format!("writing {}", wasm_path.display()))?;
+        std::fs::write(&wasm_path, &wasm)
+            .with_context(|| format!("writing {}", wasm_path.display()))?;
     }
-    Ok(BuiltBot { language, wasm_path, sha256: ibc_replay::sha256_hex(&wasm) })
+    Ok(BuiltBot {
+        language,
+        wasm_path,
+        sha256: ibc_replay::sha256_hex(&wasm),
+    })
 }
 
 #[cfg(test)]

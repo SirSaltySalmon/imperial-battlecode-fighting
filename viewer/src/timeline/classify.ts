@@ -3,10 +3,11 @@
 // docs/RULES.md maps onto the kinds like this (an action that did not happen, because the robot was
 // rebooting or could not pay, counts as idle):
 //
-//   both landed                                -> trade        (attack vs attack, charged vs charged)
+//   a charged action met the plain one         -> charged_win  (charged attack vs attack: both are hit, the
+//                                                 charged one takes the ground; charged feint vs feint)
+//   both landed otherwise                      -> trade        (attack vs attack, charged vs charged)
 //   a block stopped an attack                  -> block
 //   a feint landed on a block                  -> feint_break
-//   a charged action beat the plain one        -> charged_win  (charged attack vs attack, charged feint vs feint)
 //   an attack landed on a feint                -> counter
 //   any other landing                          -> hit          (on idle, a move, a failed block, a reboot)
 //   nothing landed, but something was tried    -> whiff        (out of range, feint vs feint, block vs block)
@@ -45,16 +46,21 @@ export function performed(turn: TurnRecord, i: 0 | 1, codes: Codes): ActionInfo 
 function kindOf(turn: TurnRecord, codes: Codes): { kind: TurnKind; winner: 0 | 1 | null } {
   const has = (i: 0 | 1, name: Parameters<Codes["has"]>[1]) => codes.has(turn.outcomes[i], name);
   const landed = [has(0, "landed"), has(1, "landed")];
+  const did = [performed(turn, 0, codes), performed(turn, 1, codes)];
+  for (const l of [0, 1] as const) {
+    const [mine, theirs] = [did[l], did[1 - l]];
+    if (landed[l] && mine.charged && theirs.family === mine.family && !theirs.charged) {
+      return { kind: "charged_win", winner: l };
+    }
+  }
   if (landed[0] && landed[1]) return { kind: "trade", winner: null };
   for (const i of [0, 1] as const) {
     if (has(i, "blocked")) return { kind: "block", winner: i };
   }
   for (const l of [0, 1] as const) {
     if (!landed[l]) continue;
-    const v = (1 - l) as 0 | 1;
-    const [mine, theirs] = [performed(turn, l, codes), performed(turn, v, codes)];
+    const [mine, theirs] = [did[l], did[1 - l]];
     if (mine.family === "feint" && theirs.family === "block") return { kind: "feint_break", winner: l };
-    if (mine.charged && theirs.family === mine.family && !theirs.charged) return { kind: "charged_win", winner: l };
     if (mine.family === "attack" && theirs.family === "feint") return { kind: "counter", winner: l };
     return { kind: "hit", winner: l };
   }

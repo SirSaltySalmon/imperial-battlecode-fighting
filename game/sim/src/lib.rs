@@ -7,11 +7,14 @@
 pub mod probes;
 
 use ibc::Bot;
+use ibc_engine::abi::{ACTION_COUNT, O_REBOOT_START};
 use ibc_engine::{Match, Ruleset};
 
 /// The reference bots, which the league plays by default. A new one is added here, in `make_bot` and in
 /// Cargo.toml.
-pub const BOTS: [&str; 6] = ["idle", "random", "piston", "bulwark", "gyro", "cortex"];
+pub const BOTS: [&str; 8] = [
+    "idle", "random", "piston", "bulwark", "gyro", "cortex", "ram", "siphon",
+];
 
 /// The probes (`probes`), which `make_bot` also knows.
 pub const PROBES: [&str; 3] = ["spam", "turtle", "rebooter"];
@@ -26,6 +29,8 @@ pub fn make_bot(name: &str) -> Option<Box<dyn Bot>> {
         "bulwark" => Box::new(bulwark::Bulwark::new()),
         "gyro" => Box::new(gyro::Gyro::new()),
         "cortex" => Box::new(cortex::Cortex::new()),
+        "ram" => Box::new(ram::Ram::new()),
+        "siphon" => Box::new(siphon::Siphon::new()),
         "spam" => Box::new(probes::Spam::new()),
         "turtle" => Box::new(probes::Turtle::new()),
         "rebooter" => Box::new(probes::Rebooter::new()),
@@ -46,6 +51,10 @@ pub struct SimResult {
     pub turns: u32,
     pub final_hash: u64,
     pub summary_json: String,
+    /// How often each robot chose each action, by action id.
+    pub actions: [[u32; ACTION_COUNT]; 2],
+    /// How often each robot started a reboot.
+    pub reboots: [u32; 2],
 }
 
 /// Play two bots by name under `rules`: `names[0]` is robot 0, on the left.
@@ -100,7 +109,17 @@ pub fn run_streams(
         m.step();
         on_turn(&m);
     }
+    let mut actions = [[0; ACTION_COUNT]; 2];
+    let mut reboots = [0; 2];
+    for t in m.log() {
+        for i in 0..2 {
+            actions[i][t.actions[i] as usize] += 1;
+            reboots[i] += (t.outcomes[i] & O_REBOOT_START != 0) as u32;
+        }
+    }
     SimResult {
+        actions,
+        reboots,
         winner: m.winner(),
         hp: m.robots().map(|r| r.hp),
         turns: m.turn(),

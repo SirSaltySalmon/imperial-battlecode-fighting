@@ -11,17 +11,24 @@ fn cells(row: &[&dyn std::fmt::Display]) -> Vec<String> {
 
 fn actions(r: &Ruleset) -> String {
     let g = &r.game;
-    let mut rows = vec![cells(&[&"action", &"id", &"energy", &"damage"])];
+    let mut rows = vec![cells(&[&"action", &"id", &"energy", &"damage", &"drains"])];
     for (id, name) in ACTION_NAMES.iter().enumerate() {
         let cost = match id as i32 {
-            A_BLOCK => format!("0, or {} if it stops no attack", g.block_fail_cost),
+            A_BLOCK => format!(
+                "{} if it stops no attack; gains {} if it stops one",
+                g.block_fail_cost, g.block_gain
+            ),
             _ => g.cost[id].to_string(),
         };
         let damage = match g.damage[id] {
             0 => "-".to_string(),
             d => d.to_string(),
         };
-        rows.push(cells(&[name, &id, &cost, &damage]));
+        let drain = match g.drain[id] {
+            0 => "-".to_string(),
+            d => d.to_string(),
+        };
+        rows.push(cells(&[name, &id, &cost, &damage, &drain]));
     }
     table(&rows)
 }
@@ -115,7 +122,10 @@ mod tests {
             r.fuel_per_turn.to_string(),
             r.memory_bytes.to_string(),
             r.game.max_turns.to_string(),
-            format!("0, or {} if it stops no attack", r.game.block_fail_cost),
+            format!(
+                "{} if it stops no attack; gains {} if it stops one",
+                r.game.block_fail_cost, r.game.block_gain
+            ),
         ] {
             assert!(out.contains(&n), "{n} missing:\n{out}");
         }

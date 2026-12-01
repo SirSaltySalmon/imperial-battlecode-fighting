@@ -1,17 +1,19 @@
 {
   "patch": {
     "engine": "0.1.0",
-    "ruleset_hash": "5df2974ecfef7773",
+    "ruleset_hash": "60e8d8d9d1406ebb",
     "wasmtime": "51.0.0",
     "abi": 1
   },
   "bots": {
-    "bulwark": "673e2251ca66aa15db5fa05a2391eaf0810593687a48341dbf60409d60eec59e",
-    "cortex": "642389613e9b50f68510a927dd106fbc04c7f6f4497a249e0ab8e2b98414bad2",
-    "gyro": "f5dd695deb49aaf0e066559f4b5d74d8ff26939639e5b998960561b14f7011be",
+    "bulwark": "536f84f655f9904414c91bb5ae2d099825eadb497cdcdb876bd04caa4ce93757",
+    "cortex": "ba16bad2f3b102096338fa17d67c1047004edee051c26ed45e5e88819de3bbd9",
+    "gyro": "db1a964d0dbd91fe73f4e46c5df0b8b48bb49ed6274307e001884aaf23bea3de",
     "idle": "865192ced7dd831812a628738ae759d5abc257aed5cd5a97785c33088c2c67a5",
-    "piston": "2bb5820e29d39aa9defc690051ce42bccd1f6a1c8d93fbfc17075cc9c86d74bf",
-    "random": "9827cd8428d065235a3e1be42d2b17f569b28c6acc418c30c2c75f5e04faeb46"
+    "piston": "676597d0a9637c33d26d6fe1183f42edde9a394b35f8d52e1ffd1535f3a8800a",
+    "ram": "41a1b43963fd5093e931f749cf2745e36eabc1eba660a04c2a82a803ded9c4cc",
+    "random": "4fb52e0b24b4e45d08e0a63ac6d208030a9d187610bff11e53cecc7819bfa012",
+    "siphon": "f8b0ea3e941d2b056e027326e4d7f23e97c2345744225bd7bbfb9285d28447ef"
   },
   "cases": [
     {
@@ -21,12 +23,12 @@
       "seed": 3,
       "winner": 0,
       "score": [
-        50,
+        40,
         0
       ],
-      "turns": 35,
-      "final_state_hash": "149adf0664b59be1",
-      "replay_sha256": "effffd48aa2c8682958e421b01bc7c54d05d9d80c9a08732359117226933db66"
+      "turns": 73,
+      "final_state_hash": "64b8f256f1e74dfd",
+      "replay_sha256": "073ce0d03c949f2685f9ad94358e66da92dfa4364c3562a543dd51a43414bafc"
     },
     {
       "name": "gyro-bulwark-s1",
@@ -35,12 +37,12 @@
       "seed": 1,
       "winner": 0,
       "score": [
-        70,
+        8,
         0
       ],
-      "turns": 55,
-      "final_state_hash": "c0bda52673948382",
-      "replay_sha256": "b7506b635bddadf3a7d731c0ba51bf28c7afd5c1508536bdb8aab3b6088093d6"
+      "turns": 134,
+      "final_state_hash": "ad93a0446b89c008",
+      "replay_sha256": "cfed9621db0d816c2207b0350a092134efd857bf96b08019c8715f41cd5e353f"
     },
     {
       "name": "bulwark-cortex-s2",
@@ -49,26 +51,26 @@
       "seed": 2,
       "winner": 0,
       "score": [
-        16,
+        8,
         0
       ],
-      "turns": 52,
-      "final_state_hash": "e14d052d5f178d83",
-      "replay_sha256": "52d2bfb0bb83915d3a4c7f25df098f186f87397809b2ac46573fad9967213b5a"
+      "turns": 186,
+      "final_state_hash": "6b7e74187581ead4",
+      "replay_sha256": "89271e5c46232a3ed4acaeca0aacca33a6636e62cfb96c3d5876fce6ff1de305"
     },
     {
       "name": "piston-bulwark-s5",
       "a": "piston",
       "b": "bulwark",
       "seed": 5,
-      "winner": 1,
+      "winner": null,
       "score": [
-        0,
-        26
+        16,
+        16
       ],
-      "turns": 42,
-      "final_state_hash": "6e084a721c858c2d",
-      "replay_sha256": "4b3081cb0b3cc6b47f0a95db4c2ac7e060c41d31f052c5f8571f55271eb9d14d"
+      "turns": 200,
+      "final_state_hash": "59a9ca6c1a2cba5e",
+      "replay_sha256": "707e455a6b334e3e20808c1f0561dede7e3ce697abdc3e847a2f3acfc3c198fc"
     },
     {
       "name": "cortex-piston-s6",
@@ -77,12 +79,12 @@
       "seed": 6,
       "winner": 0,
       "score": [
-        54,
+        48,
         0
       ],
-      "turns": 23,
-      "final_state_hash": "0f074bbf01855117",
-      "replay_sha256": "3b87d88e0d97b83dd270fd3830f50afd902d3262ac1ef58c6b496f61f35cb3e4"
+      "turns": 82,
+      "final_state_hash": "db9d4ecd69067138",
+      "replay_sha256": "9c664875f336afda234e31b37294a649f2094b21b1b5315229a88e39cb8b6457"
     },
     {
       "name": "random-idle-s3",
@@ -92,11 +94,11 @@
       "winner": 0,
       "score": [
         100,
-        72
+        80
       ],
       "turns": 200,
-      "final_state_hash": "16807f6eaecdc8c5",
-      "replay_sha256": "f221a0df3fd15ced81cc50103fbf9553e142140a2498a41c426e97b3537d4329"
+      "final_state_hash": "dae818106153163b",
+      "replay_sha256": "39102b3619438af81e49de48ee68c9b79d92812e18861bcc27dd0e7be693c29b"
     },
     {
       "name": "idle-random-s1",
@@ -108,9 +110,9 @@
         0,
         100
       ],
-      "turns": 129,
-      "final_state_hash": "faba75293e1f6920",
-      "replay_sha256": "6ca7aff2bb2a94c7eaad0f72ae0992a550994516ffa12795a9ff8ab3fc2eb2b8"
+      "turns": 146,
+      "final_state_hash": "69a689f273031e3e",
+      "replay_sha256": "dec104fa23eacc8f3397bcd1a0d731b40e4bea73ea60e20a1ba950f7ad4695a6"
     },
     {
       "name": "random-random-s7",
@@ -119,12 +121,12 @@
       "seed": 7,
       "winner": 1,
       "score": [
-        57,
-        90
+        52,
+        72
       ],
       "turns": 200,
-      "final_state_hash": "234cbcf709591a61",
-      "replay_sha256": "c12f4ba29fdb03a61dd4034b503f9768ddce7a9b38d376069fae892863db7829"
+      "final_state_hash": "3e3f0ec7391f1653",
+      "replay_sha256": "06133c1aaaac7345f409f80da76aea5e5c346f89ef9b6470fe749a418e0b2880"
     },
     {
       "name": "piston-random-s4",
@@ -133,12 +135,54 @@
       "seed": 4,
       "winner": 0,
       "score": [
-        27,
+        56,
         0
       ],
-      "turns": 43,
-      "final_state_hash": "11dcfdd3038f20e7",
-      "replay_sha256": "4f17dec7ca1ee57e977bc5d1c7972e485baa51aaf6a6c093dd8ca951c421836a"
+      "turns": 45,
+      "final_state_hash": "03c29fe40ddce6c0",
+      "replay_sha256": "be50c9cdca210f27dc54c1f790868c06e0d3081a3691189c28af5ddac1974134"
+    },
+    {
+      "name": "ram-siphon-s1",
+      "a": "ram",
+      "b": "siphon",
+      "seed": 1,
+      "winner": 1,
+      "score": [
+        0,
+        20
+      ],
+      "turns": 154,
+      "final_state_hash": "76fa2fe6b52280f4",
+      "replay_sha256": "ba62c8e542834fba74e32dfe4b7dce9a75962a686f56a1a3d128906d02263092"
+    },
+    {
+      "name": "siphon-bulwark-s2",
+      "a": "siphon",
+      "b": "bulwark",
+      "seed": 2,
+      "winner": 0,
+      "score": [
+        90,
+        0
+      ],
+      "turns": 36,
+      "final_state_hash": "7e56e4d7643dc992",
+      "replay_sha256": "4b95c46054f711ece4086878291a21b3cdacf7cd67af5f0f2a2b766b1a12bafa"
+    },
+    {
+      "name": "gyro-ram-s5",
+      "a": "gyro",
+      "b": "ram",
+      "seed": 5,
+      "winner": 1,
+      "score": [
+        0,
+        64
+      ],
+      "turns": 51,
+      "final_state_hash": "b47d39f5fde75e5a",
+      "replay_sha256": "ffa8c1bebb28cbe1321718c2acadfb8517f97c7a57c573e2ad62b21cb8d08723"
     }
   ]
 }

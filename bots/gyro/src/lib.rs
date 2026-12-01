@@ -1,7 +1,8 @@
 //! Gyro, the spacer. Movement happens before combat, so a step back makes an attack whiff, and a robot that
 //! steps forward into range walks into an attack thrown from two tiles away. Gyro plays on both: when the
 //! opponent is about to strike it steps back, and when the opponent is about to step in it swings first.
-//! It counts what the opponent does at each distance to decide which is coming.
+//! It counts what the opponent does at each distance to decide which is coming. A strike of its own that
+//! lands carries it forward after the opponent, so it has room behind it to step back into again.
 
 use ibc::{Action, Bot, Rules, State, O_REBOOTING};
 
@@ -55,8 +56,12 @@ impl Gyro {
         ibc::random_below(total + 2) < count + 1
     }
 
+    /// Whether Gyro can pay for `action` and have energy left, also if a block stops it and drains more:
+    /// an empty tank starts a reboot.
     fn can(&self, state: &State, action: Action) -> bool {
-        action.cost(&self.rules) <= state.me.energy
+        let attack = matches!(action, Action::Attack | Action::ChargedAttack);
+        let blocked = attack as i32 * self.rules.drain[Action::Block as usize];
+        action.cost(&self.rules) + blocked < state.me.energy
     }
 
     fn adjacent(&self, state: &State) -> Action {
@@ -100,8 +105,12 @@ impl Gyro {
             return Action::Idle;
         }
         if Self::chance(forwards, total) && self.can(state, Action::Attack) {
-            // It steps in, my attack meets it in range.
-            return Action::Attack;
+            // It steps in, my attack meets it in range: the charged one if I have recharged enough.
+            return if state.me.energy >= self.rules.max_energy * 3 / 4 {
+                Action::ChargedAttack
+            } else {
+                Action::Attack
+            };
         }
         // It waits: take the step myself, unless I have to recharge.
         if state.me.energy >= self.rules.max_energy / 3 {

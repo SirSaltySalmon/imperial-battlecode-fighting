@@ -20,15 +20,30 @@ pub fn redact(input: &Path, output: &Path, keep: Keep) -> Result<()> {
     let replay = crate::load_replay(input)?;
     if let Keep::Team(t) = keep {
         if replay.header.redacted[t] {
-            bail!("{}: team {} is already redacted in this replay", input.display(), ["A", "B"][t]);
+            bail!(
+                "{}: team {} is already redacted in this replay",
+                input.display(),
+                ["A", "B"][t]
+            );
         }
     }
     let view = replay.view(keep);
     let bytes = view.encode();
     std::fs::write(output, &bytes).with_context(|| format!("writing {}", output.display()))?;
-    let hidden: Vec<&str> = (0..2).filter(|&t| view.header.redacted[t]).map(|t| ["A", "B"][t]).collect();
-    let whose = if hidden.is_empty() { "no team".to_string() } else { format!("team {}", hidden.join(" and ")) };
-    println!("{}: {} bytes, private data of {whose} removed", output.display(), bytes.len());
+    let hidden: Vec<&str> = (0..2)
+        .filter(|&t| view.header.redacted[t])
+        .map(|t| ["A", "B"][t])
+        .collect();
+    let whose = if hidden.is_empty() {
+        "no team".to_string()
+    } else {
+        format!("team {}", hidden.join(" and "))
+    };
+    println!(
+        "{}: {} bytes, private data of {whose} removed",
+        output.display(),
+        bytes.len()
+    );
     Ok(())
 }
 

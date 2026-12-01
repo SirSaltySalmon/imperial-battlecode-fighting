@@ -91,13 +91,19 @@ describe("classify: feint", () => {
 });
 
 describe("classify: charged", () => {
-  it("charged attack vs plain attack: only the plain attacker is hit", () => {
-    const c = kind({ action: "charged_attack", outcomes: ["landed"] }, { action: "attack", ...hitBy(18, "whiffed") });
-    expect(c).toMatchObject({ kind: "charged_win", winner: 0, clash: true });
+  it("charged attack vs plain attack: both are hit, the charged one takes the ground", () => {
+    const c = kind(
+      { action: "charged_attack", outcomes: ["landed", "hit", "advanced"], damage: 10 },
+      { action: "attack", ...hitBy(22, "landed") },
+    );
+    expect(c).toMatchObject({ kind: "charged_win", winner: 0, clash: true, damage: true });
   });
 
   it("charged feint vs plain feint: the plain feinter is hit", () => {
-    const c = kind({ action: "feint", ...hitBy(15, "whiffed") }, { action: "charged_feint", outcomes: ["landed"] });
+    const c = kind(
+      { action: "feint", ...hitBy(18, "whiffed") },
+      { action: "charged_feint", outcomes: ["landed", "advanced"] },
+    );
     expect(c).toMatchObject({ kind: "charged_win", winner: 1 });
   });
 

@@ -221,9 +221,7 @@ fn server(flag: Option<String>) -> Option<String> {
         .or_else(|| std::env::var(SERVER_ENV).ok())
         .map(|s| s.trim().trim_end_matches('/').to_string())
         .filter(|s| !s.is_empty());
-    given.or_else(|| {
-        crate::remote::stored_server().map(|s| s.trim_end_matches('/').to_string())
-    })
+    given.or_else(|| crate::remote::stored_server().map(|s| s.trim_end_matches('/').to_string()))
 }
 
 fn fetch(server: &str) -> Result<Distribution> {

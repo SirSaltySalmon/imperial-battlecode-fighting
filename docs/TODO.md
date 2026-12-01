@@ -8,9 +8,9 @@ contest needs them.
 
 - [ ] **Art and animation for the viewer.** The viewer (`viewer/`) draws the engine's frames with
   stand-in shapes. It needs robot art, and animations for each outcome: a step, a blocked move, a strike
-  that lands, is blocked or whiffs, a failed block, knockback, a reboot, a KO. Done when every outcome flag
-  of a frame has a visible animation. The viewer only shows frames; it never decides an outcome
-  (`CLAUDE.md`).
+  that lands, is blocked or whiffs, a failed block, knockback, an advance, a reboot, a KO. Done when every
+  outcome flag of a frame has a visible animation. The viewer only shows frames; it never decides an
+  outcome (`CLAUDE.md`).
 - [ ] **Robot avatar customisation.** A team chooses how its robot looks (colours, parts), from the site.
   Needs a field on the team (`platform/coordinator`, `docs/api/auth.md`), a page in `web/`, and the viewer
   reading it by team. Cosmetic only: an avatar never enters simulation state, a replay or a hash. Nothing is

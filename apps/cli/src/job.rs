@@ -58,7 +58,12 @@ pub fn resolve_bot(arg: &Path) -> Result<BotInput> {
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .unwrap_or_else(|| "bot".into());
         let language = Some(built.language.name().to_string());
-        return Ok(BotInput { name, wasm: built.wasm_path, language, fuel_override: None });
+        return Ok(BotInput {
+            name,
+            wasm: built.wasm_path,
+            language,
+            fuel_override: None,
+        });
     }
     wasm_bot(arg)
 }
@@ -66,13 +71,31 @@ pub fn resolve_bot(arg: &Path) -> Result<BotInput> {
 /// A bot argument that must already be a `.wasm` file.
 pub fn wasm_bot(path: &Path) -> Result<BotInput> {
     if !path.is_file() {
-        return Err(anyhow!("{}: no such bot (expected a bot directory or a .wasm file)", path.display()));
+        return Err(anyhow!(
+            "{}: no such bot (expected a bot directory or a .wasm file)",
+            path.display()
+        ));
     }
     // `<bot>/.ibc/bot.wasm` is named after its bot directory, anything else after the file.
-    let in_ibc_dir = path.parent().and_then(|p| p.file_name()).is_some_and(|n| n == ".ibc");
-    let named = if in_ibc_dir { path.parent().and_then(|p| p.parent()).unwrap_or(path) } else { path };
-    let name = named.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "bot".into());
-    Ok(BotInput { name, wasm: path.to_path_buf(), language: None, fuel_override: None })
+    let in_ibc_dir = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .is_some_and(|n| n == ".ibc");
+    let named = if in_ibc_dir {
+        path.parent().and_then(|p| p.parent()).unwrap_or(path)
+    } else {
+        path
+    };
+    let name = named
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "bot".into());
+    Ok(BotInput {
+        name,
+        wasm: path.to_path_buf(),
+        language: None,
+        fuel_override: None,
+    })
 }
 
 fn read(path: &Path) -> Result<Vec<u8>> {
@@ -87,7 +110,8 @@ fn write(path: &Path, bytes: &[u8]) -> Result<()> {
 pub fn execute(job: &JobSpec) -> Result<JobResult> {
     let scenario = match &job.map {
         Some(map) => {
-            let text = String::from_utf8(read(map)?).map_err(|_| anyhow!("{}: map is not UTF-8", map.display()))?;
+            let text = String::from_utf8(read(map)?)
+                .map_err(|_| anyhow!("{}: map is not UTF-8", map.display()))?;
             // Empty is what a match without a map gets; a file given as the map is not that.
             if text.is_empty() {
                 bail!("{}: the map file is empty", map.display());
@@ -106,7 +130,11 @@ pub fn execute(job: &JobSpec) -> Result<JobResult> {
         frames: job.frames,
     })?;
     let (replay_path, summary_path) = write_output(&job.out_dir, &out)?;
-    Ok(JobResult { summary: out.summary, replay_path, summary_path })
+    Ok(JobResult {
+        summary: out.summary,
+        replay_path,
+        summary_path,
+    })
 }
 
 /// Write `replay.ibcr`, `summary.json`, `team-a.log`, `team-b.log` (and `frames.jsonl`) of a finished run.
@@ -119,7 +147,12 @@ pub fn write_output(out_dir: &Path, out: &ibc_runner::MatchOutput) -> Result<(Pa
     write(&summary_path, out.summary.to_json().as_bytes())?;
     for (team, file) in ["team-a.log", "team-b.log"].iter().enumerate() {
         let mut log = Vec::new();
-        for (unit, _) in out.units.iter().enumerate().filter(|(_, s)| s.team == team as i32) {
+        for (unit, _) in out
+            .units
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.team == team as i32)
+        {
             log.extend_from_slice(format!("=== unit {unit} ===\n").as_bytes());
             log.extend_from_slice(&out.logs[unit]);
             if !log.ends_with(b"\n") {
@@ -146,8 +179,15 @@ pub fn result_line(s: &Summary) -> String {
         "b" => format!("B ({}) wins", s.teams[1].name),
         other => other.to_string(),
     };
-    let faults = if s.faults.is_empty() { String::new() } else { format!(" faults={}", s.faults.len()) };
-    format!("{who} {}-{} in {} ticks{faults}", s.score[0], s.score[1], s.ticks)
+    let faults = if s.faults.is_empty() {
+        String::new()
+    } else {
+        format!(" faults={}", s.faults.len())
+    };
+    format!(
+        "{who} {}-{} in {} ticks{faults}",
+        s.score[0], s.score[1], s.ticks
+    )
 }
 
 #[cfg(test)]
@@ -179,13 +219,19 @@ mod tests {
         match (TheGame::scenario_hash(""), execute(&job)) {
             (Err(refused), Err(e)) => assert_eq!(format!("{e:#}"), refused),
             (Ok(_), Ok(r)) => assert_eq!(r.summary.ticks, 3),
-            (game, ran) => panic!("the game says {game:?} of no scenario, the job {:?}", ran.err()),
+            (game, ran) => panic!(
+                "the game says {game:?} of no scenario, the job {:?}",
+                ran.err()
+            ),
         }
         let empty = dir.join("empty-map");
         std::fs::write(&empty, "").unwrap();
         job.map = Some(empty.clone());
         let e = execute(&job).err().expect("an empty map file is refused");
-        assert_eq!(format!("{e:#}"), format!("{}: the map file is empty", empty.display()));
+        assert_eq!(
+            format!("{e:#}"),
+            format!("{}: the map file is empty", empty.display())
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

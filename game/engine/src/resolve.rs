@@ -6,14 +6,18 @@
 //!    happen. Otherwise the cost is paid.
 //! 2. **Movement.** Steps back apply first, then steps forward; a tile both robots step onto goes to the
 //!    robot nearer its own wall.
-//! 3. **Combat**, between robots on adjacent tiles after movement (`strike`, `block`).
-//! 4. **Damage and knockback.** A robot that took a hit moves one tile back unless its wall is behind it.
+//! 3. **Combat**, between robots on adjacent tiles after movement (`attack`, `feint`, the block). A block
+//!    that stops an attack gains energy; one that stops none pays. A strike that lands and a block that
+//!    stops an attack take energy from the opponent (`drain`).
+//! 4. **Damage, knockback and advance.** A robot that took a hit moves one tile back unless its wall is
+//!    behind it or it holds its ground (`holds`); a robot that landed a strike and was not knocked back
+//!    follows the robot it knocked back (`advance`).
 //! 5. **Energy again.** A robot at 0 energy starts a reboot; a reboot that ends gives `reboot_energy`;
 //!    anyone else regains.
 
 use ibc_abi::{
     Rules, A_ATTACK, A_BACK, A_BLOCK, A_CHARGED_ATTACK, A_CHARGED_FEINT, A_FEINT, A_FORWARD,
-    A_IDLE, O_BLOCKED, O_BLOCK_FAILED, O_HIT, O_KNOCKED_BACK, O_KO, O_LANDED, O_MOVED,
+    A_IDLE, O_ADVANCED, O_BLOCKED, O_BLOCK_FAILED, O_HIT, O_KNOCKED_BACK, O_KO, O_LANDED, O_MOVED,
     O_MOVE_BLOCKED, O_REBOOTING, O_REBOOT_START, O_UNAFFORDABLE, O_WAS_BLOCKED, O_WHIFFED,
 };
 
@@ -90,10 +94,13 @@ pub fn resolve(rules: &Rules, robots: &mut [Robot; 2], chosen: [i32; 2]) -> Turn
     for i in 0..2 {
         let (mine, theirs) = (combat(done[i]), combat(done[1 - i]));
         let hits = match mine {
-            Combat::Attack { charged } => attack(charged, theirs, adjacent),
+            Combat::Attack { .. } => attack(theirs, adjacent),
             Combat::Feint { charged } => feint(charged, theirs, adjacent),
             Combat::Block => {
-                if !(adjacent && matches!(theirs, Combat::Attack { .. })) {
+                if adjacent && matches!(theirs, Combat::Attack { .. }) {
+                    robots[i].energy = (robots[i].energy + rules.block_gain).min(rules.max_energy);
+                    drain(rules, &mut robots[1 - i], done[i]);
+                } else {
                     turn.outcomes[i] |= O_BLOCK_FAILED;
                     robots[i].energy = (robots[i].energy - rules.block_fail_cost).max(0);
                 }
@@ -106,6 +113,7 @@ pub fn resolve(rules: &Rules, robots: &mut [Robot; 2], chosen: [i32; 2]) -> Turn
                 turn.outcomes[i] |= O_LANDED;
                 turn.outcomes[1 - i] |= O_HIT;
                 turn.damage[1 - i] += rules.damage[done[i] as usize];
+                drain(rules, &mut robots[1 - i], done[i]);
             }
             Strike::Blocked => {
                 turn.outcomes[i] |= O_WAS_BLOCKED;
@@ -114,15 +122,20 @@ pub fn resolve(rules: &Rules, robots: &mut [Robot; 2], chosen: [i32; 2]) -> Turn
             Strike::Whiffs => turn.outcomes[i] |= O_WHIFFED,
         }
     }
+    let holds = holds(done, turn.outcomes);
     for i in 0..2 {
         hurt(
             rules,
             &mut robots[i],
             i,
             turn.damage[i],
+            holds[i],
             &mut turn.outcomes[i],
         );
-        recharge(rules, &mut robots[i], &mut turn.outcomes[i]);
+    }
+    advance(robots, &mut turn.outcomes);
+    for (robot, out) in robots.iter_mut().zip(&mut turn.outcomes) {
+        recharge(rules, robot, out);
     }
     turn.to = [robots[0].pos, robots[1].pos];
     turn
@@ -177,18 +190,22 @@ fn step(rules: &Rules, robots: &mut [Robot; 2], done: [i32; 2], out: &mut [i32; 
     }
 }
 
+/// The energy `action` takes from `robot`, the opponent of the robot whose action it is, when it succeeds.
+fn drain(rules: &Rules, robot: &mut Robot, action: i32) {
+    robot.energy = (robot.energy - rules.drain[action as usize]).max(0);
+}
+
 enum Strike {
     Lands,
     Blocked,
     Whiffs,
 }
 
-/// An attack lands on anything in range but a block, and loses to a charged attack if it is not charged.
-fn attack(charged: bool, theirs: Combat, adjacent: bool) -> Strike {
+/// An attack lands on anything in range but a block.
+fn attack(theirs: Combat, adjacent: bool) -> Strike {
     match theirs {
         _ if !adjacent => Strike::Whiffs,
         Combat::Block => Strike::Blocked,
-        Combat::Attack { charged: true } if !charged => Strike::Whiffs,
         _ => Strike::Lands,
     }
 }
@@ -203,8 +220,17 @@ fn feint(charged: bool, theirs: Combat, adjacent: bool) -> Strike {
     }
 }
 
+/// Whether each robot holds its ground when hit: its charged strike landed and its opponent's strike, if
+/// that landed too, was not charged. Both strikes land only as attack against attack, so this is the
+/// charged attack that meets a plain one.
+fn holds(done: [i32; 2], out: [i32; 2]) -> [bool; 2] {
+    let charged =
+        |i: usize| out[i] & O_LANDED != 0 && matches!(done[i], A_CHARGED_ATTACK | A_CHARGED_FEINT);
+    [charged(0) && !charged(1), charged(1) && !charged(0)]
+}
+
 /// Step 4: damage, knockback and KO of robot `i`.
-fn hurt(rules: &Rules, robot: &mut Robot, i: usize, damage: i32, out: &mut i32) {
+fn hurt(rules: &Rules, robot: &mut Robot, i: usize, damage: i32, holds: bool, out: &mut i32) {
     if *out & O_HIT == 0 {
         return;
     }
@@ -213,9 +239,21 @@ fn hurt(rules: &Rules, robot: &mut Robot, i: usize, damage: i32, out: &mut i32) 
         *out |= O_KO;
     }
     let back = robot.pos - FORWARD[i];
-    if (0..rules.arena_width).contains(&back) {
+    if !holds && (0..rules.arena_width).contains(&back) {
         robot.pos = back;
         *out |= O_KNOCKED_BACK;
+    }
+}
+
+/// Step 4, after knockback: a robot that landed a strike and was not knocked back steps onto the tile the
+/// robot it knocked back has left, so the two are still in range.
+fn advance(robots: &mut [Robot; 2], out: &mut [i32; 2]) {
+    for i in 0..2 {
+        let pushed = out[1 - i] & O_KNOCKED_BACK != 0;
+        if out[i] & O_LANDED != 0 && pushed && out[i] & O_KNOCKED_BACK == 0 {
+            robots[i].pos += FORWARD[i];
+            out[i] |= O_ADVANCED;
+        }
     }
 }
 

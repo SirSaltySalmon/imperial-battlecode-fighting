@@ -14,7 +14,7 @@ use the_game::Ruleset;
 /// steps forward and ends the turn it is in by then. Idles after that.
 const SPINNER: &str = r#"
     (drop (call $act (i32.const 2)))
-    (local.set $i (i32.const 500000))
+    (local.set $i (i32.const 5000))
     (loop $spin
       (local.set $i (i32.sub (local.get $i) (i32.const 1)))
       (br_if $spin (local.get $i)))

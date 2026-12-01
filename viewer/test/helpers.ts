@@ -20,6 +20,7 @@ export const NAMES = {
     "knocked_back",
     "reboot_start",
     "ko",
+    "advanced",
   ],
 };
 
