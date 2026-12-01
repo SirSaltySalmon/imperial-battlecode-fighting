@@ -22,3 +22,5 @@ piston = { path = "../../bots/piston" }
 bulwark = { path = "../../bots/bulwark" }
 gyro = { path = "../../bots/gyro" }
 cortex = { path = "../../bots/cortex" }
+ram = { path = "../../bots/ram" }
+siphon = { path = "../../bots/siphon" }

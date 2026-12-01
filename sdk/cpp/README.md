@@ -69,7 +69,7 @@ keeps 512 bytes at most.
 | `State` | `turn`, `side` (0: you started on the left), `me` and `opponent` (`RobotInfo`) |
 | `RobotInfo` | `pos`, `hp`, `energy`, `reboot` (turns left, 0: it acts), `last_action` (-1 before turn 0), `last_outcome` |
 | `TurnRecord` | `turn`, `my_action`, `opponent_action`, `my_outcome`, `opponent_outcome`, `my_damage`, `opponent_damage`, `my_pos`, `opponent_pos` |
-| `Rules` | `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`, `reboot_energy`, `block_fail_cost`, `cost[8]`, `damage[8]` |
+| `Rules` | `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`, `reboot_energy`, `block_fail_cost`, `cost[8]`, `damage[8]`, `block_gain`, `drain[8]` |
 
 Actions in records are ids (`int32_t`); outcomes are bit sets of the `O_*` flags.
 
@@ -98,9 +98,9 @@ ABI crate and draws a sign-compare warning against an `int`.
 | `ibc::has(outcome, ibc::O_HIT)` | whether an outcome has a flag |
 
 The flags are `O_REBOOTING`, `O_UNAFFORDABLE`, `O_MOVED`, `O_MOVE_BLOCKED`, `O_LANDED`, `O_HIT`, `O_BLOCKED`,
-`O_WAS_BLOCKED`, `O_WHIFFED`, `O_BLOCK_FAILED`, `O_KNOCKED_BACK`, `O_REBOOT_START` and `O_KO`; their names
-are in `ibc::OUTCOME_NAMES`. The header also has every other constant of the ABI: return codes (`OK`,
-`ERR_*`), action ids (`A_*`) and fuel prices (`FUEL_*`).
+`O_WAS_BLOCKED`, `O_WHIFFED`, `O_BLOCK_FAILED`, `O_KNOCKED_BACK`, `O_REBOOT_START`, `O_KO` and
+`O_ADVANCED`; their names are in `ibc::OUTCOME_NAMES`. The header also has every other constant of the ABI:
+return codes (`OK`, `ERR_*`), action ids (`A_*`) and fuel prices (`FUEL_*`).
 
 ## Build options
 

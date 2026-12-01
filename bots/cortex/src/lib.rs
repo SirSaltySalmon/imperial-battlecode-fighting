@@ -16,6 +16,8 @@ const ENERGY: i32 = 25;
 const REBOOT: i32 = 20 * HP;
 /// What one tile nearer the opponent is worth: the match is won up close.
 const CLOSER: i32 = HP;
+/// What one tile of ground is worth: a robot pushed to its wall can no longer step out of range.
+const GROUND: i32 = 2 * HP;
 
 pub struct Cortex {
     rules: Rules,
@@ -51,36 +53,63 @@ impl Cortex {
         weights
     }
 
-    /// Damage I deal minus damage I take if I play `mine` and the opponent plays `theirs`, less what my
-    /// action costs, in score units.
+    /// Damage I deal minus damage I take if I play `mine` and the opponent plays `theirs`, less the energy
+    /// my action costs, plus the ground I take, in score units.
     fn score(&self, state: &State, mine: Action, theirs: Action) -> i32 {
         let r = &self.rules;
-        let rooms = [state.room_behind(r), state.opponent_room_behind(r)];
-        let moves = [mine, theirs];
+        let mut rooms = [state.room_behind(r), state.opponent_room_behind(r)];
+        let acts = [mine, theirs];
         let mut gap = state.distance();
         for i in 0..2 {
-            if moves[i] == Action::Back && rooms[i] > 0 {
+            if acts[i] == Action::Back && rooms[i] > 0 {
                 gap += 1;
+                rooms[i] -= 1;
             }
         }
-        let forwards = moves.iter().filter(|&&a| a == Action::Forward).count() as i32;
+        let forwards = acts.iter().filter(|&&a| a == Action::Forward).count() as i32;
         gap = match (forwards, gap) {
             (2, 2) if rooms[0] == rooms[1] => 2,
             (_, g) => (g - forwards).max(1),
         };
-        let lands = |a: Action, b: Action| gap == 1 && strike(a, b);
+        let lands = [0, 1].map(|i| gap == 1 && strike(acts[i], acts[1 - i]));
         let mut score = -ENERGY * mine.cost(r);
-        if lands(mine, theirs) {
+        if lands[0] {
             score += HP * r.damage[mine as usize];
         }
-        if lands(theirs, mine) {
+        if lands[1] {
             score -= HP * r.damage[theirs as usize];
+        }
+        // A robot that is hit is pushed back, unless its wall is behind it or its charged strike met a
+        // plain one; a robot that lands and stays where it is follows the one it pushed.
+        let charged = [0, 1]
+            .map(|i| lands[i] && matches!(acts[i], Action::ChargedAttack | Action::ChargedFeint));
+        let pushed =
+            [0, 1].map(|i| lands[1 - i] && rooms[i] > 0 && !(charged[i] && !charged[1 - i]));
+        score += GROUND * (pushed[1] as i32 - pushed[0] as i32);
+        if pushed[0] && pushed[1] {
+            gap += 2;
         }
         let attacked = matches!(theirs, Action::Attack | Action::ChargedAttack);
         let mut spent = mine.cost(r);
-        if mine == Action::Block && !(gap == 1 && attacked) {
-            score -= ENERGY * r.block_fail_cost;
-            spent += r.block_fail_cost;
+        if mine == Action::Block {
+            if gap == 1 && attacked {
+                score += ENERGY * r.block_gain.min(r.max_energy - state.me.energy);
+            } else {
+                score -= ENERGY * r.block_fail_cost;
+                spent += r.block_fail_cost;
+            }
+        }
+        // What succeeds takes energy from the other robot: a strike that lands, a block that stops an
+        // attack.
+        let stopped = |a: Action, b: Action| {
+            gap == 1 && b == Action::Block && matches!(a, Action::Attack | Action::ChargedAttack)
+        };
+        if lands[0] || stopped(theirs, mine) {
+            score += ENERGY * r.drain[mine as usize].min(state.opponent.energy);
+        }
+        if lands[1] || stopped(mine, theirs) {
+            score -= ENERGY * r.drain[theirs as usize];
+            spent += r.drain[theirs as usize];
         }
         if spent > 0 && spent >= state.me.energy {
             score -= REBOOT;
@@ -94,8 +123,7 @@ impl Cortex {
 fn strike(a: Action, b: Action) -> bool {
     use Action::*;
     match a {
-        Attack => !matches!(b, Block | ChargedAttack),
-        ChargedAttack => b != Block,
+        Attack | ChargedAttack => b != Block,
         Feint => b == Block,
         ChargedFeint => matches!(b, Block | Feint),
         _ => false,

@@ -21,7 +21,7 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
 | | |
 |---|---|
 | HP | Starts at the maximum. At 0 the robot is knocked out. |
-| Energy | Starts at the maximum. Actions cost energy; a robot regains some at the end of every turn, up to the maximum. |
+| Energy | Starts at the maximum. Actions cost energy, a block that stops an attack gains some, and a charged strike or a block can drain the opponent's; a robot regains some at the end of every turn, up to the maximum. |
 | Rebooting | A robot whose energy reaches 0 reboots: it loses its next few turns (`reboot_turns`), then comes back with part of its energy (`reboot_energy`). |
 
 ## Actions
@@ -30,10 +30,10 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
 |---|---|---|
 | idle | free | Nothing. |
 | attack | energy | Hits a robot in range, unless it blocks. |
-| block | free if it stops an attack, energy if it does not | Stops an attack. |
+| block | gains energy if it stops an attack, costs energy if it does not | Stops an attack, and drains the attacker's energy. |
 | feint | energy | Hits a robot in range that blocks. Does nothing otherwise. |
-| charged attack | more energy | An attack that does more damage and beats a plain attack. |
-| charged feint | more energy | A feint that does more damage and beats a plain feint. |
+| charged attack | more energy | An attack that does more damage, drains energy when it lands, and holds its ground against a plain attack. |
+| charged feint | more energy | A feint that does more damage, drains energy when it lands, and beats a plain feint. |
 | forward | free | One tile toward the opponent. |
 | back | free | One tile toward your own wall. |
 
@@ -50,18 +50,30 @@ Attacks and feints reach one tile: they only connect when the robots stand on ad
    | | vs attack | vs block | vs feint | vs idle or a move |
    |---|---|---|---|---|
    | **attack** | both are hit | stopped | the attack hits | the attack hits |
-   | **block** | stops it, free | both blocks fail | the feint hits, the block fails | the block fails |
+   | **block** | stops it, gains energy | both blocks fail | the feint hits, the block fails | the block fails |
    | **feint** | the feinter is hit | the feint hits | nothing | nothing |
 
-   A charged attack against a plain attack: only the plain attacker is hit. A charged feint against a plain
-   feint: the plain feinter is hit. Charged against charged is the same as plain against plain. A block
-   stops a charged attack like any other, and an attack beats a charged feint like any other.
+   A charged attack against a plain attack: both are hit, but the charged attacker holds its ground (see
+   step 4). A charged feint against a plain feint: only the plain feinter is hit. Charged against charged
+   is the same as plain against plain. A block stops a charged attack like any other, and an attack beats
+   a charged feint like any other.
 
-   A block **fails** when it stops no attack, and then costs energy (at most what the robot has left). Out
-   of range, attacks and feints miss (their cost is still paid) and a block fails.
-4. **Damage and knockback.** A robot that is hit loses HP and is pushed one tile back. With its own wall
-   directly behind it, it is not pushed, so its opponent is still in range next turn. Knockback comes after
-   movement: a robot that steps forward into range and is hit ends the turn where it started.
+   A block that stops an attack gains energy (`block_gain`, up to the maximum). A block **fails** when it
+   stops no attack, and then costs energy (at most what the robot has left). Out of range, attacks and
+   feints miss (their cost is still paid) and a block fails.
+
+   **Drain.** An action that succeeds can take energy from the opponent (`drain`, at most what it has
+   left): a charged attack or charged feint that lands drains the robot it hits, and a block that stops an
+   attack drains the attacker. A robot drained to 0 starts rebooting in step 5, so a reboot can be forced.
+4. **Damage, knockback and advance.** A robot that is hit loses HP and is pushed one tile back, unless its
+   own wall is directly behind it or it holds its ground (its charged attack met a plain attack). Then a
+   robot whose strike landed, and that was not pushed itself, **advances**: it steps one tile forward, onto
+   the tile the robot it pushed has just left, so the two are still in range next turn. When two attacks
+   of equal charge trade, both robots are pushed, neither advances, and they end the turn out of range; if
+   one of them has its wall behind it, only the other is pushed, and the one at the wall follows it. A
+   robot hit with its wall behind it is not pushed, so its opponent does not advance and the two stay in
+   range. Knockback comes after movement: a robot that steps forward into range and is hit ends the turn
+   where it started, and the striker follows it.
 5. **Energy again.** A robot whose energy is now 0 starts rebooting (it does not regain energy this turn).
    A robot whose reboot just ended comes back with `reboot_energy`. Every other robot regains energy, up to
    the maximum.

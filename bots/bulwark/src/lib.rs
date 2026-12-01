@@ -1,9 +1,11 @@
-//! Bulwark, the counter-blocker. Up close it blocks, which is free against an attack, and punishes
+//! Bulwark, the counter-blocker. Up close it blocks, which gains energy against an attack, and punishes
 //! everything else: it counts what the opponent does in range, and the more often that is a feint, a
-//! wait or a step, the more often Bulwark attacks instead of blocking (an attack beats all of those). A
-//! robot too poor to attack gets hit, a robot that blocks Bulwark's attack gets a feint, and a rebooting
-//! robot gets a charged attack. It steps in only when the opponent is not swinging at the tile in front of
-//! it, and when ahead on HP it lets the opponent come to it, unless its wall is close behind.
+//! wait or a step, the more often Bulwark attacks instead of blocking (an attack beats all of those). The
+//! energy its blocks bring in pays for charged strikes: with a full tank its attacks and feints are the
+//! charged ones. A robot too poor to attack gets hit, a robot that blocks Bulwark's attack gets a feint,
+//! and a rebooting robot gets a charged attack. It steps in only when the opponent is not swinging at the
+//! tile in front of it, and when ahead on HP it lets the opponent come to it, unless its wall is close
+//! behind.
 
 use ibc::{Action, Bot, Rules, State, O_REBOOTING, O_WAS_BLOCKED};
 
@@ -18,6 +20,10 @@ pub struct Bulwark {
     close: [u32; 2],
     /// Two tiles apart: the opponent's attacks, and everything else.
     near: [u32; 2],
+    /// In range and too poor to attack: the opponent's blocks, and everything else.
+    poor: [u32; 2],
+    /// Whether the opponent could pay for an attack on the turn being played.
+    armed: bool,
 }
 
 impl Bulwark {
@@ -37,7 +43,9 @@ impl Bulwark {
             Action::from_id(last.opponent_action),
             Some(Action::Attack | Action::ChargedAttack)
         );
+        let blocked = last.opponent_action == Action::Block as i32;
         match self.distance {
+            1 if !self.armed => tally(&mut self.poor, !blocked as usize),
             1 => tally(&mut self.close, !attacked as usize),
             2 => tally(&mut self.near, !attacked as usize),
             _ => {}
@@ -49,14 +57,23 @@ impl Bulwark {
         ibc::random_below(count + other + 2) < count + 1
     }
 
+    /// `charged` with a tank full enough to pay for it and still block, `plain` otherwise.
+    fn heavy(&self, state: &State, charged: Action, plain: Action) -> Action {
+        if state.me.energy >= self.rules.max_energy * 3 / 4 {
+            charged
+        } else {
+            plain
+        }
+    }
+
     /// Up close.
     fn close(&self, state: &State) -> Action {
         let (me, opp) = (&state.me, &state.opponent);
         let attack = self.cost(Action::Attack);
         if opp.reboot > 0 {
-            return if me.energy >= self.cost(Action::ChargedAttack) + attack {
+            return if me.energy > self.cost(Action::ChargedAttack) + attack {
                 Action::ChargedAttack
-            } else if me.energy >= attack {
+            } else if me.energy > attack {
                 Action::Attack
             } else {
                 Action::Back
@@ -72,13 +89,23 @@ impl Bulwark {
             };
         }
         // My attack was blocked: a robot that blocks loses to a feint.
-        if me.last_outcome & O_WAS_BLOCKED != 0 && me.energy >= self.cost(Action::Feint) {
-            return Action::Feint;
+        if me.last_outcome & O_WAS_BLOCKED != 0 && me.energy > self.cost(Action::Feint) {
+            return self.heavy(state, Action::ChargedFeint, Action::Feint);
         }
-        // It cannot afford an attack, so my block can only fail.
-        let armed = opp.energy >= attack;
-        if me.energy >= attack && (!armed || !Self::chance(self.close)) {
-            return Action::Attack;
+        // It cannot afford an attack, so my block can only fail: hit it, or feint if it blocks when poor.
+        // An empty tank would start a reboot, so an attack needs what a block that stops it drains too.
+        let safe = attack + self.rules.drain[Action::Block as usize];
+        if !self.armed {
+            return if me.energy <= safe {
+                Action::Idle
+            } else if Self::chance(self.poor) {
+                self.heavy(state, Action::ChargedFeint, Action::Feint)
+            } else {
+                self.heavy(state, Action::ChargedAttack, Action::Attack)
+            };
+        }
+        if me.energy > safe && !Self::chance(self.close) {
+            return self.heavy(state, Action::ChargedAttack, Action::Attack);
         }
         Action::Block
     }
@@ -91,12 +118,15 @@ impl Bot for Bulwark {
             distance: 0,
             close: [0; 2],
             near: [0; 2],
+            poor: [0; 2],
+            armed: true,
         }
     }
 
     fn turn(&mut self, state: &State) -> Action {
         self.observe();
         self.distance = state.distance();
+        self.armed = state.opponent.energy >= self.cost(Action::Attack);
         if state.in_range() {
             return self.close(state);
         }

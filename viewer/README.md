@@ -65,7 +65,7 @@ Each turn becomes a short run of phases (`timeline.ts`):
 - `startup`: the picked actions are announced, and robots step if they moved. Always present.
 - `hitstop`: a held freeze when the actions met and one beat the other or both connected (`trade`, `block`,
   `feint_break`, `counter`, `charged_win`).
-- `resolve`: damage and knockback land, the bars change.
+- `resolve`: damage, knockback and advance land, the bars change.
 - `recover`: the result stays up; longer after a K.O. or a reboot.
 
 Moves and idling are quick; a plain hit or a whiff is longer; a clash has a longer startup and the hit stop.

@@ -59,6 +59,7 @@ export interface RobotSummary {
   turns_rebooting: number;
   reboots: number;
   knocked_back: number;
+  advanced: number;
   moved: number;
   move_blocked: number;
   damage_dealt: number;
@@ -83,10 +84,13 @@ export interface Rules {
   reboot_turns: number;
   reboot_energy: number;
   block_fail_cost: number;
+  block_gain: number;
   /** Energy cost by action id. */
   cost: number[];
   /** Damage by action id. */
   damage: number[];
+  /** Energy the opponent loses when the action succeeds, by action id. */
+  drain: number[];
   fuel_per_turn: number;
   memory_bytes: number;
   stack_limit: number;

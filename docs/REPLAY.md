@@ -151,23 +151,24 @@ bytes, and a match of N turns has N + 1 frames (0 to N).
 | `last` | the turn just played, `null` in frame 0: `turn`, and per robot `actions` (the `A_*` id chosen), `outcomes` (the `O_*` flag set), `damage` (taken), `from` and `to` (tiles before and after) |
 
 Actions and outcomes are numbers; [The rules](#the-rules) gives their names in id and bit order. Example,
-frames 5 and 6 of `random` against `random`, seed 7:
+frames 5 and 6 of a match:
 
 ```json
 {"turn":5,"width":10,"finished":false,"winner":null,
- "robots":[{"pos":3,"hp":100,"energy":92,"reboot":0,"faulted":false},
+ "robots":[{"pos":3,"hp":100,"energy":90,"reboot":0,"faulted":false},
            {"pos":5,"hp":100,"energy":68,"reboot":0,"faulted":false}],
  "last":{"turn":4,"actions":[2,6],"outcomes":[512,4],"damage":[0,0],"from":[3,6],"to":[3,5]}}
 {"turn":6,"width":10,"finished":false,"winner":null,
- "robots":[{"pos":3,"hp":90,"energy":98,"reboot":0,"faulted":false},
-           {"pos":5,"hp":100,"energy":62,"reboot":0,"faulted":false}],
- "last":{"turn":5,"actions":[6,1],"outcomes":[1060,16],"damage":[10,0],"from":[3,5],"to":[3,5]}}
+ "robots":[{"pos":3,"hp":90,"energy":94,"reboot":0,"faulted":false},
+           {"pos":4,"hp":100,"energy":56,"reboot":0,"faulted":false}],
+ "last":{"turn":5,"actions":[6,1],"outcomes":[1060,8208],"damage":[10,0],"from":[3,5],"to":[3,4]}}
 ```
 
 In turn 4 robot 0 blocked with nothing coming (`512`, `block_failed`) and robot 1 stepped forward (`4`,
 `moved`). In turn 5 robot 0 stepped forward into range and robot 1 attacked: robot 0 is `moved`, `hit` and
-`knocked_back` (`4 + 32 + 1024`) and ends the turn on the tile it started from, robot 1 `landed` (`16`).
-(The dump prints each frame on one line; it is wrapped here.)
+`knocked_back` (`4 + 32 + 1024`) and ends the turn on the tile it started from, robot 1 `landed` and
+`advanced` onto the tile robot 0 left (`16 + 8192`). (The dump prints each frame on one line; it is wrapped
+here.)
 
 ## The game summary
 
@@ -182,7 +183,7 @@ happened to it. It is the `game` field of `summary.json` (next section) and what
 | `robots[i].actions` | per action name, the turns the robot chose it. A turn lost to a reboot counts as `idle`; an unaffordable action counts as the action chosen |
 | `robots[i].landed`, `hit`, `blocked`, `was_blocked`, `whiffed`, `block_failed`, `unaffordable` | the turns on which the outcome flag of that name was set ([ABI.md](ABI.md), "Outcome flags") |
 | `robots[i].turns_rebooting`, `reboots` | turns with `rebooting`, and turns with `reboot_start` |
-| `robots[i].knocked_back`, `moved`, `move_blocked` | the turns on which the outcome flag of that name was set |
+| `robots[i].knocked_back`, `advanced`, `moved`, `move_blocked` | the turns on which the outcome flag of that name was set |
 | `robots[i].damage_dealt`, `damage_taken` | damage the robot did to the other, and damage it took |
 
 The engine writes the fields in the order above; `summary.json` prints them sorted by name. A reader must
@@ -195,7 +196,7 @@ is the same and is left out):
                                  "charged_feint": 0, "forward": 10, "back": 0},
                      "landed": 10, "hit": 10, "blocked": 0, "was_blocked": 0, "whiffed": 0,
                      "block_failed": 0, "unaffordable": 0, "turns_rebooting": 0, "reboots": 0,
-                     "knocked_back": 10, "moved": 10, "move_blocked": 0,
+                     "knocked_back": 10, "advanced": 0, "moved": 10, "move_blocked": 0,
                      "damage_dealt": 100, "damage_taken": 100}, ...]}
 ```
 
@@ -206,19 +207,19 @@ viewer's engine build gives it for the rules a replay was played under.
 
 | Field | |
 |---|---|
-| `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`, `reboot_energy`, `block_fail_cost` | the numbers of `rules/duel.toml`, as the `Rules` record of [ABI.md](ABI.md) has them |
-| `cost`, `damage` | eight numbers each, indexed by action id |
+| `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`, `reboot_energy`, `block_fail_cost`, `block_gain` | the numbers of `rules/duel.toml`, as the `Rules` record of [ABI.md](ABI.md) has them |
+| `cost`, `damage`, `drain` | eight numbers each, indexed by action id |
 | `fuel_per_turn`, `memory_bytes`, `stack_limit` | the bot limits, before any language's multiplier |
 | `actions` | the action names, in id order |
 | `outcomes` | the outcome flag names, in bit order |
 
 ```json
-{"arena_width":10,"start_gap":2,"max_hp":100,"max_energy":100,"energy_regen":6,"max_turns":200,
- "reboot_turns":2,"reboot_energy":100,"block_fail_cost":14,"cost":[0,12,0,10,30,26,0,0],
- "damage":[0,10,0,8,18,15,0,0],"fuel_per_turn":2000000,"memory_bytes":16777216,"stack_limit":65536,
+{"arena_width":10,"start_gap":2,"max_hp":100,"max_energy":100,"energy_regen":4,"max_turns":200,
+ "reboot_turns":2,"reboot_energy":50,"block_fail_cost":14,"block_gain":14,"cost":[0,16,0,14,30,20,0,0],
+ "damage":[0,10,0,8,22,18,0,0],"drain":[0,0,14,0,20,20,0,0],"fuel_per_turn":20000,"memory_bytes":16777216,"stack_limit":65536,
  "actions":["idle","attack","block","feint","charged_attack","charged_feint","forward","back"],
  "outcomes":["rebooting","unaffordable","moved","move_blocked","landed","hit","blocked","was_blocked",
-             "whiffed","block_failed","knocked_back","reboot_start","ko"]}
+             "whiffed","block_failed","knocked_back","reboot_start","ko","advanced"]}
 ```
 
 The values in this example are those of one version of the ruleset; `rules/duel.toml` holds the current

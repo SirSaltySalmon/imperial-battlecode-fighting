@@ -33,7 +33,8 @@ export type OutcomeName =
   | "block_failed"
   | "knocked_back"
   | "reboot_start"
-  | "ko";
+  | "ko"
+  | "advanced";
 
 export interface Codes {
   action(id: number): ActionInfo;

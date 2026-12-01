@@ -40,7 +40,9 @@ pub fn list(dir: &Path) -> Vec<Entry> {
 }
 
 fn collect(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
-    let Ok(read) = std::fs::read_dir(dir) else { return };
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return;
+    };
     for path in read.flatten().map(|e| e.path()) {
         if path.is_dir() {
             if depth < MAX_DEPTH {
@@ -55,8 +57,12 @@ fn collect(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
 fn entry(dir: &Path, file: &Path) -> Option<Entry> {
     let replay = ibc_replay::Replay::decode(&std::fs::read(file).ok()?).ok()?;
     let header = replay.header;
-    let relative: Vec<String> =
-        file.strip_prefix(dir).ok()?.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    let relative: Vec<String> = file
+        .strip_prefix(dir)
+        .ok()?
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
     let [a, b] = header.bots;
     Some(Entry {
         path: relative.join("/"),
@@ -77,5 +83,7 @@ pub fn read(dir: &Path, relative: &Path) -> Option<Vec<u8>> {
     }
     // Resolving links and then checking the prefix keeps a symlink in the folder from leading outside it.
     let real = dir.join(relative).canonicalize().ok()?;
-    (real.starts_with(dir) && real.is_file()).then(|| std::fs::read(&real).ok()).flatten()
+    (real.starts_with(dir) && real.is_file())
+        .then(|| std::fs::read(&real).ok())
+        .flatten()
 }

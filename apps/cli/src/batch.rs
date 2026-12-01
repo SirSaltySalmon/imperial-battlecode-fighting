@@ -15,7 +15,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 pub fn default_jobs() -> usize {
-    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
 }
 
 /// Run `work` on every item from `rx` with `jobs` threads.
@@ -44,8 +46,14 @@ fn execute_guarded(job: &JobSpec) -> Result<crate::job::JobResult> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(job))) {
         Ok(r) => r,
         Err(p) => {
-            let msg = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned());
-            Err(anyhow!("internal error (panic): {}", msg.unwrap_or_else(|| "unknown".into())))
+            let msg = p
+                .downcast_ref::<&str>()
+                .map(|s| s.to_string())
+                .or_else(|| p.downcast_ref::<String>().cloned());
+            Err(anyhow!(
+                "internal error (panic): {}",
+                msg.unwrap_or_else(|| "unknown".into())
+            ))
         }
     }
 }
@@ -63,9 +71,16 @@ fn fields<'a>(f: &[&'a str]) -> Option<(&'a str, &'a str, Option<&'a str>, &'a s
 }
 
 pub fn run_manifest(manifest: &Path, jobs: usize) -> Result<()> {
-    let text = std::fs::read_to_string(manifest).with_context(|| format!("reading {}", manifest.display()))?;
+    let text = std::fs::read_to_string(manifest)
+        .with_context(|| format!("reading {}", manifest.display()))?;
     let base = manifest.parent().unwrap_or(Path::new("."));
-    let at = |p: &str| if Path::new(p).is_absolute() { PathBuf::from(p) } else { base.join(p) };
+    let at = |p: &str| {
+        if Path::new(p).is_absolute() {
+            PathBuf::from(p)
+        } else {
+            base.join(p)
+        }
+    };
 
     // Parse everything and build each bot directory once before any match starts.
     let mut bots: HashMap<PathBuf, BotInput> = HashMap::new();
@@ -77,15 +92,23 @@ pub fn run_manifest(manifest: &Path, jobs: usize) -> Result<()> {
         }
         let f: Vec<&str> = line.split_whitespace().collect();
         let Some((bot_a, bot_b, map, seed, out_dir)) = fields(&f) else {
-            bail!("{}:{}: expected `botA botB [map] seed outdir`, got {} fields", manifest.display(), i + 1, f.len());
+            bail!(
+                "{}:{}: expected `botA botB [map] seed outdir`, got {} fields",
+                manifest.display(),
+                i + 1,
+                f.len()
+            );
         };
-        let seed: u64 = seed.parse().map_err(|_| anyhow!("{}:{}: bad seed {seed:?}", manifest.display(), i + 1))?;
+        let seed: u64 = seed
+            .parse()
+            .map_err(|_| anyhow!("{}:{}: bad seed {seed:?}", manifest.display(), i + 1))?;
         let mut bot = |arg: &str| -> Result<BotInput> {
             let path = at(arg);
             if let Some(b) = bots.get(&path) {
                 return Ok(b.clone());
             }
-            let b = resolve_bot(&path).with_context(|| format!("{}:{}", manifest.display(), i + 1))?;
+            let b =
+                resolve_bot(&path).with_context(|| format!("{}:{}", manifest.display(), i + 1))?;
             bots.insert(path, b.clone());
             Ok(b)
         };
@@ -111,16 +134,29 @@ pub fn run_manifest(manifest: &Path, jobs: usize) -> Result<()> {
     let failed2 = failed.clone();
     pool(jobs, rx, move |(i, spec): (usize, JobSpec)| {
         let line = match execute_guarded(&spec) {
-            Ok(r) => format!("[{}/{total}] {}: {}", i + 1, spec.out_dir.display(), result_line(&r.summary)),
+            Ok(r) => format!(
+                "[{}/{total}] {}: {}",
+                i + 1,
+                spec.out_dir.display(),
+                result_line(&r.summary)
+            ),
             Err(e) => {
                 *failed2.lock().unwrap_or_else(|e| e.into_inner()) += 1;
-                format!("[{}/{total}] {}: FAILED: {e:#}", i + 1, spec.out_dir.display())
+                format!(
+                    "[{}/{total}] {}: FAILED: {e:#}",
+                    i + 1,
+                    spec.out_dir.display()
+                )
             }
         };
         println!("{line}");
     });
     let failed = *failed.lock().unwrap_or_else(|e| e.into_inner());
-    println!("{} matches, {failed} failed, {:.1}s", total, started.elapsed().as_secs_f64());
+    println!(
+        "{} matches, {failed} failed, {:.1}s",
+        total,
+        started.elapsed().as_secs_f64()
+    );
     if failed > 0 {
         bail!("{failed} of {total} matches failed");
     }
@@ -171,12 +207,17 @@ fn run_json_job(job: JsonJob) {
     let run = || -> Result<Value> {
         // Bot names end up in the replay header. Unless the job names them, derive the name from the module
         // content (not from its path), so the same job gives the same replay bytes on every machine.
-        let bot = |path: &Path, mult: Option<f64>, language: &Option<String>, name: &Option<String>| -> Result<BotInput> {
+        let bot = |path: &Path,
+                   mult: Option<f64>,
+                   language: &Option<String>,
+                   name: &Option<String>|
+         -> Result<BotInput> {
             let mut b = wasm_bot(path)?;
             b.name = match name {
                 Some(n) => n.clone(),
                 None => {
-                    let wasm = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+                    let wasm = std::fs::read(path)
+                        .with_context(|| format!("reading {}", path.display()))?;
                     ibc_replay::sha256_hex(&wasm)[..12].to_string()
                 }
             };
@@ -240,9 +281,14 @@ pub fn run_jsonl(jobs: usize) -> Result<()> {
                 }
                 Err(e) => {
                     // Not a job we can name reliably: report with whatever id the line carries.
-                    let id = serde_json::from_str::<Value>(&line).ok().map(|v| v["id"].clone()).unwrap_or(Value::Null);
+                    let id = serde_json::from_str::<Value>(&line)
+                        .ok()
+                        .map(|v| v["id"].clone())
+                        .unwrap_or(Value::Null);
                     eprintln!("stdin line {}: {e}", n + 1);
-                    emit(json!({"event": "failed", "id": id, "error": format!("invalid job: {e}")}));
+                    emit(
+                        json!({"event": "failed", "id": id, "error": format!("invalid job: {e}")}),
+                    );
                 }
             }
         }
@@ -258,8 +304,14 @@ mod tests {
 
     #[test]
     fn a_manifest_line_may_leave_out_the_map() {
-        assert_eq!(fields(&["a", "b", "m", "1", "o"]), Some(("a", "b", Some("m"), "1", "o")));
-        assert_eq!(fields(&["a", "b", "1", "o"]), Some(("a", "b", None, "1", "o")));
+        assert_eq!(
+            fields(&["a", "b", "m", "1", "o"]),
+            Some(("a", "b", Some("m"), "1", "o"))
+        );
+        assert_eq!(
+            fields(&["a", "b", "1", "o"]),
+            Some(("a", "b", None, "1", "o"))
+        );
         assert_eq!(fields(&["a", "b", "1"]), None);
         assert_eq!(fields(&["a", "b", "m", "1", "o", "x"]), None);
     }
@@ -267,7 +319,9 @@ mod tests {
     #[test]
     fn a_json_job_may_leave_out_the_map() {
         let job = |map: &str| {
-            let line = format!(r#"{{"id": 1, "bot_a": "a", "bot_b": "b", {map}"seed": 1, "out_dir": "o"}}"#);
+            let line = format!(
+                r#"{{"id": 1, "bot_a": "a", "bot_b": "b", {map}"seed": 1, "out_dir": "o"}}"#
+            );
             serde_json::from_str::<JsonJob>(&line).unwrap()
         };
         assert_eq!(job("").map, None);

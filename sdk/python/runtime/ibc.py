@@ -36,9 +36,10 @@ O_BLOCK_FAILED = 1 << 9
 O_KNOCKED_BACK = 1 << 10
 O_REBOOT_START = 1 << 11
 O_KO = 1 << 12
+O_ADVANCED = 1 << 13
 OUTCOME_NAMES = [
     "rebooting", "unaffordable", "moved", "move_blocked", "landed", "hit", "blocked",
-    "was_blocked", "whiffed", "block_failed", "knocked_back", "reboot_start", "ko",
+    "was_blocked", "whiffed", "block_failed", "knocked_back", "reboot_start", "ko", "advanced",
 ]
 
 
@@ -119,7 +120,8 @@ class TurnRecord:
 
 
 class Rules:
-    """Every number of the game, as rules/duel.toml sets it. `cost` and `damage` are indexed by action."""
+    """Every number of the game, as rules/duel.toml sets it. `cost`, `damage` and `drain` are indexed by
+    action."""
 
     def __init__(self, w):
         self.arena_width = w[0]
@@ -133,6 +135,10 @@ class Rules:
         self.block_fail_cost = w[8]         # energy a block costs when it stops no attack
         self.cost = list(w[9:17])
         self.damage = list(w[17:25])
+        self.block_gain = w[25]             # energy a block gains when it stops an attack
+        # Energy the opponent loses when the action succeeds: a strike that lands, a block that stops an
+        # attack. By action.
+        self.drain = list(w[26:34])
 
     def cost_of(self, action):
         return self.cost[action]

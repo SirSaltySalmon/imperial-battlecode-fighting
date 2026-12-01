@@ -67,7 +67,8 @@ Records are sequences of little-endian `i32`.
 - Damage is what each robot took. Positions are after the turn.
 
 **`Rules`**: `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`,
-`reboot_energy`, `block_fail_cost`, then `cost[8]` and `damage[8]`, indexed by action id.
+`reboot_energy`, `block_fail_cost`, then `cost[8]` and `damage[8]`, indexed by action id, then `block_gain`,
+then `drain[8]`, indexed by action id: the energy the opponent loses when the action succeeds.
 
 ## Outcome flags
 
@@ -81,13 +82,14 @@ An outcome is a set of bits: what happened to one robot in one turn.
 | 3 | `move_blocked` | tried to move and could not |
 | 4 | `landed` | did damage with its attack or feint |
 | 5 | `hit` | took damage |
-| 6 | `blocked` | stopped an attack with its block |
+| 6 | `blocked` | stopped an attack with its block, and gained energy |
 | 7 | `was_blocked` | had its attack stopped by a block |
 | 8 | `whiffed` | attacked or feinted and hit nothing |
 | 9 | `block_failed` | blocked no attack, and paid for it |
 | 10 | `knocked_back` | was pushed back a tile by a hit |
 | 11 | `reboot_start` | reached 0 energy and starts rebooting |
 | 12 | `ko` | reached 0 HP |
+| 13 | `advanced` | landed a strike and stepped forward onto the tile the robot it knocked back left |
 
 ## Fuel, memory and other limits
 

@@ -32,10 +32,7 @@ struct Exchange {
 Exchange exchange(Action mine, Action theirs, const ibc::Rules& rules) {
     int32_t give = ibc::damage(mine, rules), get = ibc::damage(theirs, rules);
     if (mine == Action::Back || theirs == Action::Back) return {}; // out of range after the step
-    if (is_strike(mine) && is_strike(theirs)) {
-        if (is_charged(mine) == is_charged(theirs)) return {give, get};
-        return is_charged(mine) ? Exchange{give, 0} : Exchange{0, get};
-    }
+    if (is_strike(mine) && is_strike(theirs)) return {give, get}; // charged or not, both are hit
     if (is_feint(mine) && is_feint(theirs)) {
         if (is_charged(mine) == is_charged(theirs)) return {};
         return is_charged(mine) ? Exchange{give, 0} : Exchange{0, get};
@@ -112,14 +109,16 @@ struct Counter {
         return seen[ibc::id(a)] + 20;
     }
 
-    // Expected HP swing of `mine` against the weighted mix, less the energy it spends (3 energy ~ 1 HP).
+    // Expected HP swing of `mine` against the weighted mix, less the energy it spends (3 energy ~ 1 HP). A
+    // block that stops an attack gains energy, so it spends a negative amount.
     int32_t value(Action mine, const int32_t (&weight)[ibc::ACTION_COUNT]) const {
         int32_t total = 0, sum = 0;
         for (Action theirs : ibc::ALL_ACTIONS) {
             int32_t w = weight[ibc::id(theirs)];
             Exchange e = exchange(mine, theirs, rules);
-            int32_t spent = mine == Action::Block ? (is_strike(theirs) ? 0 : rules.block_fail_cost)
-                                                  : ibc::cost(mine, rules);
+            int32_t spent = mine == Action::Block
+                                ? (is_strike(theirs) ? -rules.block_gain : rules.block_fail_cost)
+                                : ibc::cost(mine, rules);
             total += w * (3 * (e.dealt - e.taken) - spent);
             sum += w;
         }

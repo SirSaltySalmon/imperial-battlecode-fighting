@@ -75,14 +75,15 @@ bot that does not call it idles.
 
 **Attack.** Hits a robot in range unless it blocks.
 
-**Block.** Stops an attack. Free when it stops one; when it stops none it **fails** and costs
-`block_fail_cost` energy.
+**Block.** Stops an attack. When it stops one it gains `block_gain` energy, up to `max_energy`, and drains
+the attacker; when it stops none it **fails** and costs `block_fail_cost` energy.
 
 **Feint.** Hits a robot in range that blocks. Against anything else it does nothing.
 
-**Charged.** The stronger form of an attack or a feint: `charged_attack`, `charged_feint`. It costs more,
-does more damage, and beats the plain form of the same action. Against everything else it behaves as the
-plain form.
+**Charged.** The stronger form of an attack or a feint: `charged_attack`, `charged_feint`. It costs more and
+does more damage. A charged feint beats a plain feint: only the plain feinter is hit. A charged attack
+against a plain attack hits and is hit, but **holds its ground**: it is not knocked back, and it advances.
+Against everything else, a charged action behaves as the plain form.
 
 **Move.** Forward or back. Free. A move into a wall or onto the other robot does not happen
 (`move_blocked`).
@@ -98,21 +99,33 @@ other penalty (outcome `unaffordable`).
 flags"). A frame, a `TurnRecord` and `last_outcome` carry one per robot.
 
 **Hit.** A robot is hit when a strike lands on it: it loses HP (the damage of the strike, `damage[action]`)
-and is knocked back. The striker's outcome is `landed`, the target's `hit`.
+and is knocked back while the striker advances, with the exceptions below. The striker's outcome is
+`landed`, the target's `hit`.
 
-**Knockback.** A robot that is hit is pushed one tile back, unless its own wall is directly behind it
-(`knocked_back`). A robot against the wall stays in range.
+**Knockback.** A robot that is hit is pushed one tile back (`knocked_back`), unless its own wall is
+directly behind it or it holds its ground (its charged attack met a plain attack).
 
-**Blocked.** A block stopped an attack: `blocked` for the blocker, `was_blocked` for the attacker.
+**Advance.** A robot whose strike landed, and that was not knocked back itself, steps one tile forward onto
+the tile the robot it knocked back has just left (`advanced`), so the two stay in range. Nobody advances
+when the target was not knocked back (its wall was behind it), or when both robots were (two attacks of
+equal charge).
 
-**Whiff.** A strike that hit nothing (`whiffed`): any strike out of range, a feint against anything but a
-block (a charged feint also lands on a plain feint), or a plain strike that lost to the charged form of the
-same action. Its cost is still paid. **Whiff punishing** is making the
-opponent whiff (usually by stepping out of range) and striking while it has spent the energy.
+**Blocked.** A block stopped an attack: `blocked` for the blocker, which gains `block_gain` energy,
+`was_blocked` for the attacker, which is drained.
 
-**Clash.** Both robots strike in range on the same turn. Attack against attack (both plain or both charged)
-hits both; a charged strike against the plain form of the same action hits only the plain striker; an
-attack against a feint hits the feinter.
+**Drain.** The energy an action takes from the opponent when it succeeds (`drain[action]`): a strike when
+it lands, a block when it stops an attack. Only the charged strikes and the block drain anything. A drain
+takes at most what the robot has left; a robot drained to 0 starts rebooting like any other.
+
+**Whiff.** A strike that hit nothing (`whiffed`): any strike out of range, or a feint in range against
+anything but a block (a charged feint also lands on a plain feint). An attack in range never whiffs. Its
+cost is still paid. **Whiff punishing** is making the opponent whiff (usually by stepping out of range) and
+striking while it has spent the energy.
+
+**Clash.** Both robots strike in range on the same turn. Attack against attack hits both: of equal charge,
+both are knocked back; a charged attack against a plain one holds its ground and advances. A charged feint
+against a plain feint hits only the plain feinter, and two feints of equal charge do nothing. An attack
+against a feint hits the feinter.
 
 **Rebooting.** A robot whose energy reaches 0 at the end of a turn starts a reboot (`reboot_start`): it
 loses the next `reboot_turns` turns (`rebooting`), then has `reboot_energy`. It can be hit and knocked back

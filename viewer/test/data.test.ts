@@ -143,7 +143,7 @@ describe.skipIf(!wasm)("engine 0.1.0 on a recorded match", () => {
     const last = classify(replay.turns[replay.turns.length - 1], replay.codes);
     expect(last.ko).toBe(true);
     expect(replay.records[1].logs[0]).toMatchObject({ turn: 0 });
-    expect(replay.records[1].logs[0].text).toContain("gap");
+    expect(replay.records[1].logs[0].text).toContain("counter");
   });
 
   it("explains a file it rejects", async () => {

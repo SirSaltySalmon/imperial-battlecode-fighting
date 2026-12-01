@@ -39,7 +39,7 @@ __attribute__((import_module("wasi_snapshot_preview1"), import_name("random_get"
 int32_t ibc_sys_random_get(void* buf, uint32_t len);
 
 // Record sizes in i32 words: State, TurnRecord, Rules.
-enum { STATE_WORDS = 14, RECORD_WORDS = 9, RULES_WORDS = 9 + 8 + 8 };
+enum { STATE_WORDS = 14, RECORD_WORDS = 9, RULES_WORDS = 9 + 8 + 8 + 1 + 8 };
 enum { A_IDLE = 0, ACTION_COUNT = 8 };
 // What `play_turn` returns when `turn` returned None: act nothing more, so an `ibc.act` it made stands.
 enum { NO_ACTION = -1 };

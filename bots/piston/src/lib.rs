@@ -1,12 +1,14 @@
-//! Piston, the aggressor. It walks in and keeps hitting, switches to a feint when its attacks are being
-//! blocked, and throws a charged attack when it has energy to spare, since a charged attack also beats an
-//! opponent who swings back. A robot that steps back to make my attacks whiff gets chased: a step forward
-//! in the same turn keeps it in range, until its wall stops it. Two tiles apart, Piston waits out an
-//! opponent that swings at the tile in front of it, and swings itself at one that likes to step in. It
-//! watches its own energy: running dry means a reboot, free turns for the opponent, so when the tank is
-//! low it steps back and recharges instead of swinging.
+//! Piston, the aggressor. It walks in and keeps hitting: a hit pushes the opponent back and carries Piston
+//! forward, so the next swing is already in range. It switches to a feint when its attacks are being
+//! blocked, and throws a charged attack when it has energy to spare, since a charged attack does the most
+//! damage for its energy and wins the trade against an opponent who swings back. A robot that steps back
+//! to make my attacks whiff gets chased: a step forward in the same turn keeps it in range, until its wall
+//! stops it. Two tiles apart, Piston waits out an opponent that swings at the tile in front of it, and
+//! swings itself at one that likes to step in. It watches its own energy: running dry means a reboot, free
+//! turns for the opponent, so when the tank is low it steps back and recharges instead of swinging, or
+//! blocks an opponent that keeps swinging, which refills the tank.
 
-use ibc::{Action, Bot, Rules, State, O_REBOOTING, O_WAS_BLOCKED};
+use ibc::{Action, Bot, Rules, State, O_HIT, O_REBOOTING, O_WAS_BLOCKED};
 
 /// How many observations a count remembers before it starts forgetting the oldest.
 const MEMORY: u32 = 24;
@@ -19,6 +21,8 @@ pub struct Piston {
     distance: i32,
     /// In range: how often the opponent stepped back, and how often not.
     retreats: [u32; 2],
+    /// In range: how often the opponent blocked, and how often not.
+    blocks: [u32; 2],
     /// Two tiles apart: how often the opponent swung at the tile in front of it, stepped in, or neither.
     near: [u32; 3],
 }
@@ -44,7 +48,10 @@ impl Piston {
         }
         let action = Action::from_id(last.opponent_action);
         match self.distance {
-            1 => tally(&mut self.retreats, (action != Some(Action::Back)) as usize),
+            1 => {
+                tally(&mut self.retreats, (action != Some(Action::Back)) as usize);
+                tally(&mut self.blocks, (action != Some(Action::Block)) as usize);
+            }
             2 => {
                 let kind = match action {
                     Some(Action::Attack | Action::ChargedAttack) => 0,
@@ -78,8 +85,12 @@ impl Piston {
         }
     }
 
+    /// Whether Piston can pay for `action` and have energy left, also if a block stops it and drains
+    /// more: an empty tank starts a reboot.
     fn affordable(&self, state: &State, action: Action) -> bool {
-        action.cost(&self.rules) <= state.me.energy
+        let attack = matches!(action, Action::Attack | Action::ChargedAttack);
+        let blocked = attack as i32 * self.rules.drain[Action::Block as usize];
+        action.cost(&self.rules) + blocked < state.me.energy
     }
 
     /// The strike to throw when the robots are adjacent.
@@ -98,15 +109,19 @@ impl Piston {
             return Action::Feint;
         }
         let roll = ibc::random_below(100);
-        // Rich enough: a charged attack beats a plain attack and anything that is not a block.
+        // Rich enough: a charged attack does more for its energy, and against a plain attack it is hit
+        // but not pushed back.
         let spare = state.me.energy - self.low() >= self.rules.cost[Action::ChargedAttack as usize];
-        if spare && roll < 35 && self.affordable(state, Action::ChargedAttack) {
+        if spare && roll < 60 {
             return Action::ChargedAttack;
         }
-        if roll < 85 || !self.affordable(state, Action::Feint) {
-            Action::Attack
-        } else {
+        // A feint only beats a block: throw one as often as the opponent has blocked.
+        let [blocks, others] = self.blocks;
+        if ibc::random_below(blocks + others + 4) < blocks && self.affordable(state, Action::Feint)
+        {
             Action::Feint
+        } else {
+            Action::Attack
         }
     }
 
@@ -126,6 +141,7 @@ impl Bot for Piston {
             recharging: false,
             distance: 0,
             retreats: [0; 2],
+            blocks: [0; 2],
             near: [0; 3],
         }
     }
@@ -148,11 +164,14 @@ impl Bot for Piston {
             };
         }
         if self.recharging {
-            // Out of reach, idling recharges safely. In reach, step away while there is room. At the
-            // wall, a block is free against an attack, but a failed one could empty the tank.
+            // Out of reach, idling recharges safely. In reach, a block refills the tank if the opponent
+            // swings, as one that just hit me will, but a failed one could empty it. Otherwise step away
+            // while there is room.
             let can_block = state.me.energy > self.rules.block_fail_cost;
+            let pressed = state.me.last_outcome & O_HIT != 0;
             return match (adjacent, state.room_behind(&self.rules) > 0) {
                 (false, _) if state.distance() >= 3 => Action::Idle,
+                (true, _) if can_block && pressed => Action::Block,
                 (false, _) | (true, true) => Action::Back,
                 (true, false) if can_block => Action::Block,
                 (true, false) => Action::Idle,

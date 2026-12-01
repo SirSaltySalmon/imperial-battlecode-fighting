@@ -7,8 +7,10 @@
 //! - Count recent turns more than old ones: many opponents change plans during a match.
 //! - Count what the opponent does after each of your actions, not overall: habits are often replies.
 //! - Weigh energy: a charged attack that wins now may leave you unable to answer next turn.
-//! - Keep room behind you (`state.room_behind(&self.rules)`): against your wall a hit does not push you
-//!   out of range, so the opponent can hit again, and `Back` does nothing.
+//! - Count the energy a block gains when it stops an attack (`rules.block_gain`), not only damage, and
+//!   the energy a charged strike or a block takes from the other robot (`rules.drain`).
+//! - Keep room behind you (`state.room_behind(&self.rules)`): against your wall `Back` does nothing, so you
+//!   cannot step out of range.
 
 use ibc::{Action, Bot, Rules, State, ACTION_COUNT};
 
@@ -28,7 +30,7 @@ const OPTIONS: [Action; 6] = [
 fn hits(mine: Action, theirs: Action) -> bool {
     use Action::*;
     match mine {
-        Attack => !matches!(theirs, Block | ChargedAttack | Back),
+        Attack => !matches!(theirs, Block | Back),
         ChargedAttack => !matches!(theirs, Block | Back),
         Feint => theirs == Block,
         ChargedFeint => matches!(theirs, Block | Feint),

@@ -9,8 +9,8 @@ mod embedded;
 mod game;
 mod init;
 mod job;
-mod remote;
 mod new;
+mod remote;
 mod replay_view;
 mod toolchain;
 mod update;
@@ -26,7 +26,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
-#[command(name = "ibc", about = "Imperial Battlecode: build bots, run matches, inspect replays", disable_version_flag = true)]
+#[command(
+    name = "ibc",
+    about = "Imperial Battlecode: build bots, run matches, inspect replays",
+    disable_version_flag = true
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -166,11 +170,18 @@ fn replay(command: ReplayCommand) -> Result<()> {
     match command {
         ReplayCommand::Verify { file } => {
             let r = load_replay(&file)?;
-            ibc_replay::verify::<TheGame>(&r).map_err(|e| anyhow!("{}: verification FAILED: {e}", file.display()))?;
+            ibc_replay::verify::<TheGame>(&r)
+                .map_err(|e| anyhow!("{}: verification FAILED: {e}", file.display()))?;
             let res = &r.header.result;
-            println!("ok: {} ticks, score {}-{}, every state hash matches", res.ticks, res.score[0], res.score[1]);
+            println!(
+                "ok: {} ticks, score {}-{}, every state hash matches",
+                res.ticks, res.score[0], res.score[1]
+            );
             for t in (0..2).filter(|&t| r.header.redacted[t]) {
-                println!("(team {} is redacted: its memory was not checked)", ["A", "B"][t]);
+                println!(
+                    "(team {} is redacted: its memory was not checked)",
+                    ["A", "B"][t]
+                );
             }
         }
         ReplayCommand::Dump { file } => {
@@ -197,7 +208,11 @@ fn replay(command: ReplayCommand) -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&r.header)?);
         }
         ReplayCommand::Download(args) => remote::replay_download(args)?,
-        ReplayCommand::Redact { input, output, keep } => replay_view::redact(&input, &output, keep)?,
+        ReplayCommand::Redact {
+            input,
+            output,
+            keep,
+        } => replay_view::redact(&input, &output, keep)?,
         ReplayCommand::Records { file } => replay_view::records(&file)?,
     }
     Ok(())
@@ -234,24 +249,47 @@ fn version(json: bool) {
 
 fn run(cli: Cli) -> Result<()> {
     match cli.command {
-        Command::Build { bot_dir, release: _, debug } => {
+        Command::Build {
+            bot_dir,
+            release: _,
+            debug,
+        } => {
             let built = build::build_bot(&bot_dir, !debug)?;
             println!("{}", built.wasm_path.display());
             println!("sha256 {}", built.sha256);
             println!("language {}", built.language.name());
         }
-        Command::Run { bot_a, bot_b, map, seed, out, frames, max_ticks, fuel_mult_a, fuel_mult_b } => {
+        Command::Run {
+            bot_a,
+            bot_b,
+            map,
+            seed,
+            out,
+            frames,
+            max_ticks,
+            fuel_mult_a,
+            fuel_mult_b,
+        } => {
             let (bot_b, map) = workspace::run_defaults(bot_b, map)?;
             if map.is_none() {
                 // A game played on a map refuses the match before any bot is built.
-                TheGame::scenario_hash("")
-                    .map_err(|e| anyhow!("{e} (give --map, or set `[run] map` in the workspace's ibc.toml)"))?;
+                TheGame::scenario_hash("").map_err(|e| {
+                    anyhow!("{e} (give --map, or set `[run] map` in the workspace's ibc.toml)")
+                })?;
             }
             let mut a = job::resolve_bot(&bot_a)?;
             let mut b = job::resolve_bot(&bot_b)?;
             a.fuel_override = fuel_mult_a;
             b.fuel_override = fuel_mult_b;
-            let spec = job::JobSpec { bot_a: a, bot_b: b, map, seed, out_dir: out, max_ticks, frames };
+            let spec = job::JobSpec {
+                bot_a: a,
+                bot_b: b,
+                map,
+                seed,
+                out_dir: out,
+                max_ticks,
+                frames,
+            };
             let r = job::execute(&spec)?;
             println!(
                 "{} | seed {} | replay {} sha256 {}",
@@ -261,7 +299,11 @@ fn run(cli: Cli) -> Result<()> {
                 r.summary.replay_sha256
             );
         }
-        Command::RunBatch { manifest, jsonl, jobs } => {
+        Command::RunBatch {
+            manifest,
+            jsonl,
+            jobs,
+        } => {
             let jobs = jobs.unwrap_or_else(batch::default_jobs).max(1);
             match (jsonl, manifest) {
                 (true, _) => batch::run_jsonl(jobs)?,
@@ -271,10 +313,12 @@ fn run(cli: Cli) -> Result<()> {
         }
         Command::Replay { command } => replay(command)?,
         Command::Version { json } => version(json),
-        Command::Toolchain { command: ToolchainCommand::Install { force, archive } } => {
-            toolchain::install(force, archive.as_deref())?
-        }
-        Command::Toolchain { command: ToolchainCommand::Status } => toolchain::status()?,
+        Command::Toolchain {
+            command: ToolchainCommand::Install { force, archive },
+        } => toolchain::install(force, archive.as_deref())?,
+        Command::Toolchain {
+            command: ToolchainCommand::Status,
+        } => toolchain::status()?,
         Command::View { args } => view::run(args)?,
         Command::Admin(args) => admin::run(args)?,
         Command::Remote(command) => remote::run(command)?,
@@ -287,7 +331,12 @@ fn run(cli: Cli) -> Result<()> {
 }
 
 fn main() {
-    update::check_before(std::env::args_os().nth(1).as_deref().and_then(|a| a.to_str()));
+    update::check_before(
+        std::env::args_os()
+            .nth(1)
+            .as_deref()
+            .and_then(|a| a.to_str()),
+    );
     if let Err(e) = run(Cli::parse()) {
         eprintln!("error: {e:#}");
         std::process::exit(1);

@@ -1,6 +1,9 @@
 //! The league: every ordered pair of a pool of bots, so each pair plays from both sides, over a range of
 //! seeds, and the tables that summarise it.
 
+use ibc_engine::abi::{
+    ACTION_COUNT, A_ATTACK, A_BLOCK, A_CHARGED_ATTACK, A_CHARGED_FEINT, A_FEINT,
+};
 use ibc_engine::Ruleset;
 use ibc_sim::run_named;
 use std::fmt::Write;
@@ -27,6 +30,9 @@ pub struct Game {
     pub winner: Option<i32>,
     pub turns: u32,
     pub end: End,
+    /// Of the left and the right robot: how often it chose each action, and how often it rebooted.
+    pub actions: [[u32; ACTION_COUNT]; 2],
+    pub reboots: [u32; 2],
 }
 
 fn end_of(summary: &str) -> Result<End, String> {
@@ -56,6 +62,8 @@ pub fn play(rules: &Ruleset, pool: &[&str], seeds: u64) -> Result<Vec<Game>, Str
                     winner: r.winner,
                     turns: r.turns,
                     end: end_of(&r.summary_json)?,
+                    actions: r.actions,
+                    reboots: r.reboots,
                 });
             }
         }
@@ -139,9 +147,65 @@ pub fn report(pool: &[&str], seeds: u64, games: &[Game]) -> String {
         "% of the pair's matches that ended by KO",
         |i, j| pct(kos[i][j] as f64 / pairs[i][j].games().max(1) as f64),
     );
+    play_table(&mut out, pool, games);
     endings(&mut out, games);
     sides(&mut out, games);
     out
+}
+
+/// How each bot played: reboots per match, and what it chose in every 100 turns.
+fn play_table(out: &mut String, pool: &[&str], games: &[Game]) {
+    let _ = writeln!(
+        out,
+        "{:<10} {:>14} {:>9} {:>9} {:>9} {:>9} {:>9}",
+        "", "reboots/match", "attack", "feint", "ch.attack", "ch.feint", "block"
+    );
+    let shown = [
+        A_ATTACK,
+        A_FEINT,
+        A_CHARGED_ATTACK,
+        A_CHARGED_FEINT,
+        A_BLOCK,
+    ];
+    let mut all = (0u64, 0u64, 0u64, [0u64; ACTION_COUNT]);
+    for (i, name) in pool.iter().chain(&["all"]).enumerate() {
+        let (mut matches, mut turns, mut reboots) = (0u64, 0u64, 0u64);
+        let mut actions = [0u64; ACTION_COUNT];
+        for g in games {
+            for side in 0..2 {
+                if [g.left, g.right][side] != i {
+                    continue;
+                }
+                matches += 1;
+                turns += g.turns as u64;
+                reboots += g.reboots[side] as u64;
+                for (sum, n) in actions.iter_mut().zip(g.actions[side]) {
+                    *sum += n as u64;
+                }
+            }
+        }
+        if i == pool.len() {
+            (matches, turns, reboots, actions) = all;
+        } else {
+            all.0 += matches;
+            all.1 += turns;
+            all.2 += reboots;
+            for (sum, n) in all.3.iter_mut().zip(actions) {
+                *sum += n;
+            }
+        }
+        let _ = write!(
+            out,
+            "{name:<10} {:>14.2}",
+            reboots as f64 / matches.max(1) as f64
+        );
+        for a in shown {
+            let share = 100.0 * actions[a as usize] as f64 / turns.max(1) as f64;
+            let _ = write!(out, " {share:>9.1}");
+        }
+        let _ = writeln!(out);
+    }
+    let _ = writeln!(out);
 }
 
 fn bots_table(out: &mut String, pool: &[&str], pairs: &[Vec<Record>]) {

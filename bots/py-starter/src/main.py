@@ -43,14 +43,18 @@ def turn(state):
         return ibc.IDLE
     if not state.in_range():
         return ibc.FORWARD
-    # Low on energy: block, which is free whenever an attack comes, and let energy come back.
+    # Low on energy: block, which gains energy when an attack comes, or idle, and let energy come back. A
+    # block that stops nothing costs block_fail_cost, and 0 energy starts a reboot, so only block above it.
     if state.me.energy <= rules.cost_of(ibc.CHARGED_ATTACK):
-        return ibc.BLOCK if ibc.random_below(2) == 0 else ibc.IDLE
+        if state.me.energy > rules.block_fail_cost and ibc.random_below(2) == 0:
+            return ibc.BLOCK
+        return ibc.IDLE
     predicted = favourite()
     choice = ibc.ATTACK if predicted is None else COUNTER[predicted]
     # One turn in four, something else, so the opponent cannot simply counter the counter.
     if ibc.random_below(4) == 0:
         choice = [ibc.ATTACK, ibc.BLOCK, ibc.FEINT][ibc.random_below(3)]
-    if rules.cost_of(choice) > state.me.energy:
-        return ibc.BLOCK
+    # Never spend down to 0.
+    if rules.cost_of(choice) >= state.me.energy:
+        return ibc.IDLE
     return choice

@@ -4,9 +4,9 @@
 
 use crate::{Match, Ruleset, Turn};
 use ibc_abi::{
-    ACTION_COUNT, ACTION_NAMES, OUTCOME_NAMES, O_BLOCKED, O_BLOCK_FAILED, O_HIT, O_KNOCKED_BACK,
-    O_LANDED, O_MOVED, O_MOVE_BLOCKED, O_REBOOTING, O_REBOOT_START, O_UNAFFORDABLE, O_WAS_BLOCKED,
-    O_WHIFFED,
+    ACTION_COUNT, ACTION_NAMES, OUTCOME_NAMES, O_ADVANCED, O_BLOCKED, O_BLOCK_FAILED, O_HIT,
+    O_KNOCKED_BACK, O_LANDED, O_MOVED, O_MOVE_BLOCKED, O_REBOOTING, O_REBOOT_START, O_UNAFFORDABLE,
+    O_WAS_BLOCKED, O_WHIFFED,
 };
 use std::fmt::Display;
 
@@ -90,7 +90,7 @@ fn end(m: &Match) -> &'static str {
 ///             "damage_taken":66}, ...]}
 /// ```
 pub fn summary(m: &Match) -> String {
-    const COUNTED: [(&str, i32); 12] = [
+    const COUNTED: [(&str, i32); 13] = [
         ("landed", O_LANDED),
         ("hit", O_HIT),
         ("blocked", O_BLOCKED),
@@ -101,6 +101,7 @@ pub fn summary(m: &Match) -> String {
         ("turns_rebooting", O_REBOOTING),
         ("reboots", O_REBOOT_START),
         ("knocked_back", O_KNOCKED_BACK),
+        ("advanced", O_ADVANCED),
         ("moved", O_MOVED),
         ("move_blocked", O_MOVE_BLOCKED),
     ];
@@ -149,8 +150,8 @@ pub fn rules(rules: &Ruleset) -> String {
     let g = &rules.game;
     format!(
         "{{\"arena_width\":{},\"start_gap\":{},\"max_hp\":{},\"max_energy\":{},\"energy_regen\":{},\
-         \"max_turns\":{},\"reboot_turns\":{},\"reboot_energy\":{},\"block_fail_cost\":{},\"cost\":{},\
-         \"damage\":{},\"fuel_per_turn\":{},\"memory_bytes\":{},\"stack_limit\":{},\"actions\":{},\
+         \"max_turns\":{},\"reboot_turns\":{},\"reboot_energy\":{},\"block_fail_cost\":{},\"block_gain\":{},\
+         \"cost\":{},\"damage\":{},\"drain\":{},\"fuel_per_turn\":{},\"memory_bytes\":{},\"stack_limit\":{},\"actions\":{},\
          \"outcomes\":{}}}",
         g.arena_width,
         g.start_gap,
@@ -161,8 +162,10 @@ pub fn rules(rules: &Ruleset) -> String {
         g.reboot_turns,
         g.reboot_energy,
         g.block_fail_cost,
+        g.block_gain,
         list(g.cost),
         list(g.damage),
+        list(g.drain),
         rules.fuel_per_turn,
         rules.memory_bytes,
         rules.stack_limit,
