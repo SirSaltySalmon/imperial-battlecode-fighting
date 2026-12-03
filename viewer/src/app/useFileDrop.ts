@@ -1,10 +1,12 @@
-// Dropping a file anywhere on the page. Returns whether a drag is over the page, for the overlay.
+// Dropping a file anywhere on the page. Returns whether a drag is over the page, for the overlay. Off when
+// `enabled` is false (live mode, where the framing page chooses the replay).
 
 import { useEffect, useState } from "react";
 
-export function useFileDrop(onFile: (file: File) => void): boolean {
+export function useFileDrop(onFile: (file: File) => void, enabled = true): boolean {
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
+    if (!enabled) return;
     // dragenter and dragleave fire for every element crossed; the drag is over the page while the count is
     // above zero.
     let depth = 0;
@@ -39,6 +41,6 @@ export function useFileDrop(onFile: (file: File) => void): boolean {
     return () => {
       for (const [name, fn] of events) window.removeEventListener(name, fn as EventListener);
     };
-  }, [onFile]);
+  }, [onFile, enabled]);
   return dragging;
 }

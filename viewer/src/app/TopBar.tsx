@@ -1,4 +1,5 @@
-// The bar over the page: what is open, the replay folder menu, and the file picker.
+// The bar over the page: what is open, the replay folder menu, and the file picker. In live mode the page
+// that frames the viewer chooses the replay, so the menu and the picker are not there.
 
 import { useRef } from "react";
 import { entryLabel, type LibraryEntry } from "../data/library";
@@ -12,17 +13,19 @@ interface Props {
   current: number;
   onPick(entry: LibraryEntry): void;
   onFile(file: File): void;
+  live: boolean;
 }
 
-export function TopBar({ title, source, library, current, onPick, onFile }: Props) {
+export function TopBar({ title, source, library, current, onPick, onFile, live }: Props) {
   const file = useRef<HTMLInputElement>(null);
   return (
     <header className="top">
       <span className="brand">Duel replay</span>
       <span className="title">{title}</span>
-      {source && <span className="muted">{source}</span>}
+      {source && !live && <span className="muted source">{source}</span>}
+      {live && <span className="live-tag">Live</span>}
       <span className="spacer" />
-      {library.length > 0 && (
+      {!live && library.length > 0 && (
         <select
           className="library"
           value={current}
@@ -40,18 +43,22 @@ export function TopBar({ title, source, library, current, onPick, onFile }: Prop
           ))}
         </select>
       )}
-      <button onClick={() => file.current?.click()}>Open replay</button>
-      <input
-        ref={file}
-        type="file"
-        accept=".ibcr"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onFile(f);
-          e.target.value = "";
-        }}
-      />
+      {!live && (
+        <>
+          <button onClick={() => file.current?.click()}>Open replay</button>
+          <input
+            ref={file}
+            type="file"
+            accept=".ibcr"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onFile(f);
+              e.target.value = "";
+            }}
+          />
+        </>
+      )}
     </header>
   );
 }

@@ -1,22 +1,26 @@
 // Every turn as a row: both actions, both outcomes by name, damage taken, and the kind of exchange. The
-// row of the current turn is highlighted and kept in view; clicking a row goes to that turn.
+// row of the current turn is highlighted and kept in view; clicking a row goes to that turn. Only the first
+// `shown` turns have a row: in live mode, the turns watched so far.
 
 import { memo, useEffect, useRef } from "react";
 import type { Replay } from "../data/replay";
 import { KIND_LABELS, type TurnClass } from "../timeline/classify";
+import { SideName } from "./SideName";
 
 interface Props {
   replay: Replay;
   classes: TurnClass[];
   turn: number;
+  /** Rows to show, from turn 0. */
+  shown: number;
   onPick(turn: number): void;
 }
 
-const Rows = memo(function Rows({ replay, classes, onPick }: Omit<Props, "turn">) {
+const Rows = memo(function Rows({ replay, classes, shown, onPick }: Omit<Props, "turn">) {
   const { codes } = replay;
   return (
     <>
-      {replay.turns.map((t, i) => (
+      {replay.turns.slice(0, shown).map((t, i) => (
         <tr key={i} data-turn={i} onClick={() => onPick(i)} className={`kind-${classes[i].kind}`}>
           <td>{t.turn}</td>
           {([0, 1] as const).map((side) => (
@@ -40,21 +44,23 @@ const Rows = memo(function Rows({ replay, classes, onPick }: Omit<Props, "turn">
   );
 });
 
-export function TurnLog({ replay, classes, turn, onPick }: Props) {
+export function TurnLog({ replay, classes, turn, shown, onPick }: Props) {
   const body = useRef<HTMLTableSectionElement>(null);
   useEffect(() => {
     const rows = body.current;
     if (!rows) return;
     rows.querySelector(".current")?.classList.remove("current");
-    const row = rows.querySelector<HTMLElement>(`tr[data-turn="${turn}"]`);
+    // A turn still being played has no row yet: keep the newest row in view instead.
+    const current = rows.querySelector<HTMLElement>(`tr[data-turn="${turn}"]`);
+    current?.classList.add("current");
+    const row = current ?? (rows.lastElementChild as HTMLElement | null);
     if (!row) return;
-    row.classList.add("current");
     const box = rows.closest(".scroll");
     if (box) {
       const top = row.offsetTop - box.clientHeight / 2;
       box.scrollTop = Math.max(0, top);
     }
-  }, [turn]);
+  }, [turn, shown]);
   return (
     <section className="panel turnlog">
       <h2>Turns</h2>
@@ -62,14 +68,18 @@ export function TurnLog({ replay, classes, turn, onPick }: Props) {
         <table>
           <thead>
             <tr>
-              <th>turn</th>
-              <th>{replay.names[0]} (0)</th>
-              <th>{replay.names[1]} (1)</th>
-              <th>exchange</th>
+              <th>Turn</th>
+              <th>
+                <SideName name={replay.names[0]} side={0} />
+              </th>
+              <th>
+                <SideName name={replay.names[1]} side={1} />
+              </th>
+              <th>Exchange</th>
             </tr>
           </thead>
           <tbody ref={body}>
-            <Rows replay={replay} classes={classes} onPick={onPick} />
+            <Rows replay={replay} classes={classes} shown={shown} onPick={onPick} />
           </tbody>
         </table>
       </div>
