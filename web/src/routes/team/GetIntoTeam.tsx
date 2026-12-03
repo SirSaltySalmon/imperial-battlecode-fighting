@@ -2,10 +2,10 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import type { TeamRef } from "@/lib/api";
 import { useApi, useSession } from "@/lib/app-context";
+import { useServerConfig } from "@/lib/queries";
 import { Button, Field, Input, Page, Panel } from "@/ui";
-import { createErrorText, joinErrorText, normaliseJoinCode, TEAM_MAX, TEAMS_PER_ACCOUNT, teamNameProblem } from "./logic";
+import { createErrorText, joinErrorText, normaliseJoinCode, TEAMS_PER_ACCOUNT, teamNameProblem } from "./logic";
 import type { Arrival } from "./TeamView";
 
 export function GetIntoTeam({ onArrived }: { onArrived: (a: Arrival) => void }) {
@@ -71,10 +71,11 @@ function CreateTeam({ onCreated }: { onCreated: (teamId: string) => void }) {
 function JoinTeam({ onJoined }: { onJoined: (teamId: string) => void }) {
   const api = useApi();
   const { refresh } = useSession();
+  const max = useServerConfig().data?.team_max;
   const [code, setCode] = useState("");
   const [tried, setTried] = useState(false);
   const join = useMutation({
-    mutationFn: (c: string) => api.request<{ team: TeamRef }>("POST", "teams/join", { json: { join_code: c } }),
+    mutationFn: (c: string) => api.joinTeam(c),
     onSuccess: async (r) => {
       onJoined(r.team.id);
       await refresh();
@@ -90,7 +91,7 @@ function JoinTeam({ onJoined }: { onJoined: (teamId: string) => void }) {
   return (
     <Panel title="Join a team" description="A member of the team finds its join code on their team page.">
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <Field label="Join code" hint={`The 10-character code a teammate sent. A team holds ${TEAM_MAX} members at most.`} error={error}>
+        <Field label="Join code" hint={`The 10-character code a teammate sent.${max ? ` A team holds ${max} members at most.` : ""}`} error={error}>
           {(c) => (
             <Input
               {...c}

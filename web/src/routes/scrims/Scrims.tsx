@@ -1,5 +1,6 @@
 // `/scrims`: play an unranked series against another team. The request form first, then the team's recent
-// scrims. A rematch is in the URL (`?opponent=<team id>&name=<team name>&rematch=<series>`), so Back undoes it.
+// scrims. The opponent to start with is in the URL (`?opponent=<team id>`, as a team's profile links here), and
+// so is a rematch (`&name=<team name>&rematch=<series>`), so Back undoes it.
 
 import { useRef } from "react";
 import { useSearchParams } from "react-router";

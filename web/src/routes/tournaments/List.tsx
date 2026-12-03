@@ -1,25 +1,22 @@
 // `/tournaments`: every tournament, running first, then upcoming, then finished with its champion.
 
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
 import { Fragment } from "react";
 import { Link } from "react-router";
 import type { TournamentSummary } from "@/lib/api";
 import { useApi, useSession } from "@/lib/app-context";
 import { formatTime, shortId } from "@/lib/format";
-import { keys, useLadder } from "@/lib/queries";
+import { keys, useLadder, useTournaments } from "@/lib/queries";
 import { Button, EmptyState, ErrorNotice, Page, Panel, SkeletonRows, TD, TH, TR, Table, Tag, TeamLink, Time } from "@/ui";
 import { untilText, bestOfText, championName, formatText, GROUP_TITLES, groupTournaments, progressText, statusText, statusTone, whenOf } from "./text";
 
 const COLUMNS = 6;
 
 export function Component() {
-  const api = useApi();
-  // The shared list query, polled while something is happening so a row changes group when its tournament does.
-  const list = useQuery({
-    queryKey: keys.tournaments,
-    queryFn: () => api.tournaments(),
-    refetchInterval: (q) => (q.state.data?.tournaments.some((t) => t.status === "running" || t.status === "locked") ? 15_000 : 60_000),
+  // Polled while something is happening, so a row changes group when its tournament does.
+  const list = useTournaments({
+    refetchInterval: (l) => (l?.tournaments.some((t) => t.status === "running" || t.status === "locked") ? 15_000 : 60_000),
   });
   const { session } = useSession();
   return (

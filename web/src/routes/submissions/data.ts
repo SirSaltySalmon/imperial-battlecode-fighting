@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Language } from "@/lib/api";
 import { useApi } from "@/lib/app-context";
 import { keys } from "@/lib/queries";
-import { isValidating, type Version } from "./model";
+import { isValidating } from "./model";
 
 export const versionsKey = ["submissions", "versions"] as const;
 
@@ -13,7 +13,7 @@ export function useVersions() {
   const api = useApi();
   return useQuery({
     queryKey: versionsKey,
-    queryFn: async () => (await api.submissions()) as Version[],
+    queryFn: () => api.submissions(),
     refetchInterval: (q) => (isValidating(q.state.data) ? 2000 : false),
   });
 }

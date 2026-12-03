@@ -1,6 +1,6 @@
 // The watch page's bookkeeping, kept pure: which games of a sealed series have finished playing on screen,
-// the score those games alone add up to (by team, since sides swap between games), the viewer's messages, and
-// the copy of the show's progress that survives a reload.
+// the score those games alone add up to (by team, since sides swap between games), and the copy of the show's
+// progress that survives a reload.
 
 import type { Match } from "@/lib/api";
 
@@ -19,37 +19,6 @@ export function scoreByTeam(games: readonly Pick<Match, "match_id" | "outcome" |
     }
   }
   return score;
-}
-
-// ---- the viewer's messages ----
-
-export type ViewerMessageType = "ready" | "ended" | "error";
-
-export interface ViewerMessage {
-  type: ViewerMessageType;
-  replay: string;
-  message?: string;
-}
-
-/** The parts of a `MessageEvent` the check reads. */
-export interface MessageLike {
-  origin: string;
-  source: unknown;
-  data: unknown;
-}
-
-/**
- * The viewer's message about the replay this page framed, or `null` for anything else: another origin,
- * another window, another sender on the same window, or another replay (a game the page has moved on from).
- */
-export function acceptViewerMessage(e: MessageLike, expect: { origin: string; source: unknown; replay: string }): ViewerMessage | null {
-  if (e.origin !== expect.origin || e.source === null || e.source !== expect.source) return null;
-  const d = e.data;
-  if (!d || typeof d !== "object") return null;
-  const m = d as Record<string, unknown>;
-  if (m.source !== "ibc-viewer" || m.replay !== expect.replay) return null;
-  if (m.type !== "ready" && m.type !== "ended" && m.type !== "error") return null;
-  return { type: m.type, replay: m.replay, message: typeof m.message === "string" ? m.message : undefined };
 }
 
 // ---- the show's progress ----

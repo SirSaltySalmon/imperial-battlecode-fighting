@@ -9,10 +9,10 @@ import { useServerConfig } from "@/lib/queries";
 import { Button, Checkbox, CodeBlock, Field, Input, Mono, Notice, Select } from "@/ui";
 import { useUpload } from "./data";
 import { DropFile } from "./DropFile";
-import { checkFile, checkNote, cliCommand, LANGUAGES, limitsOf, limitsText, NOTE_MAX } from "./model";
+import { checkFile, checkNote, cliCommand, LANGUAGES, limitsText, NOTE_MAX } from "./model";
 
 export function UploadForm() {
-  const limits = limitsOf(useServerConfig().data);
+  const limits = useServerConfig().data;
   const upload = useUpload();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);

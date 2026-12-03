@@ -16,3 +16,4 @@ export { TD, TH, TR, Table } from "./Table";
 export { Tag, type Tone } from "./Tag";
 export { toast } from "./toast";
 export { Tooltip } from "./Tooltip";
+export { acceptViewerMessage, ViewerFrame, type ViewerFrameProps, type ViewerMessage } from "./ViewerFrame";

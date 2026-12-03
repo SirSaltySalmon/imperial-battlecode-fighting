@@ -1,10 +1,11 @@
 // The team's versions, newest first: which one is live, which validated, and why a rejected one did not.
 
 import { Box } from "lucide-react";
+import type { Submission } from "@/lib/api";
 import { formatBytes, shortId } from "@/lib/format";
 import { Button, CopyButton, EmptyState, ErrorNotice, Mono, Panel, SkeletonRows, Table, Tag, TD, TH, TR, Time } from "@/ui";
 import { useMakeLive, useVersions } from "./data";
-import { canMakeLive, LANGUAGES, newestFirst, versionState, type Version } from "./model";
+import { canMakeLive, LANGUAGES, newestFirst, versionState } from "./model";
 
 export function Versions() {
   const versions = useVersions();
@@ -34,7 +35,7 @@ export function Versions() {
           Upload the module ibc build writes above, or run ibc submit BOT_DIR --live from your bot's folder.
         </EmptyState>
       ) : (
-        <Table label="Versions" className="relative">
+        <Table label="Versions">
           <thead>
             <tr>
               <TH>Version</TH>
@@ -45,9 +46,7 @@ export function Versions() {
               </TH>
               <TH className="max-md:hidden">Note</TH>
               <TH className="max-sm:hidden">Uploaded</TH>
-              <TH align="right">
-                <span className="sr-only">Live</span>
-              </TH>
+              <TH align="right" aria-label="Live" />
             </tr>
           </thead>
           <tbody>
@@ -61,7 +60,7 @@ export function Versions() {
   );
 }
 
-function Row({ v, busy, disabled, onMakeLive }: { v: Version; busy: boolean; disabled: boolean; onMakeLive: () => void }) {
+function Row({ v, busy, disabled, onMakeLive }: { v: Submission; busy: boolean; disabled: boolean; onMakeLive: () => void }) {
   const state = versionState(v);
   return (
     <TR>

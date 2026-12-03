@@ -1,16 +1,13 @@
 // How to get `ibc`: the release this server publishes (`GET distribution`), or pip when it publishes none.
 
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, type Distribution } from "@/lib/api";
+import { ApiError } from "@/lib/api";
 import { useApi } from "@/lib/app-context";
 import { safeUrl, shortId } from "@/lib/format";
 import { CodeBlock, CopyButton, ErrorNotice, Mono, Skeleton, TD, TH, TR, Table } from "@/ui";
 
 /** The pip package of `ibc` (xtask/src/distribution.rs), for a server that publishes no distribution. */
 export const PIP_PACKAGE = "imperial-battlecode";
-
-/** `GET distribution` also carries the pip requirement and each archive's file name (xtask/src/distribution.rs). */
-type Published = Omit<Distribution, "artifacts"> & { pip: string; artifacts: (Distribution["artifacts"][number] & { file: string })[] };
 
 export const distributionKey = ["home", "distribution"] as const;
 
@@ -22,7 +19,7 @@ function useDistribution() {
     staleTime: 10 * 60_000,
     queryFn: async () => {
       try {
-        return (await api.distribution()) as Published;
+        return await api.distribution();
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) return null;
         throw e;

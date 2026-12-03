@@ -48,7 +48,7 @@ function tournament(id: string, status: TournamentSummary["status"], created_at:
 const list = (ts: TournamentSummary[], paused: string | null = null): TournamentList => ({ tournaments: ts, ranked_paused_until: paused });
 
 function row(rank: number, team_id = `t${rank}`): LadderRow {
-  return { rank, team_id, team_name: team_id, rating: 2000 - rank, tier: "Gold", provisional: false, games: 10, wins: 6, losses: 3, draws: 1 };
+  return { rank, team_id, team_name: team_id, rating: 2000 - rank, tier: "Gold", provisional: false, games: 10, wins: 6, losses: 3, draws: 1, series: 5 };
 }
 
 describe("attention", () => {

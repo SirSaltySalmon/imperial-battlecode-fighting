@@ -129,19 +129,8 @@ export function seriesPage(page: MatchPage): { series: ListedSeries[]; next: str
       next = games[cut - 1]!.match_id;
     }
   }
-  const series = groupSeries(games).map((s) => ({ ...s, state: listedState(s.matches), partial: !isWhole(s.matches) }));
+  const series = groupSeries(games).map((s) => ({ ...s, partial: !isWhole(s.matches) }));
   return { series, next };
-}
-
-/**
- * A listed series' state from its games: the first pending game's state while one is queued or running, failed
- * when no game could be run, else done. The server leaves a game that could not be run out of the result, so
- * one failed game does not fail the series.
- */
-export function listedState(games: readonly Pick<Match, "state">[]): string {
-  const pending = games.find((m) => isPending(m.state));
-  if (pending) return pending.state;
-  return games.length > 0 && games.every((m) => isFailed(m.state)) ? "dead" : "done";
 }
 
 /**

@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, LogOut, Menu as MenuIcon, Moon, Search, Sun,
 import { Fragment } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useSession } from "@/lib/app-context";
+import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
 import { usePatch, useTeamInfo, useTournaments } from "@/lib/queries";
 import { displayName } from "@/lib/session";
@@ -15,9 +16,10 @@ function Breadcrumbs() {
     <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
       <ol className="flex min-w-0 items-center gap-1.5 text-base">
         {crumbs.map((c, i) => (
+          // Below `sm` there is room for one crumb: the page itself.
           <Fragment key={`${i}-${c.label}`}>
-            {i > 0 && <ChevronRight aria-hidden size={14} strokeWidth={1.5} className="shrink-0 text-ink-4" />}
-            <li className="min-w-0 last:shrink-0 sm:last:shrink">
+            {i > 0 && <ChevronRight aria-hidden size={14} strokeWidth={1.5} className="hidden shrink-0 text-ink-4 sm:block" />}
+            <li className={cn("min-w-0", i < crumbs.length - 1 && "hidden sm:block")}>
               {c.to ? (
                 <Link to={c.to} className="block truncate text-ink-3 hover:text-ink">
                   {c.label}

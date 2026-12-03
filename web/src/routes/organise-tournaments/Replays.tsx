@@ -4,8 +4,8 @@ import { useSearchParams } from "react-router";
 import type { Pairing, Series } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { scoreText } from "@/lib/format";
-import { ScoreRail, SideMark } from "@/ui";
-import { ViewerFrame } from "./ViewerFrame";
+import { ScoreRail, SideMark, ViewerFrame } from "@/ui";
+import { FIT } from "./ShowParts";
 
 export function Replays({ series, pairing }: { series: Series; pairing: Pairing }) {
   const [params, setParams] = useSearchParams();
@@ -42,7 +42,7 @@ export function Replays({ series, pairing }: { series: Series; pairing: Pairing 
       </div>
       {current?.replay_url ? (
         <>
-          <ViewerFrame key={current.match_id} replay={current.replay_url} title={`Game ${i + 1} of ${games.length}`} />
+          <ViewerFrame key={current.match_id} replay={current.replay_url} title={`Game ${i + 1} of ${games.length}`} className={FIT} />
           <p className="flex items-center gap-3 text-sm text-ink-2">
             <span className="inline-flex items-center gap-1.5">
               <SideMark side="a" /> {current.bot_a.name}

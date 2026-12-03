@@ -33,9 +33,7 @@ export function SeriesTable({ series, ownTeam, perspective }: { series: ListedSe
     <Table label="Series">
       <thead>
         <tr>
-          <TH className="w-10">
-            <span className="sr-only">Games</span>
-          </TH>
+          <TH className="w-10" aria-label="Games" />
           <TH>Team</TH>
           <TH align="center">Games won</TH>
           <TH>Team</TH>

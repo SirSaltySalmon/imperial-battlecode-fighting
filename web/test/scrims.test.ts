@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type LadderRow, type Match } from "../src/lib/api";
 import { groupSeries } from "../src/lib/format";
-import { dailyQuota, exactTeam, filterTeams, isActive, maxGames, seriesState, opponentOf, refusal, resultWord, stateWord } from "../src/routes/scrims/model";
+import { exactTeam, filterTeams, isActive, opponentOf, refusal, resultWord, stateWord } from "../src/routes/scrims/model";
 
 function row(team_id: string, team_name: string, rank: number): LadderRow {
-  return { rank, team_id, team_name, rating: 1500, tier: null, provisional: false, games: 0, wins: 0, losses: 0, draws: 0 };
+  return { rank, team_id, team_name, rating: 1500, tier: null, provisional: false, games: 0, wins: 0, losses: 0, draws: 0, series: 0 };
 }
 
 const ladder = [row("t1", "Quorum", 1), row("t2", "gyro", 2), row("t3", "Ram Gyrate", 3), row("t4", "siphon", 4)];
@@ -46,15 +46,6 @@ describe("filterTeams", () => {
   });
 });
 
-describe("limits", () => {
-  it("defaults to 1–5 games and no known quota", () => {
-    expect(maxGames(undefined)).toBe(5);
-    expect(maxGames({ scenarios: "none", max_scrim_games: 7 } as never)).toBe(7);
-    expect(dailyQuota({ scenarios: "none" })).toBeNull();
-    expect(dailyQuota({ scenarios: "none", unranked_daily_games: 100 } as never)).toBe(100);
-  });
-});
-
 describe("refusal", () => {
   it("names the quota and the rate limit", () => {
     const quota = refusal(new ApiError(429, "quota_exceeded", "99 of 100 used", 90), "gyro", true);
@@ -84,10 +75,7 @@ describe("series", () => {
     expect(isActive(running!)).toBe(true);
     expect(isActive(done!)).toBe(false);
     expect(isActive(dead!)).toBe(false);
-    const [failedFirst] = groupSeries([game(0, "dead", null), game(1, "queued", null)]);
-    expect(isActive(failedFirst!)).toBe(true);
-    expect(seriesState(failedFirst!)).toBe("queued");
-    expect(stateWord("leased").word).toBe("Playing");
+    expect(stateWord(running!.state).word).toBe("Playing");
     expect(stateWord("dead")).toEqual({ word: "Failed", tone: "bad" });
     expect(resultWord(done!, "me")).toBe("Won");
     expect(resultWord(done!, "t2")).toBe("Lost");

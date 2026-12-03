@@ -78,6 +78,8 @@ export interface Submission {
   live: boolean;
   created_at: string;
   note?: string | null;
+  /** How the version fared when the current patch re-checked it; absent when it has not been re-checked. */
+  current_patch_check?: { status: string; reason: string | null } | null;
 }
 
 export interface UploadResponse {
@@ -101,6 +103,8 @@ export interface LadderRow {
   wins: number;
   losses: number;
   draws: number;
+  /** Rated series played. */
+  series: number;
 }
 
 export interface MatchTeam {
@@ -162,6 +166,8 @@ export interface Series {
   note: string | null;
   created_at: string;
   finished_at: string | null;
+  /** Whether the series counts for ratings. */
+  rated?: boolean;
   matches: Match[];
 }
 
@@ -171,6 +177,8 @@ export interface ScrimRequest {
   maps?: string[];
   my_submission_id?: string;
   against_series_id?: string;
+  /** Which side the requesting team plays: one side throughout, or swapping each game (the default). */
+  sides?: "a" | "b" | "alternate";
 }
 
 export interface MapInfo {
@@ -183,6 +191,12 @@ export interface MapInfo {
 export interface ServerConfig {
   /** `required`: every game is played on a map; `none`: games are played without maps. */
   scenarios: "required" | "none";
+  /** The limits the server enforces, so a page can state them before a request is refused. */
+  max_wasm_bytes: number;
+  uploads_per_hour: number;
+  max_scrim_games: number;
+  unranked_daily_games: number;
+  team_max: number;
 }
 
 export type DecidedBy = "games" | "score" | "seed";
@@ -331,7 +345,9 @@ export interface DeviceApproveResponse {
 export interface Distribution {
   version: string;
   patch: string | null;
-  artifacts: { target: string; url: string; sha256: string }[];
+  /** The `pip install` line for this server's SDK. */
+  pip: string;
+  artifacts: { target: string; file: string; url: string; sha256: string }[];
 }
 
 // ---- errors ----
@@ -478,8 +494,16 @@ export class Api {
   createTeam(name: string): Promise<CreateTeamResponse> {
     return this.request("POST", "teams", { json: { name } });
   }
-  joinTeam(join_code: string): Promise<unknown> {
+  joinTeam(join_code: string): Promise<{ team: TeamRef }> {
     return this.request("POST", "teams/join", { json: { join_code } });
+  }
+  /** A new join code; the old one stops working. */
+  rotateJoinCode(): Promise<{ team_id: string; join_code: string }> {
+    return this.request("POST", "teams/join-code/rotate");
+  }
+  /** A new team token, shown this once; the old one stops working. */
+  regenerateTeamToken(): Promise<{ team_id: string; name: string; token: string }> {
+    return this.request("POST", "team/token");
   }
   leaveTeam(): Promise<unknown> {
     return this.request("POST", "teams/leave");

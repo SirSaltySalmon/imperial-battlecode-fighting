@@ -4,7 +4,7 @@
 import { Link } from "react-router";
 import { formatAgo, shortId } from "@/lib/format";
 import { Button, CodeBlock, Field, Notice, Select } from "@/ui";
-import type { Version } from "../submissions/model";
+import type { Submission } from "@/lib/api";
 import { refusal } from "./model";
 
 export function VersionSelect({
@@ -18,7 +18,7 @@ export function VersionSelect({
   onChange: (id: string) => void;
   ownLive: string | null;
   /** Valid versions that are not live, newest first. */
-  playable: readonly Version[];
+  playable: readonly Submission[];
   disabled: boolean;
 }) {
   return (

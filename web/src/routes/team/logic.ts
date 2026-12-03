@@ -4,9 +4,6 @@
 import { ApiError, type Member } from "@/lib/api";
 import { errorText } from "@/lib/format";
 
-/** `IBC_TEAM_MAX` as the coordinator ships it; the API does not report the configured value. */
-export const TEAM_MAX = 4;
-
 /** One account can create this many teams over its lifetime (403 `team_limit`). */
 export const TEAMS_PER_ACCOUNT = 3;
 

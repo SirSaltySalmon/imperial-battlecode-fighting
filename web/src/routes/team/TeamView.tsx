@@ -2,11 +2,11 @@
 
 import { Link } from "react-router";
 import type { Member, TeamRef, User } from "@/lib/api";
-import { useTeamInfo } from "@/lib/queries";
+import { useServerConfig, useTeamInfo } from "@/lib/queries";
 import { Button, Mono, Notice, Page, Panel, Table, TD, TH, TR, Tag } from "@/ui";
 import { JoinCodePanel, TokenPanel } from "./Access";
 import { LeaveTeam } from "./LeaveTeam";
-import { sortMembers, TEAM_MAX } from "./logic";
+import { sortMembers } from "./logic";
 
 /** How the person got into a team on this visit, and which team. */
 export interface Arrival {
@@ -16,11 +16,13 @@ export interface Arrival {
 
 export function TeamView({ team, user, arrival }: { team: TeamRef; user: User | null; arrival: Arrival | null }) {
   const members = team.members ?? null;
+  // The team size limit, once the config has loaded.
+  const max = useServerConfig().data?.team_max;
   return (
     <Page
       title={team.name}
       crumbs={[{ label: "Team" }]}
-      meta={members && <Tag>{`${members.length} of ${TEAM_MAX} members`}</Tag>}
+      meta={members && <Tag>{max ? `${members.length} of ${max} members` : `${members.length} ${members.length === 1 ? "member" : "members"}`}</Tag>}
       actions={
         <Button asChild>
           <Link to={`/teams/${encodeURIComponent(team.id)}`}>Public profile</Link>
@@ -35,9 +37,9 @@ export function TeamView({ team, user, arrival }: { team: TeamRef; user: User | 
         </Notice>
       )}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        {members && <Members members={members} me={user?.id ?? null} />}
+        {members && <Members members={members} me={user?.id ?? null} max={max} />}
         <div className="flex min-w-0 flex-col gap-6">
-          <JoinCodePanel code={team.join_code ?? null} full={members !== null && members.length >= TEAM_MAX} />
+          <JoinCodePanel code={team.join_code ?? null} full={members !== null && max !== undefined && members.length >= max} />
           <TokenPanel />
         </div>
       </div>
@@ -72,13 +74,13 @@ function NextStep({ team, arrival }: { team: string; arrival: Arrival["kind"] | 
   );
 }
 
-function Members({ members, me }: { members: Member[]; me: string | null }) {
-  const free = TEAM_MAX - members.length;
+function Members({ members, me, max }: { members: Member[]; me: string | null; max: number | undefined }) {
+  const free = max === undefined ? null : max - members.length;
   return (
     <Panel
       flush
       title="Members"
-      description={free > 0 ? `${free} ${free === 1 ? "place" : "places"} free` : "The team is full"}
+      description={free === null ? undefined : free > 0 ? `${free} ${free === 1 ? "place" : "places"} free` : "The team is full"}
     >
       <Table label="Members">
         <thead>

@@ -39,7 +39,6 @@ export function HeldPairings({ t }: { t: Tournament }) {
               <TH>Pairing</TH>
               <TH>Teams</TH>
               <TH>State</TH>
-              {/* Named by aria-label: an sr-only span is positioned and would escape the table's scroll box. */}
               <TH align="right" aria-label="Action" />
             </tr>
           </thead>

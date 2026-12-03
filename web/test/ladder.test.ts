@@ -2,10 +2,20 @@ import { describe, expect, it } from "vitest";
 import type { LadderRow, Match } from "../src/lib/api";
 import { groupSeries } from "../src/lib/format";
 import { bandRows, filterRows, pageSeries, kindLabel, nameFromMatches, ordinal, recordDashes, resultText, seriesFrom } from "../src/routes/ladder/logic";
-import big from "./fixtures/ladder/ladder-200.json";
 
 function row(over: Partial<LadderRow>): LadderRow {
-  return { rank: 1, team_id: "t1", team_name: "ram", rating: 1500, tier: "Diamond", provisional: false, games: 3, wins: 2, losses: 1, draws: 0, ...over };
+  return { rank: 1, team_id: "t1", team_name: "ram", rating: 1500, tier: "Diamond", provisional: false, games: 3, wins: 2, losses: 1, draws: 0, series: 1, ...over };
+}
+
+/** A ladder in rating order: some ratings tie, some teams are provisional, nine tiers in equal bands. */
+function bigLadder(n: number): LadderRow[] {
+  const tiers = ["Radiant", "Immortal", "Ascendant", "Diamond", "Platinum", "Gold", "Silver", "Bronze", "Iron"];
+  let rating = 2010;
+  return Array.from({ length: n }, (_, i) => {
+    if (i > 0 && i % 17 !== 0) rating -= 4 + ((i * 7) % 5);
+    const provisional = i % 23 === 7;
+    return row({ rank: i + 1, team_id: `t${i}`, rating, provisional, tier: provisional ? null : tiers[Math.floor((i * tiers.length) / n)]! });
+  });
 }
 
 function game(over: Partial<Match> & Pick<Match, "series_id" | "index" | "outcome">): Match {
@@ -81,7 +91,7 @@ describe("bandRows", () => {
     expect(bands.map((b) => b.tier)).toEqual([null, "Gold"]);
   });
   it("loses no row of a 200-team ladder and labels each tier once", () => {
-    const rows = (big as { "GET /v1/ladder": { body: LadderRow[] } })["GET /v1/ladder"].body;
+    const rows = bigLadder(200);
     const bands = bandRows(rows);
     expect(bands.flatMap((b) => b.rows)).toEqual(rows);
     const tiers = bands.map((b) => b.tier);

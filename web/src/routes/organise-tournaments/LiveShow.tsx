@@ -5,12 +5,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Series, Tournament } from "@/lib/api";
 import { useApi } from "@/lib/app-context";
-import { Button, Confirm, Notice, Switch } from "@/ui";
-import { GameStatus, Revealed, Scoreboard, type FrameStatus } from "./ShowParts";
-import { ViewerFrame } from "./ViewerFrame";
+import { Button, Confirm, Notice, Switch, ViewerFrame } from "@/ui";
+import { FIT, GameStatus, Revealed, Scoreboard, type FrameStatus } from "./ShowParts";
 import { isAlreadyRevealed, nextReady, refusalText, type PlacedPairing } from "./logic";
 import { useTournamentWrite } from "./queries";
-import { loadAutoReveal, loadShow, saveAutoReveal, saveShow, scoreByTeam, sessionStore, type ShowState, type ViewerMessage } from "./watch-state";
+import { loadAutoReveal, loadShow, saveAutoReveal, saveShow, scoreByTeam, sessionStore, type ShowState } from "./watch-state";
 
 type Frame = { match: string; status: FrameStatus; message?: string; attempt: number };
 
@@ -68,10 +67,7 @@ export function LiveShow({ t, placed, series }: { t: Tournament; placed: PlacedP
   }
 
   const endCurrent = () => setShow((s) => (s.ended.includes(current.match_id) ? s : { ...s, ended: [...s.ended, current.match_id] }));
-  const onMessage = (m: ViewerMessage) => {
-    if (m.type === "ended") endCurrent();
-    else setFrame((f) => ({ ...f, match: current.match_id, status: m.type === "ready" ? "ready" : "error", message: m.message }));
-  };
+  const frameIs = (status: FrameStatus, message?: string) => setFrame((f) => ({ ...f, match: current.match_id, status, message }));
   const next = () => {
     setShow((s) => ({ ...s, game: Math.min(s.game + 1, games.length - 1) }));
     setFrame({ match: games[show.game + 1]?.match_id ?? "", status: "loading", attempt: 0 });
@@ -142,7 +138,10 @@ export function LiveShow({ t, placed, series }: { t: Tournament; placed: PlacedP
           // Stays live after a reveal too: switching modes would reload the game being shown.
           live
           title={`Game ${show.game + 1} of ${games.length}, ${p.a_name ?? ""} v ${p.b_name ?? ""}`}
-          onMessage={onMessage}
+          onReady={() => frameIs("ready")}
+          onEnded={endCurrent}
+          onError={(message) => frameIs("error", message)}
+          className={FIT}
         />
       )}
 

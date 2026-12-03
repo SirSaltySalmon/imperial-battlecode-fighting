@@ -7,12 +7,12 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/app-context";
 import { replayPath, safeUrl, viewerUrl } from "@/lib/format";
-import { Button, EmptyState, ErrorNotice, Notice, Page, Skeleton, Spinner, Switch, Tag, TeamLink } from "@/ui";
+import { Button, EmptyState, ErrorNotice, Notice, Page, Skeleton, Spinner, Switch, Tag, TeamLink, ViewerFrame } from "@/ui";
 import { gameStateText, isFailed, isPending, kindText, playedBy } from "./lib";
 import { MatchFacts } from "./MatchFacts";
 import { GameNav } from "./GameNav";
 import { useMatch, useSeries, type MatchDetail } from "./queries";
-import { FramePlaceholder, ViewerFrame } from "./ViewerFrame";
+import { FramePlaceholder } from "./FramePlaceholder";
 
 const matchesCrumb = { label: "Matches", to: "/matches" };
 
@@ -124,7 +124,7 @@ function Sides({ m, own }: { m: MatchDetail; own: string | null }) {
 }
 
 function Frame({ m, replay, title }: { m: MatchDetail; replay: string; title: string }) {
-  if (m.state === "done") return <ViewerFrame replayUrl={replay} title={title} />;
+  if (m.state === "done") return <ViewerFrame replay={replay} title={title} />;
   if (isPending(m.state)) {
     return (
       <FramePlaceholder>

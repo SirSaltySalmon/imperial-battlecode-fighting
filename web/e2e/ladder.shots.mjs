@@ -8,10 +8,12 @@
 // id. Exits 1 if a page threw.
 
 import { forEachVariant, open } from "../../tools/shots/shots.mjs";
+import { LONG_TEAM, writeMocks } from "./ladder-mocks.mjs";
 
 const base = process.env.SHOTS_BASE ?? "http://127.0.0.1:5207";
 const out = process.env.SHOTS_OUT ?? "out/shots/ladder";
 const fx = (name) => new URL(`../test/fixtures/ladder/${name}.json`, import.meta.url).pathname;
+const generated = writeMocks();
 let failed = false;
 
 function check(s, label) {
@@ -57,7 +59,7 @@ await forEachVariant({}, async ({ theme, size }) => {
   await s.close();
 
   // 200 teams: ties, long names, Quorum 112th.
-  const big = await open({ base, as: "captain", theme, size, out, mocks: [fx("ladder-200")] });
+  const big = await open({ base, as: "captain", theme, size, out, mocks: [generated.ladder200] });
   await big.goto("/ladder");
   await big.shot("ladder-200");
   await big.page.getByRole("button", { name: /^Jump to Quorum/ }).click();
@@ -66,8 +68,8 @@ await forEachVariant({}, async ({ theme, size }) => {
   check(big, `200 ${theme} ${size}`);
   await big.close();
 
-  const long = await open({ base, as: "captain", theme, size, out, mocks: [fx("team-long")] });
-  await long.goto("/teams/tm00000000004");
+  const long = await open({ base, as: "captain", theme, size, out, mocks: [generated.teamLong] });
+  await long.goto(`/teams/${LONG_TEAM}`);
   await long.shot("team-long", { full: true });
   check(long, `long ${theme} ${size}`);
   await long.close();

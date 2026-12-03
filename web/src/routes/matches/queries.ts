@@ -1,7 +1,7 @@
 // The matches area's own queries. Keys start with "matches", so nothing outside the area shares them.
 
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, toApiError, type Match, type Series } from "@/lib/api";
+import { ApiError, toApiError, type Match } from "@/lib/api";
 import { useApi } from "@/lib/app-context";
 import { tokenStore } from "@/lib/session";
 import { exactSeed, isClosed, isPending, needsPolling, POLL_MS, seriesPage, toQuery, type ListParams } from "./lib";
@@ -17,12 +17,6 @@ export interface MatchDetail extends Match {
     game?: { end?: string; turns?: number; hp?: [number, number] };
   } | null;
   error?: string | null;
-}
-
-/** `GET series/{id}`, with the field the client's type leaves out. */
-export interface SeriesDetail extends Series {
-  /** Whether the series changed ratings. */
-  rated?: boolean;
 }
 
 export const matchKeys = {
@@ -46,7 +40,7 @@ export function useSeries(id: string | undefined) {
   return useQuery({
     queryKey: matchKeys.series(id ?? ""),
     enabled: !!id,
-    queryFn: (): Promise<SeriesDetail> => api.series(id!),
+    queryFn: () => api.series(id!),
     // Until the server closes it: after the last game, a series still waits for its verifications.
     refetchInterval: (q) => (q.state.data && (needsPolling(q.state.data.matches) || !isClosed(q.state.data.state)) ? POLL_MS : false),
   });

@@ -65,6 +65,10 @@ export function Revealed({ t, placed, toNext }: { t: Tournament; placed: PlacedP
   );
 }
 
+/** For the viewer frame: its width follows the height left under the page's own strip, so the whole 16:9 frame
+ * stays in view. */
+export const FIT = "mx-auto max-w-[calc((100dvh-14rem)*16/9)]";
+
 export type FrameStatus = "loading" | "ready" | "error";
 
 /** Where the current game is, and what the caster can do about it: move on, load it again, or skip it. */

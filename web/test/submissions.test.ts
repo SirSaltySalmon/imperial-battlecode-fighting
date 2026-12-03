@@ -1,22 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { TeamInfo } from "../src/lib/api";
+import type { Submission, TeamInfo } from "../src/lib/api";
 import {
   canMakeLive,
   checkFile,
   checkNote,
   cliCommand,
   isValidating,
-  limitsOf,
   limitsText,
   liveSummary,
   newestFirst,
   versionState,
-  type Version,
 } from "../src/routes/submissions/model";
 
 const MAGIC = new Uint8Array([0x00, 0x61, 0x73, 0x6d]);
 
-function version(over: Partial<Version> = {}): Version {
+function version(over: Partial<Submission> = {}): Submission {
   return {
     submission_id: "sub0000000001",
     sha256: "ab",
@@ -28,7 +26,7 @@ function version(over: Partial<Version> = {}): Version {
     live: false,
     created_at: "2026-12-03T10:00:00Z",
     note: null,
-    current_patch_check: { status: "ok", reason: null, checked_at: null },
+    current_patch_check: { status: "ok", reason: null },
     ...over,
   };
 }
@@ -47,7 +45,8 @@ function team(over: Partial<TeamInfo> = {}): TeamInfo {
 }
 
 describe("checkFile", () => {
-  const none = {};
+  const none = undefined;
+  const limits = { max_wasm_bytes: 1024, uploads_per_hour: 20 };
   it("accepts a .wasm module", () => {
     expect(checkFile({ name: "bot.wasm", size: 10 }, MAGIC, none)).toBeNull();
     expect(checkFile({ name: "BOT.WASM", size: 10 }, MAGIC, none)).toBeNull();
@@ -58,22 +57,16 @@ describe("checkFile", () => {
     expect(checkFile({ name: "bot.wasm", size: 5 }, new TextEncoder().encode("<html"), none)).toMatch(/not a WebAssembly module/);
     expect(checkFile({ name: "bot.wasm", size: 2 }, new Uint8Array([0, 0x61]), none)).toMatch(/not a WebAssembly module/);
   });
-  it("refuses a file over the size limit only when the limit is known", () => {
-    expect(checkFile({ name: "bot.wasm", size: 2048 }, MAGIC, { max_wasm_bytes: 1024 })).toBe("bot.wasm is 2.0 KiB; the limit is 1.0 KiB.");
+  it("refuses a file over the size limit once the limit has loaded", () => {
+    expect(checkFile({ name: "bot.wasm", size: 1024 }, MAGIC, limits)).toBeNull();
+    expect(checkFile({ name: "bot.wasm", size: 2048 }, MAGIC, limits)).toBe("bot.wasm is 2.0 KiB; the limit is 1.0 KiB.");
     expect(checkFile({ name: "bot.wasm", size: 2048 }, MAGIC, none)).toBeNull();
   });
 });
 
 describe("limits", () => {
-  it("reads only positive numbers from the config", () => {
-    expect(limitsOf({ scenarios: "none" })).toEqual({ max_wasm_bytes: undefined, uploads_per_hour: undefined });
-    expect(limitsOf({ scenarios: "none", max_wasm_bytes: 16777216, uploads_per_hour: 0 } as never)).toEqual({
-      max_wasm_bytes: 16777216,
-      uploads_per_hour: undefined,
-    });
-  });
-  it("says the known ones", () => {
-    expect(limitsText({})).toBe("A .wasm module, as ibc build writes it.");
+  it("says them once the config has loaded", () => {
+    expect(limitsText(undefined)).toBe("A .wasm module, as ibc build writes it.");
     expect(limitsText({ max_wasm_bytes: 16777216, uploads_per_hour: 20 })).toBe(
       "A .wasm module up to 16.0 MiB, as ibc build writes it. At most 20 uploads per hour, rejected ones included.",
     );
@@ -94,7 +87,7 @@ describe("versions", () => {
     expect(versionState(version())).toEqual({ word: "Valid", tone: "ok", reason: null });
     expect(versionState(version({ status: "rejected", reason: "bad magic" }))).toEqual({ word: "Rejected", tone: "bad", reason: "bad magic" });
     expect(versionState(version({ status: "pending" })).word).toBe("Validating");
-    expect(versionState(version({ current_patch_check: { status: "invalid", reason: "imports x", checked_at: null } }))).toEqual({
+    expect(versionState(version({ current_patch_check: { status: "invalid", reason: "imports x" } }))).toEqual({
       word: "Invalid on patch",
       tone: "bad",
       reason: "imports x",
@@ -105,7 +98,7 @@ describe("versions", () => {
     expect(canMakeLive(version())).toBe(true);
     expect(canMakeLive(version({ live: true }))).toBe(false);
     expect(canMakeLive(version({ status: "rejected" }))).toBe(false);
-    expect(canMakeLive(version({ current_patch_check: { status: "invalid", reason: null, checked_at: null } }))).toBe(false);
+    expect(canMakeLive(version({ current_patch_check: { status: "invalid", reason: null } }))).toBe(false);
   });
   it("polls only while one is validating", () => {
     expect(isValidating(undefined)).toBe(false);

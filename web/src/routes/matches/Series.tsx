@@ -3,13 +3,13 @@
 
 import { SearchX } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { ApiError } from "@/lib/api";
+import { ApiError, type Series } from "@/lib/api";
 import { useSession } from "@/lib/app-context";
 import { Button, CopyButton, EmptyState, ErrorNotice, Fact, Facts, Mono, Notice, Page, Panel, Skeleton, SkeletonRows, Tag, Time } from "@/ui";
 import { BigScore } from "./BigScore";
 import { GameTable } from "./GameList";
 import { gameStateText, isFailed, kindText, scoreFromGames, seriesResultText } from "./lib";
-import { useSeries, type SeriesDetail } from "./queries";
+import { useSeries } from "./queries";
 
 const crumbs = [{ label: "Matches", to: "/matches" }];
 
@@ -81,7 +81,7 @@ export function Component() {
   );
 }
 
-function SeriesTags({ s }: { s: SeriesDetail }) {
+function SeriesTags({ s }: { s: Series }) {
   return (
     <>
       <Tag>{kindText(s.kind)}</Tag>

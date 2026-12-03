@@ -261,6 +261,7 @@ All in `web/src/ui`, imported from `@/ui`. Each file's comment says when to use 
 | Machine text | `Mono`, `CodeBlock`, `CopyField`, `CopyButton`, `Kbd` | |
 | A match's sides | `SideMark`, `TeamLink`, `ScoreRail` | Ember is A, Tide is B, everywhere. |
 | A time | `Time` | Relative, exact on hover. |
+| A replay in the page | `ViewerFrame` | 16:9, nothing drawn over it; `live` hides the result until playback reaches it. |
 | A link in text | `TextLink` | |
 | Sections of an area | `TabNav` | |
 | Content opening in place | `Collapse` | |

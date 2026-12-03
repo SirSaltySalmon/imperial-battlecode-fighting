@@ -2,7 +2,7 @@
 // area needs lives in that area's folder, with a key that starts with the area's name.
 
 import { QueryClient, useQuery } from "@tanstack/react-query";
-import { ApiError } from "./api";
+import { ApiError, type TournamentList } from "./api";
 import { useApi, useSession } from "./app-context";
 
 /** The cache keys of the shared queries, for invalidating after a write (`client.invalidateQueries({ queryKey: keys.ladder })`). */
@@ -47,9 +47,15 @@ export function useTeamInfo() {
   });
 }
 
-export function useTournaments() {
+/** `refetchInterval`: for a page that follows a running tournament; false or absent, the list is fetched once. */
+export function useTournaments(opts: { refetchInterval?: number | false | ((list: TournamentList | undefined) => number | false) } = {}) {
   const api = useApi();
-  return useQuery({ queryKey: keys.tournaments, queryFn: () => api.tournaments() });
+  const every = opts.refetchInterval;
+  return useQuery({
+    queryKey: keys.tournaments,
+    queryFn: () => api.tournaments(),
+    refetchInterval: typeof every === "function" ? (q) => every(q.state.data) : every,
+  });
 }
 
 export function usePatch() {

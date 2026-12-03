@@ -3,7 +3,8 @@ import { cn } from "@/lib/cn";
 
 /**
  * A data table: 13px, tabular numerals, hairlines between rows, no zebra stripes. It scrolls sideways inside
- * its own box on a narrow screen, so the page never does. Numbers are right-aligned (`align="right"`).
+ * its own box on a narrow screen, so the page never does. Numbers are right-aligned (`align="right"`). A
+ * column head with no visible text takes an `aria-label`, not hidden text.
  *
  *   <Table label="Standings">
  *     <thead><tr><TH>Team</TH><TH align="right">Rating</TH></tr></thead>
@@ -12,7 +13,7 @@ import { cn } from "@/lib/cn";
  */
 export function Table({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <div className={cn("overflow-x-auto", className)}>
+    <div className={cn("relative overflow-x-auto", className)}>
       <table aria-label={label} className="w-full border-collapse text-left text-sm">
         {children}
       </table>

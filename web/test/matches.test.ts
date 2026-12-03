@@ -5,7 +5,6 @@ import {
   exactSeed,
   gameResultText,
   gameStateText,
-  listedState,
   scoreFromGames,
   needsPolling,
   neighbours,
@@ -96,13 +95,7 @@ describe("words", () => {
   });
 });
 
-describe("series state and score from games", () => {
-  it("does not fail a series for one game that could not be run", () => {
-    expect(listedState([game("s", 0), game("s", 1, { state: "dead" })])).toBe("done");
-    expect(listedState([game("s", 0, { state: "dead" }), game("s", 1, { state: "dead" })])).toBe("dead");
-    expect(listedState([game("s", 0), game("s", 1, { state: "leased" })])).toBe("leased");
-  });
-
+describe("series score from games", () => {
   it("counts a running series' wins per team, across swapped sides", () => {
     const swapped = { bot_a: { team_id: "tb", name: "beta" }, bot_b: { team_id: "ta", name: "alpha" } };
     const games = [game("s", 0), game("s", 1, { ...swapped, outcome: "b" }), game("s", 2, { outcome: "draw" }), game("s", 3, { state: "queued", outcome: null })];

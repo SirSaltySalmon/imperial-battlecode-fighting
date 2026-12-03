@@ -17,7 +17,7 @@ import {
   refusalText,
   singleRounds,
 } from "@/routes/organise-tournaments/logic";
-import { acceptViewerMessage, loadShow, saveShow, scoreByTeam } from "@/routes/organise-tournaments/watch-state";
+import { loadShow, saveShow, scoreByTeam } from "@/routes/organise-tournaments/watch-state";
 
 function fixture<T>(file: string, key: string): T {
   const all = JSON.parse(readFileSync(new URL(`./fixtures/tournaments/${file}`, import.meta.url), "utf8")) as Record<string, { body: T }>;
@@ -146,21 +146,6 @@ describe("the show", () => {
     expect(s.get(GYRO)).toBe(0.5);
     expect(points(1.5)).toBe("1.5");
     expect(points(2)).toBe("2");
-  });
-
-  it("accepts only the framed viewer's messages about the framed replay", () => {
-    const win = {};
-    const expect_ = { origin: "http://x", source: win, replay: "/v1/matches/m/replay" };
-    const ok = { origin: "http://x", source: win, data: { source: "ibc-viewer", type: "ended", replay: "/v1/matches/m/replay" } };
-    expect(acceptViewerMessage(ok, expect_)).toEqual({ type: "ended", replay: "/v1/matches/m/replay", message: undefined });
-    expect(acceptViewerMessage({ ...ok, origin: "http://evil" }, expect_)).toBeNull();
-    expect(acceptViewerMessage({ ...ok, source: {} }, expect_)).toBeNull();
-    expect(acceptViewerMessage({ ...ok, source: null }, { ...expect_, source: null })).toBeNull();
-    expect(acceptViewerMessage({ ...ok, data: { ...ok.data, source: "other" } }, expect_)).toBeNull();
-    expect(acceptViewerMessage({ ...ok, data: { ...ok.data, replay: "/v1/matches/old/replay" } }, expect_)).toBeNull();
-    expect(acceptViewerMessage({ ...ok, data: { ...ok.data, type: "result" } }, expect_)).toBeNull();
-    expect(acceptViewerMessage({ ...ok, data: "ended" }, expect_)).toBeNull();
-    expect(acceptViewerMessage({ ...ok, data: { ...ok.data, type: "error", message: "bad" } }, expect_)?.message).toBe("bad");
   });
 
   it("keeps the show across a reload, limited to this series", () => {

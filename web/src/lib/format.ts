@@ -104,7 +104,11 @@ export interface SeriesSummary {
   wins_a: number;
   wins_b: number;
   draws: number;
-  /** "done" once every listed game is, else the state of the first unfinished one. */
+  /**
+   * "running" while a listed game is being played, else "queued" while one waits, else "dead" when none could
+   * be run, else "done". One game that could not be run does not fail the series: the server leaves it out of
+   * the result.
+   */
   state: string;
   /** When its latest game finished (or was created, if none has). */
   when: string;
@@ -136,7 +140,8 @@ function summarise(games: Match[]): SeriesSummary {
     else if (winner === first.bot_a.team_id) wins_a++;
     else if (winner === first.bot_b.team_id) wins_b++;
   }
-  const open = sorted.find((m) => m.state !== "done");
+  const has = (...states: string[]) => sorted.some((m) => states.includes(m.state));
+  const state = has("leased", "running") ? "running" : has("queued") ? "queued" : sorted.every((m) => m.state === "dead") ? "dead" : "done";
   const when = sorted.map((m) => m.finished_at ?? m.created_at).reduce((x, y) => (y > x ? y : x));
   return {
     series_id: first.series_id,
@@ -146,7 +151,7 @@ function summarise(games: Match[]): SeriesSummary {
     wins_a,
     wins_b,
     draws,
-    state: open ? open.state : "done",
+    state,
     when,
     matches: sorted,
   };

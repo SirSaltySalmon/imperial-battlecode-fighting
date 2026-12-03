@@ -1,6 +1,5 @@
 // How others get in, and how tools act as the team: the join code and the team token. Any member, or the team
-// token itself, may rotate the code and make a new token (docs/api/auth.md, "Teams"). The client has no
-// methods for these two calls, so they go through `api.request` here.
+// token itself, may rotate the code and make a new token (docs/api/auth.md, "Teams").
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -9,23 +8,12 @@ import { SESSION_KEY, useApi, useSession } from "@/lib/app-context";
 import type { Session } from "@/lib/session";
 import { Button, Confirm, CopyField, Mono, Notice, Panel } from "@/ui";
 
-interface RotateResponse {
-  team_id: string;
-  join_code: string;
-}
-
-interface TokenResponse {
-  team_id: string;
-  name: string;
-  token: string;
-}
-
 export function JoinCodePanel({ code, full }: { code: string | null; full: boolean }) {
   const api = useApi();
   const client = useQueryClient();
   const [asking, setAsking] = useState(false);
   const rotate = useMutation({
-    mutationFn: () => api.request<RotateResponse>("POST", "teams/join-code/rotate"),
+    mutationFn: () => api.rotateJoinCode(),
     onSuccess: async ({ join_code }) => {
       // The code lives in the session (`GET me`); put the new one there at once, then ask again.
       client.setQueryData<Session>(SESSION_KEY, (s) => (s?.team ? { ...s, team: { ...s.team, join_code } } : s));
@@ -77,7 +65,7 @@ export function TokenPanel() {
   const { session, useToken: signInWith } = useSession();
   const [token, setToken] = useState<string | null>(null);
   const regenerate = useMutation({
-    mutationFn: () => api.request<TokenResponse>("POST", "team/token"),
+    mutationFn: () => api.regenerateTeamToken(),
     onSuccess: async (r) => {
       setToken(r.token);
       // A tab signed in with the team token has just revoked its own credential: carry on with the new one.

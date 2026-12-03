@@ -2,14 +2,14 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router";
-import type { Match } from "@/lib/api";
+import type { Match, Series } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { neighbours } from "./lib";
-import type { SeriesDetail } from "./queries";
+
 
 const step = "inline-flex h-8 items-center gap-1 rounded-sm px-2 text-base text-accent-text hover:bg-wash";
 
-export function GameNav({ m, series }: { m: Pick<Match, "index" | "series_id">; series: SeriesDetail | undefined }) {
+export function GameNav({ m, series }: { m: Pick<Match, "index" | "series_id">; series: Series | undefined }) {
   const { prev, next } = series ? neighbours(series.matches, m.index) : { prev: null, next: null };
   const href = (g: Match) => `/matches/${encodeURIComponent(g.match_id)}`;
   return (

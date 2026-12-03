@@ -73,9 +73,7 @@ export function GameTable({ games, ownTeam }: { games: Match[]; ownTeam: string 
           <TH align="right" className="max-sm:hidden">
             Finished
           </TH>
-          <TH align="right">
-            <span className="sr-only">Watch</span>
-          </TH>
+          <TH align="right" aria-label="Watch" />
         </tr>
       </thead>
       <tbody>

@@ -1,20 +1,8 @@
-// What the scrims page decides, without React: which teams can be picked, the limits of a request, what a
-// refused request means, and how a series is going.
+// What the scrims page decides, without React: which teams can be picked, what a refused request means, and
+// how a series is going.
 
-import { ApiError, type LadderRow, type ServerConfig } from "@/lib/api";
+import { ApiError, type LadderRow } from "@/lib/api";
 import { errorText, type SeriesSummary } from "@/lib/format";
-
-/** `games` of a scrim runs 1 to this (`IBC_MAX_SCRIM_GAMES`, 5 unless `GET config` says otherwise). */
-export function maxGames(config: ServerConfig | undefined): number {
-  const v = (config as Record<string, unknown> | undefined)?.max_scrim_games;
-  return typeof v === "number" && v >= 1 ? Math.floor(v) : 5;
-}
-
-/** The daily game quota, when `GET config` carries it. */
-export function dailyQuota(config: ServerConfig | undefined): number | null {
-  const v = (config as Record<string, unknown> | undefined)?.unranked_daily_games;
-  return typeof v === "number" && v > 0 ? v : null;
-}
 
 /** Ladder teams other than your own whose name contains the query; names that start with it first. */
 export function filterTeams(rows: readonly LadderRow[], query: string, ownTeamId: string | null, limit = 8): LadderRow[] {
@@ -56,28 +44,16 @@ export function refusal(e: unknown, opponentName: string, ownCanPlay: boolean): 
   return { title: "The scrim was not created", detail };
 }
 
-const PLAYING = ["leased", "running"];
-
-/** The state of a series as a whole: playing while any game plays, queued while any waits, and only then the
- * state its games ended in (`groupSeries` takes the first unfinished game's, so a failed first game would hide
- * the queued ones after it). */
-export function seriesState(s: Pick<SeriesSummary, "state" | "matches">): string {
-  if (s.matches.some((m) => PLAYING.includes(m.state))) return "running";
-  if (s.matches.some((m) => m.state === "queued")) return "queued";
-  return s.state;
-}
-
 /** A series still has games to play. */
-export function isActive(s: Pick<SeriesSummary, "state" | "matches">): boolean {
-  const state = seriesState(s);
-  return state === "queued" || state === "running";
+export function isActive(s: Pick<SeriesSummary, "state">): boolean {
+  return s.state === "queued" || s.state === "running";
 }
 
+/** A series' state (as `groupSeries` gives it) in a word. */
 export function stateWord(state: string): { word: string; tone: "neutral" | "accent" | "ok" | "bad" } {
   switch (state) {
     case "queued":
       return { word: "Queued", tone: "neutral" };
-    case "leased":
     case "running":
       return { word: "Playing", tone: "accent" };
     case "done":

@@ -7,7 +7,7 @@ import type { SeriesSummary } from "@/lib/format";
 import { shortId } from "@/lib/format";
 import { Button, EmptyState, ErrorNotice, Mono, Panel, ScoreRail, SkeletonRows, Table, Tag, TD, TH, TR, TeamLink, Time } from "@/ui";
 import { useRecentScrims } from "./data";
-import { isActive, opponentOf, resultWord, seriesState, stateWord } from "./model";
+import { isActive, opponentOf, resultWord, stateWord } from "./model";
 
 export function RecentScrims({ teamId, onRematch }: { teamId: string; onRematch: (s: SeriesSummary) => void }) {
   const scrims = useRecentScrims(teamId);
@@ -23,18 +23,14 @@ export function RecentScrims({ teamId, onRematch }: { teamId: string; onRematch:
           Pick an opponent above and request one; its games show here as they play.
         </EmptyState>
       ) : (
-        <Table label="Recent scrims" className="relative">
+        <Table label="Recent scrims">
           <thead>
             <tr>
               <TH className="max-sm:hidden">Series</TH>
-              <TH colSpan={3}>
-                <span className="sr-only">Teams and games won</span>
-              </TH>
+              <TH colSpan={3} aria-label="Teams and games won" />
               <TH>Result</TH>
               <TH className="max-sm:hidden">When</TH>
-              <TH align="right">
-                <span className="sr-only">Actions</span>
-              </TH>
+              <TH align="right" aria-label="Actions" />
             </tr>
           </thead>
           <tbody>{scrims.data.map((s) => <Row key={s.series_id} s={s} teamId={teamId} onRematch={() => onRematch(s)} />)}</tbody>
@@ -45,7 +41,7 @@ export function RecentScrims({ teamId, onRematch }: { teamId: string; onRematch:
 }
 
 function Row({ s, teamId, onRematch }: { s: SeriesSummary; teamId: string; onRematch: () => void }) {
-  const state = stateWord(seriesState(s));
+  const state = stateWord(s.state);
   const result = resultWord(s, teamId);
   const aWon = s.state === "done" && s.wins_a > s.wins_b;
   const bWon = s.state === "done" && s.wins_b > s.wins_a;

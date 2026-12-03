@@ -153,6 +153,15 @@ describe("series", () => {
     const [s] = groupSeries([match({ outcome: "draw" }), match({ index: 1, outcome: "b" })]);
     expect(seriesScoreText(s!)).toBe("0–1, 1 draw");
   });
+  it("is running while a game is played, queued while one waits, and fails only when no game could be run", () => {
+    const state = (...states: string[]) => groupSeries(states.map((st, index) => match({ index, state: st })))[0]!.state;
+    expect(state("done", "dead")).toBe("done");
+    expect(state("dead", "dead")).toBe("dead");
+    expect(state("done", "leased")).toBe("running");
+    expect(state("queued", "running")).toBe("running");
+    // A failed first game does not hide the queued ones after it.
+    expect(state("dead", "queued")).toBe("queued");
+  });
 });
 
 describe("brackets", () => {

@@ -104,7 +104,6 @@ function StandingTags({ row, loading, own }: { row: LadderRow | undefined; loadi
 }
 
 function Stats({ row, teams }: { row: LadderRow; teams: number }) {
-  const series = (row as LadderRow & { series?: number }).series;
   return (
     <div className="grid max-w-xl grid-cols-3 gap-x-6 gap-y-4">
       <Stat label="Rank" value={ordinal(row.rank)} hint={`of ${teams} team${teams === 1 ? "" : "s"}`} />
@@ -112,7 +111,7 @@ function Stats({ row, teams }: { row: LadderRow; teams: number }) {
       <Stat
         label="Record"
         value={recordDashes(row)}
-        hint={`${row.games} game${row.games === 1 ? "" : "s"}${series !== undefined ? ` in ${series} series` : ""}`}
+        hint={`${row.games} game${row.games === 1 ? "" : "s"} in ${row.series} series`}
       />
     </div>
   );

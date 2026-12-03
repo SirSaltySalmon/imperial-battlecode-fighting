@@ -64,7 +64,7 @@ export function CodeBlock({ children, copy, className }: { children: string; cop
       <pre className="overflow-x-auto p-3 pr-11 leading-5 text-ink" translate="no">
         <code>{children}</code>
       </pre>
-      <CopyButton value={copy ?? children} className="absolute top-1.5 right-1.5" />
+      <CopyButton value={copy ?? children} className="absolute top-1.5 right-1.5 bg-sunken" />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
-import { Api } from "./api";
+import { Api, ApiError } from "./api";
 import { loadSession, SIGNED_OUT, tokenStore, type Session } from "./session";
 
 const ApiContext = createContext<Api | null>(null);
@@ -40,7 +40,18 @@ export const SESSION_KEY = ["session"] as const;
 function SessionProvider({ children }: { children: ReactNode }) {
   const api = useApi();
   const client = useQueryClient();
-  const query = useQuery({ queryKey: SESSION_KEY, queryFn: () => loadSession(api), staleTime: 60_000 });
+  // A token kept from earlier that the server no longer accepts is dropped, and the cookie (if any) decides.
+  const load = useCallback(async () => {
+    try {
+      return await loadSession(api);
+    } catch (e) {
+      const refused = e instanceof ApiError && (e.status === 401 || e.status === 403);
+      if (!refused || tokenStore.get() === null) throw e;
+      tokenStore.clear();
+      return loadSession(api);
+    }
+  }, [api]);
+  const query = useQuery({ queryKey: SESSION_KEY, queryFn: load, staleTime: 60_000 });
 
   const refresh = useCallback(async () => {
     client.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
@@ -55,6 +66,8 @@ function SessionProvider({ children }: { children: ReactNode }) {
         await client.fetchQuery({ queryKey: SESSION_KEY, queryFn: () => loadSession(api), staleTime: 0 });
       } catch (e) {
         tokenStore.clear();
+        // The failed attempt left the session query in error; load who is really signed in.
+        await client.invalidateQueries({ queryKey: SESSION_KEY });
         throw e;
       }
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });

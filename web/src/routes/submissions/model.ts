@@ -5,17 +5,8 @@ import type { Language, ServerConfig, Submission, TeamInfo } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import type { Tone } from "@/ui";
 
-/** `GET submissions` adds how each version fares on the current patch. */
-export interface PatchCheck {
-  status: "ok" | "invalid" | "unchecked";
-  reason: string | null;
-  checked_at: string | null;
-}
-
-export type Version = Submission & { current_patch_check?: PatchCheck | null };
-
-/** The limits `GET config` may carry; the server is the judge either way. */
-export type Limits = Partial<{ max_wasm_bytes: number; uploads_per_hour: number }>;
+/** The limits an upload must meet, from `GET config`; `undefined` while it loads. The server is the judge. */
+export type Limits = Pick<ServerConfig, "max_wasm_bytes" | "uploads_per_hour"> | undefined;
 
 export const LANGUAGES: { value: Language; label: string }[] = [
   { value: "rust", label: "Rust" },
@@ -26,17 +17,11 @@ export const LANGUAGES: { value: Language; label: string }[] = [
 /** The server refuses a longer note (`MAX_NOTE_CHARS`). */
 export const NOTE_MAX = 200;
 
-export function limitsOf(config: ServerConfig | undefined): Limits {
-  const c = (config ?? {}) as Record<string, unknown>;
-  const n = (k: string) => (typeof c[k] === "number" && (c[k] as number) > 0 ? (c[k] as number) : undefined);
-  return { max_wasm_bytes: n("max_wasm_bytes"), uploads_per_hour: n("uploads_per_hour") };
-}
-
-/** "A .wasm module up to 16.0 MiB. 20 uploads per hour." Only the limits that are known. */
+/** "A .wasm module up to 16.0 MiB, as ibc build writes it. At most 20 uploads per hour…"; without the limits
+ * while they load. */
 export function limitsText(limits: Limits): string {
-  const size = limits.max_wasm_bytes ? ` up to ${formatBytes(limits.max_wasm_bytes)}` : "";
-  const rate = limits.uploads_per_hour ? ` At most ${limits.uploads_per_hour} uploads per hour, rejected ones included.` : "";
-  return `A .wasm module${size}, as ibc build writes it.${rate}`;
+  if (!limits) return "A .wasm module, as ibc build writes it.";
+  return `A .wasm module up to ${formatBytes(limits.max_wasm_bytes)}, as ibc build writes it. At most ${limits.uploads_per_hour} uploads per hour, rejected ones included.`;
 }
 
 const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d];
@@ -45,7 +30,7 @@ const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d];
 export function checkFile(file: { name: string; size: number }, head: Uint8Array, limits: Limits): string | null {
   if (!/\.wasm$/i.test(file.name)) return `${file.name} is not a .wasm file. Upload the module ibc build writes (.ibc/bot.wasm).`;
   if (file.size === 0) return `${file.name} is empty.`;
-  if (limits.max_wasm_bytes && file.size > limits.max_wasm_bytes)
+  if (limits && file.size > limits.max_wasm_bytes)
     return `${file.name} is ${formatBytes(file.size)}; the limit is ${formatBytes(limits.max_wasm_bytes)}.`;
   if (head.length < 4 || WASM_MAGIC.some((b, i) => head[i] !== b))
     return `${file.name} is not a WebAssembly module (it does not start with \\0asm).`;
@@ -61,7 +46,7 @@ export function checkNote(note: string): string | null {
 }
 
 /** Newest first; the server's order is not promised. */
-export function newestFirst(list: readonly Version[]): Version[] {
+export function newestFirst(list: readonly Submission[]): Submission[] {
   return [...list].sort((x, y) => (x.created_at < y.created_at ? 1 : x.created_at > y.created_at ? -1 : 0));
 }
 
@@ -73,7 +58,7 @@ export interface VersionState {
 }
 
 /** A version's state in a word: validating, valid, rejected, or invalid on the current patch. */
-export function versionState(v: Version): VersionState {
+export function versionState(v: Submission): VersionState {
   if (v.status === "rejected") return { word: "Rejected", tone: "bad", reason: v.reason };
   if (v.status !== "validated") return { word: "Validating", tone: "neutral", reason: null };
   if (v.current_patch_check?.status === "invalid")
@@ -82,12 +67,12 @@ export function versionState(v: Version): VersionState {
 }
 
 /** A version may be made live when it validated and the current patch accepts it. */
-export function canMakeLive(v: Version): boolean {
+export function canMakeLive(v: Submission): boolean {
   return !v.live && versionState(v).word === "Valid";
 }
 
 /** Poll while the server is still validating one. */
-export function isValidating(list: readonly Version[] | undefined): boolean {
+export function isValidating(list: readonly Submission[] | undefined): boolean {
   return (list ?? []).some((v) => versionState(v).word === "Validating");
 }
 

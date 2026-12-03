@@ -2,13 +2,13 @@
 // (from a row of the list below) also pins the opponent to the version it played in that series.
 
 import { useRef, useState, type FormEvent } from "react";
+import type { ScrimRequest } from "@/lib/api";
 import { shortId } from "@/lib/format";
 import { useLadder, useServerConfig, useTeamInfo } from "@/lib/queries";
 import { Button, Field, Input, Mono, Notice, Select, TextLink } from "@/ui";
 import { useVersions } from "../submissions/data";
 import { newestFirst, versionState } from "../submissions/model";
-import { useRequestScrim, type ScrimInput } from "./data";
-import { dailyQuota, maxGames } from "./model";
+import { useRequestScrim } from "./data";
 import { OpponentPicker, type Picked } from "./OpponentPicker";
 import { CliAside, RefusalNotice, VersionSelect } from "./ScrimParts";
 
@@ -44,16 +44,18 @@ export function ScrimForm({
   const request = useRequestScrim(teamId);
   const opponentRef = useRef<HTMLDivElement>(null);
 
-  const max = maxGames(config);
-  const quota = dailyQuota(config);
   // `GET team` says which version is live; the version list says so too, and may answer first.
   const ownLive = team.data?.live_submission ?? versions.data?.find((v) => v.live)?.submission_id ?? null;
   const ready = !versions.isPending && !(team.isPending && ownLive === null);
   const playable = newestFirst(versions.data ?? []).filter((v) => !v.live && versionState(v).word === "Valid");
 
-  const [opponent, setOpponent] = useState<Picked | null>(preset);
+  const [picked, setOpponent] = useState<Picked | null>(preset);
+  // A team given by id alone (`?opponent=<id>`) takes its name from the ladder.
+  const opponent = picked && { id: picked.id, name: ladder.data?.find((r) => r.team_id === picked.id)?.team_name ?? picked.name };
   const [opponentError, setOpponentError] = useState<string | null>(null);
-  const [games, setGames] = useState(Math.min(3, max));
+  const [chosenGames, setGames] = useState(3);
+  const max = config?.max_scrim_games;
+  const games = max ? Math.min(chosenGames, max) : chosenGames;
   const [sides, setSides] = useState<Sides>("alternate");
   // "" is the live version, the server's default.
   const [mine, setMine] = useState("");
@@ -68,7 +70,7 @@ export function ScrimForm({
       opponentRef.current?.querySelector("input")?.focus();
       return;
     }
-    const req: ScrimInput = { opponent_team_id: opponent.id, games, sides };
+    const req: ScrimRequest = { opponent_team_id: opponent.id, games, sides };
     if (mineOrNewest) req.my_submission_id = mineOrNewest;
     if (isRematch) req.against_series_id = rematch.seriesId;
     setSent({ opponent: opponent.name, games, ownVersion: req.my_submission_id !== undefined });
@@ -115,10 +117,10 @@ export function ScrimForm({
           </Notice>
         )}
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Games" hint={quota ? `From your ${quota} a day.` : "From your daily quota."}>
+          <Field label="Games" hint={config ? `From your ${config.unranked_daily_games} a day.` : "From your daily quota."}>
             {(c) => (
-              <Select {...c} value={games} onChange={(e) => setGames(Number(e.currentTarget.value))}>
-                {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+              <Select {...c} value={games} disabled={!max} onChange={(e) => setGames(Number(e.currentTarget.value))}>
+                {Array.from({ length: max ?? games }, (_, i) => i + 1).map((n) => (
                   <option key={n} value={n}>
                     {n} {n === 1 ? "game" : "games"}
                   </option>
@@ -143,7 +145,7 @@ export function ScrimForm({
           <RefusalNotice error={request.error} opponent={sent.opponent} ownCanPlay={ownLive !== null || sent.ownVersion} />
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" loading={request.isPending} disabled={!ready}>
+          <Button type="submit" variant="primary" loading={request.isPending} disabled={!ready || !config}>
             Request scrim
           </Button>
           {request.isSuccess && sent && (

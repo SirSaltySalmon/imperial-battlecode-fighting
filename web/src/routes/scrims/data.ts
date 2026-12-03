@@ -25,14 +25,11 @@ export function useRecentScrims(teamId: string) {
   });
 }
 
-/** `sides` is in the API but not yet in the client's `ScrimRequest`. */
-export type ScrimInput = ScrimRequest & { sides?: "a" | "b" | "alternate" };
-
 export function useRequestScrim(teamId: string) {
   const api = useApi();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (req: ScrimInput) => api.scrim(req),
+    mutationFn: (req: ScrimRequest) => api.scrim(req),
     onSuccess: () => client.invalidateQueries({ queryKey: scrimsKey(teamId) }),
   });
 }
