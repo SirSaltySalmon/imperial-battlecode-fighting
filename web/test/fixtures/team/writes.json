@@ -1,0 +1,4 @@
+{
+  "POST /v1/teams/join-code/rotate": { "status": 200, "body": { "team_id": "ta33a1e504f4b", "join_code": "KQZRTBNMVX" } },
+  "POST /v1/team/token": { "status": 200, "body": { "team_id": "ta33a1e504f4b", "name": "Quorum", "token": "ibt_3f9c2a7e5b1d4c8a9e0f6b2d7c4a1e8f5b3d9c6a2e7f0b4d8c1a5e9f3b7d2c6a" } }
+}
