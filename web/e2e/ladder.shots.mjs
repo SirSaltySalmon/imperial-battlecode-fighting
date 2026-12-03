@@ -13,7 +13,12 @@ import { LONG_TEAM, writeMocks } from "./ladder-mocks.mjs";
 const base = process.env.SHOTS_BASE ?? "http://127.0.0.1:5207";
 const out = process.env.SHOTS_OUT ?? "out/shots/ladder";
 const fx = (name) => new URL(`../test/fixtures/ladder/${name}.json`, import.meta.url).pathname;
-const generated = writeMocks();
+// The captain's team as this stack names it, so the 200-team ladder can place it 112th.
+const quorumId = await fetch(`${base}/v1/ladder`)
+  .then((r) => r.json())
+  .then((rows) => rows.find((r) => r.team_name === "Quorum")?.team_id)
+  .catch(() => undefined);
+const generated = writeMocks({ quorumId });
 let failed = false;
 
 function check(s, label) {

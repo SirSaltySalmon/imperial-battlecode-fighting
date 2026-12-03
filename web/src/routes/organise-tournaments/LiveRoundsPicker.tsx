@@ -4,7 +4,7 @@
 import { useId, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Input } from "@/ui";
-import { LIVE_ROUND_PRESETS, MAX_LIVE_ROUNDS, liveRoundsMeaning } from "./logic";
+import { liveRoundPresets, MAX_LIVE_ROUNDS, liveRoundsMeaning } from "./logic";
 
 const radio = "mt-0.5 size-4 shrink-0 accent-accent";
 
@@ -21,7 +21,8 @@ export interface LiveRoundsPickerProps {
 
 export function LiveRoundsPicker({ format, value, onChange, teams, disabled }: LiveRoundsPickerProps) {
   const id = useId();
-  const isPreset = LIVE_ROUND_PRESETS.some((p) => p.value === value);
+  const presets = liveRoundPresets(format);
+  const isPreset = presets.some((p) => p.value === value);
   const [custom, setCustom] = useState(!isPreset);
   const [text, setText] = useState(isPreset ? "4" : String(value));
   const n = Number(text);
@@ -36,7 +37,7 @@ export function LiveRoundsPicker({ format, value, onChange, teams, disabled }: L
   return (
     <fieldset className="flex flex-col gap-1.5" disabled={disabled}>
       <legend className="mb-1.5 text-sm font-medium text-ink">Live rounds</legend>
-      {LIVE_ROUND_PRESETS.map((p) => (
+      {presets.map((p) => (
         <label key={p.value} className="flex items-start gap-2 text-base text-ink">
           <input
             type="radio"

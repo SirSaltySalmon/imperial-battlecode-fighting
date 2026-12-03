@@ -13,18 +13,31 @@ export interface LiveRoundsPreset {
   label: string;
 }
 
-export const LIVE_ROUND_PRESETS: readonly LiveRoundsPreset[] = [
-  { value: 0, label: "Play everything automatically" },
-  { value: 1, label: "Hold the final" },
-  { value: 2, label: "Hold from the semi-finals" },
-  { value: 3, label: "Hold from the quarter-finals" },
-];
+const AUTOMATIC: LiveRoundsPreset = { value: 0, label: "Play everything automatically" };
+
+/** The choices a person is offered, named after the rounds of the format they hold. */
+export function liveRoundPresets(format: Format): readonly LiveRoundsPreset[] {
+  if (format === "double") {
+    return [
+      AUTOMATIC,
+      { value: 1, label: "Hold the grand final" },
+      { value: 2, label: "Hold from the losers final" },
+      { value: 3, label: "Hold the top 4" },
+    ];
+  }
+  return [
+    AUTOMATIC,
+    { value: 1, label: "Hold the final" },
+    { value: 2, label: "Hold from the semi-finals" },
+    { value: 3, label: "Hold from the quarter-finals" },
+  ];
+}
 
 export const MAX_LIVE_ROUNDS = 64;
 
 /** The preset's label, or "Hold the last 5 rounds" for a number no preset names. */
-export function liveRoundsLabel(n: number): string {
-  return LIVE_ROUND_PRESETS.find((p) => p.value === n)?.label ?? `Hold the last ${n} rounds`;
+export function liveRoundsLabel(format: Format, n: number): string {
+  return liveRoundPresets(format).find((p) => p.value === n)?.label ?? `Hold the last ${n} rounds`;
 }
 
 /** Rounds of a single-elimination bracket of `teams` (padded to a power of two). */
@@ -205,6 +218,14 @@ export function findPairing(t: Pick<Tournament, "rounds">, idx: number): PlacedP
 /** "1.5" for a half, "2" for a whole. */
 export function points(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+/** Games won, the winner's first, as "X won 2–1" reads: "" without a result. */
+export function wonText(p: Pick<Pairing, "a" | "winner" | "games_won">): string {
+  if (!p.games_won) return "";
+  const [a, b] = p.games_won;
+  const [w, l] = p.winner !== null && p.winner !== p.a ? [b, a] : [a, b];
+  return `${points(w)}–${points(l)}`;
 }
 
 // ---- refusals ----

@@ -21,6 +21,9 @@ const base = () => document.baseURI;
 /** Read once: the replay a live viewer shows never changes, and `?live=` and `?theme=` stay as loaded. */
 const OPTIONS = readOptions(location.search);
 
+/** A page that frames the viewer with a replay chose it: no menu of other replays, no file picker. */
+const FIXED = OPTIONS.live || (window.parent !== window && OPTIONS.replay !== null);
+
 /** Tell the framing page, in live mode only. */
 function tell(type: LiveEvent, message?: string) {
   if (OPTIONS.live) postToParent(liveMessage(type, OPTIONS.replay, message));
@@ -88,13 +91,13 @@ export function App() {
         setState({ kind: "error", what: "the live viewer", message });
         tell("error", message);
       }
-    } else {
+    } else if (!FIXED) {
       fetchLibrary(base()).then(setLibrary);
     }
   }, [openUrl]);
 
   const onEnded = useCallback(() => tell("ended"), []);
-  const dragging = useFileDrop(openFile, !OPTIONS.live);
+  const dragging = useFileDrop(openFile, !FIXED);
   const ready = state.kind === "ready" ? state : null;
   const title = ready ? `${ready.replay.names[0]} vs ${ready.replay.names[1]}` : "Duel replay viewer";
   useEffect(() => {
@@ -111,6 +114,7 @@ export function App() {
         onPick={(e) => openUrl(entryUrl(e))}
         onFile={openFile}
         live={OPTIONS.live}
+        fixed={FIXED}
       />
       {state.kind === "loading" && <div className="notice">Loading {state.what}...</div>}
       {state.kind === "error" && (
@@ -122,7 +126,7 @@ export function App() {
       {ready ? (
         <Viewer key={ready.id} replay={ready.replay} live={OPTIONS.live} onEnded={onEnded} />
       ) : (
-        state.kind !== "loading" && !OPTIONS.live && <Empty library={library} onPick={(e) => openUrl(entryUrl(e))} />
+        state.kind !== "loading" && !FIXED && <Empty library={library} onPick={(e) => openUrl(entryUrl(e))} />
       )}
       {dragging && <div className="drop">Drop an .ibcr replay to open it</div>}
     </div>

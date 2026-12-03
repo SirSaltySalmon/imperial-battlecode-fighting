@@ -124,7 +124,7 @@ async function walkRunning(s, state) {
   await page.getByText("was not queued").waitFor();
   await shot("queue-refused", { full: true });
   await page.getByRole("button", { name: "Queue games" }).first().click();
-  await page.getByText("Playing…").waitFor();
+  await page.getByText("Playing…").filter({ visible: true }).waitFor();
   await shot("queued-playing", { full: true });
   await page.getByRole("link", { name: "Watch" }).waitFor({ timeout: 15_000 });
   await shot("queued-decided", { full: true });
@@ -143,7 +143,8 @@ async function walkShow(s, state) {
   await page.evaluate(() => sessionStorage.clear());
   await page.getByRole("link", { name: "Watch" }).click();
   await page.waitForURL(`**${watch}`);
-  await page.getByText("Loading game 1…").waitFor();
+  // The real viewer may say `ready` before this looks: either state will do.
+  await page.getByText("Loading game 1…").or(page.getByText("Playing game 1 of 3.")).waitFor();
   await shot("watch-loading");
   await strangerSays(page, games[0]);
   await playGame(s, 0, "watch-game1-playing");

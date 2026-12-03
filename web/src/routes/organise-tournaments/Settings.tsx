@@ -34,7 +34,7 @@ export function Settings({ t }: { t: Tournament }) {
             <LiveRoundsEditor t={t} onDone={() => setEditing(false)} />
           ) : (
             <span className="flex flex-col">
-              <span>{liveRoundsLabel(t.live_rounds)}</span>
+              <span>{liveRoundsLabel(t.format, t.live_rounds)}</span>
               <span className="text-sm text-ink-3">{liveRoundsMeaning(t.format, t.live_rounds, t.entrants.length || undefined)}</span>
             </span>
           )}

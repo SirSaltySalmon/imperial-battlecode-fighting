@@ -7,7 +7,7 @@ const NAMES = ["ram", "siphon", "gyro", "cortex", "piston", "bulwark", "anvil", 
 const SUFFIXES = ["vector", "quill", "harbour", "meridian", "tundra", "cobalt", "flint", "sable", "juniper", "delta"];
 const TIERS = ["Radiant", "Immortal", "Ascendant", "Diamond", "Platinum", "Gold", "Silver", "Bronze", "Iron"];
 
-/** Quorum, the captain's team on the local stack, sits 112th. */
+/** Quorum, the captain's team on the local stack, sits 112th. Its id differs per stack: writeMocks takes it. */
 const QUORUM = { index: 111, id: "ta33a1e504f4b", name: "Quorum" };
 /** The team whose profile is shot with a long name and every kind of series. */
 export const LONG_TEAM = "tm00000000004";
@@ -23,7 +23,7 @@ function teamName(i) {
 
 /** `GET /v1/ladder` with `n` teams in rating order: every 17th rating ties the one above (and shares its
  * rank), every 23rd team from the 8th is provisional, the tiers are nine equal bands. */
-export function bigLadder(n = 200) {
+export function bigLadder(n = 200, quorumId = QUORUM.id) {
   const rows = [];
   let rating = 2010;
   let rank = 1;
@@ -38,7 +38,7 @@ export function bigLadder(n = 200) {
     const quorum = i === QUORUM.index;
     rows.push({
       rank,
-      team_id: quorum ? QUORUM.id : teamId(i),
+      team_id: quorum ? quorumId : teamId(i),
       team_name: quorum ? QUORUM.name : teamName(i),
       rating,
       tier: provisional ? null : TIERS[Math.floor((i * TIERS.length) / n)],
@@ -112,7 +112,7 @@ export function longTeam() {
 }
 
 /** Write `{ "GET /v1/…": { status, body } }` mock files under out/mocks/ladder/ and return their paths. */
-export function writeMocks() {
+export function writeMocks({ quorumId } = {}) {
   const dir = new URL("../../out/mocks/ladder/", import.meta.url);
   mkdirSync(dir, { recursive: true });
   const write = (name, mock) => {
@@ -122,7 +122,7 @@ export function writeMocks() {
   };
   const long = longTeam();
   return {
-    ladder200: write("ladder-200", { "GET /v1/ladder": { status: 200, body: bigLadder() } }),
+    ladder200: write("ladder-200", { "GET /v1/ladder": { status: 200, body: bigLadder(200, quorumId) } }),
     teamLong: write("team-long", {
       "GET /v1/ladder": { status: 200, body: long.ladder },
       "GET /v1/matches": { status: 200, body: long.matches },

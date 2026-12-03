@@ -151,7 +151,7 @@ describe("words", () => {
     expect(stateWord("odd")).toBe("Odd");
     expect(kindLabel("unranked")).toBe("Scrim");
     expect(kindLabel("ranked")).toBe("Ranked");
-    expect(fieldText({ field: { kind: "top", n: 8 } })).toBe("Top 8 by rating");
+    expect(fieldText({ field: { kind: "top", n: 8 } })).toBe("The top 8 of the ladder");
     expect(fieldText({ field: { kind: "list", team_ids: ["a", "b"] } })).toBe("2 invited teams");
   });
 

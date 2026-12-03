@@ -43,7 +43,7 @@ function Watch({ id, idx }: { id: string; idx: number }) {
       <Page title={TITLE} width="full" crumbs={crumbs}>
         <div role="status" aria-label="Loading" className="flex flex-col gap-4">
           <Skeleton className="h-10 w-full" />
-          <Skeleton className="mx-auto aspect-video h-auto w-full max-w-[calc((100dvh-14rem)*16/9)]" />
+          <Skeleton className="mx-auto aspect-[3/4] sm:aspect-video h-auto w-full max-w-[calc((100dvh-14rem)*16/9)]" />
         </div>
       </Page>
     );
@@ -110,7 +110,7 @@ function SeriesLoader({ id, children }: { id: string; children: (s: Series) => R
   const api = useApi();
   // Sealed games do not change: one fetch is enough.
   const q = useQuery({ queryKey: ["organise-tournaments", "series", id], queryFn: () => api.series(id), staleTime: Infinity });
-  if (q.isPending) return <Skeleton className="mx-auto aspect-video h-auto w-full max-w-[calc((100dvh-14rem)*16/9)]" />;
+  if (q.isPending) return <Skeleton className="mx-auto aspect-[3/4] sm:aspect-video h-auto w-full max-w-[calc((100dvh-14rem)*16/9)]" />;
   if (q.isError) return <ErrorNotice error={q.error} retry={() => void q.refetch()} title="The pairing's games did not load" />;
   return <>{children(q.data)}</>;
 }

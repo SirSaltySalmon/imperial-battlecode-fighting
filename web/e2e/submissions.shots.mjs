@@ -71,7 +71,7 @@ if (flows) {
   await page.getByLabel("Make it live once it validates").uncheck();
   await page.getByRole("button", { name: "Upload version" }).click();
   // The server keeps one row per module: uploading ram again answers with that row, live if it already is.
-  await page.getByText(/validated(\. It is not live\.| and is live\.)/).waitFor();
+  await page.getByText(/validated(\. It was not made live\.| and was made live\.)/).waitFor();
   await s.shot("flow-4-uploaded", { full: true });
 
   // Make it live from the table (on a later run it may be live already).

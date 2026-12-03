@@ -44,7 +44,7 @@ Not done yet: kicking or banning a single user. Accounts and team membership arr
 |---|---|---|
 | Uploads per team per rolling hour | 20 | `IBC_UPLOADS_PER_HOUR` (0 = off) |
 | Requests per team token per minute | 120 | `IBC_API_PER_MINUTE` (0 = off) |
-| Requests per client IP per minute without a team token | 300 | `IBC_PUBLIC_PER_MINUTE` (0 = off) |
+| API requests per client IP per minute without a team token | 300 | `IBC_PUBLIC_PER_MINUTE` (0 = off) |
 | Client IP from the last `X-Forwarded-For` entry | off | `IBC_TRUST_PROXY=true` behind exactly one proxy |
 | Largest bot module | 16 MiB | `IBC_MAX_WASM_BYTES` |
 | Submissions kept per team | 200 | `IBC_SUBMISSIONS_KEPT` (0 = keep all) |

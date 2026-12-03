@@ -13,6 +13,7 @@ import {
   pairingAction,
   pairingLabel,
   points,
+  wonText,
   rankedPaused,
   refusalText,
   singleRounds,
@@ -32,9 +33,11 @@ const GYRO = "tbd007e1fff5d";
 
 describe("live rounds", () => {
   it("names presets and custom numbers", () => {
-    expect(liveRoundsLabel(0)).toBe("Play everything automatically");
-    expect(liveRoundsLabel(2)).toBe("Hold from the semi-finals");
-    expect(liveRoundsLabel(5)).toBe("Hold the last 5 rounds");
+    expect(liveRoundsLabel("single", 0)).toBe("Play everything automatically");
+    expect(liveRoundsLabel("single", 2)).toBe("Hold from the semi-finals");
+    expect(liveRoundsLabel("double", 2)).toBe("Hold from the losers final");
+    expect(liveRoundsLabel("double", 0)).toBe("Play everything automatically");
+    expect(liveRoundsLabel("single", 5)).toBe("Hold the last 5 rounds");
   });
 
   it("says what is held in each format", () => {
@@ -146,6 +149,11 @@ describe("the show", () => {
     expect(s.get(GYRO)).toBe(0.5);
     expect(points(1.5)).toBe("1.5");
     expect(points(2)).toBe("2");
+  });
+  it("puts the winner's games first", () => {
+    expect(wonText({ a: "t1", winner: "t2", games_won: [1, 2] })).toBe("2–1");
+    expect(wonText({ a: "t1", winner: "t1", games_won: [2.5, 0.5] })).toBe("2.5–0.5");
+    expect(wonText({ a: "t1", winner: null, games_won: null })).toBe("");
   });
 
   it("keeps the show across a reload, limited to this series", () => {

@@ -1,5 +1,5 @@
-// The bar over the page: what is open, the replay folder menu, and the file picker. In live mode the page
-// that frames the viewer chooses the replay, so the menu and the picker are not there.
+// The bar over the page: what is open, the replay folder menu, and the file picker. A page that frames the
+// viewer chooses the replay, so there (`fixed`) the menu, the picker and the replay's address are not shown.
 
 import { useRef } from "react";
 import { entryLabel, type LibraryEntry } from "../data/library";
@@ -14,18 +14,20 @@ interface Props {
   onPick(entry: LibraryEntry): void;
   onFile(file: File): void;
   live: boolean;
+  /** The replay was chosen by the page that frames the viewer. */
+  fixed: boolean;
 }
 
-export function TopBar({ title, source, library, current, onPick, onFile, live }: Props) {
+export function TopBar({ title, source, library, current, onPick, onFile, live, fixed }: Props) {
   const file = useRef<HTMLInputElement>(null);
   return (
     <header className="top">
       <span className="brand">Duel replay</span>
       <span className="title">{title}</span>
-      {source && !live && <span className="muted source">{source}</span>}
+      {source && !fixed && <span className="muted source">{source}</span>}
       {live && <span className="live-tag">Live</span>}
       <span className="spacer" />
-      {!live && library.length > 0 && (
+      {!fixed && library.length > 0 && (
         <select
           className="library"
           value={current}
@@ -43,7 +45,7 @@ export function TopBar({ title, source, library, current, onPick, onFile, live }
           ))}
         </select>
       )}
-      {!live && (
+      {!fixed && (
         <>
           <button onClick={() => file.current?.click()}>Open replay</button>
           <input

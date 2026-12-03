@@ -24,7 +24,7 @@ export function Component() {
     return (
       <Page title="Game" crumbs={[matchesCrumb]} width="full">
         <Skeleton className="h-6 w-80 max-w-full" />
-        <Skeleton className="aspect-video h-auto w-full rounded-md" />
+        <Skeleton className="aspect-[3/4] h-auto sm:aspect-video w-full rounded-md" />
       </Page>
     );
   }

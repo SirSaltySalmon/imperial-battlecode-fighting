@@ -286,6 +286,12 @@ fn is_worker_route(path: &str) -> bool {
         || path.starts_with("/v1/blobs/")
 }
 
+/// The API, as opposed to the files of the website and the viewer: one page load fetches dozens of those,
+/// and a room of people behind one address would spend the API's per-address limit on them.
+fn is_api_route(path: &str) -> bool {
+    path.starts_with("/v1/")
+}
+
 /// The team behind a credential: a team token's team, or the team of the user behind a user token
 /// (`ibu_`) or a session (`ibs_`, bearer or cookie). A user without a team, or an unknown credential,
 /// counts against the client IP.
@@ -373,7 +379,7 @@ fn too_large_upload(app: &App, req: &Request) -> Option<Response> {
 }
 
 /// Rate limits, the suspension check on team writes, and the audit log of admin writes, in front of every
-/// route. Worker routes and admin requests are never rate limited.
+/// route. Worker routes, admin requests and the static files of the sites are never rate limited.
 pub async fn guard(State(g): State<Guard>, req: Request, next: Next) -> Response {
     let credential = bearer(req.headers())
         .ok()
@@ -382,7 +388,7 @@ pub async fn guard(State(g): State<Guard>, req: Request, next: Next) -> Response
     if credential.as_deref().is_some_and(|c| is_admin(&g.app, c)) {
         return audited(&g.app, req, next).await;
     }
-    if is_worker_route(req.uri().path()) {
+    if is_worker_route(req.uri().path()) || !is_api_route(req.uri().path()) {
         return next.run(req).await;
     }
     if let Some(res) = too_large_upload(&g.app, &req) {

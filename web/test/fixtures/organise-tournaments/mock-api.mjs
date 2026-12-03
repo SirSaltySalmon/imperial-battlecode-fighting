@@ -148,9 +148,23 @@ function save(state, t) {
 }
 
 /** Route a Playwright page's `/v1` requests through the state. */
+/** A finished public game on the stack being shot: the fixture's own match ids belong to an older stack. */
+let realReplay;
+async function stackReplay(origin) {
+  realReplay ??= fetch(`${origin}/v1/matches?limit=20`)
+    .then((r) => r.json())
+    .then((list) => (list.matches ?? list).find((m) => m.state === "done" && m.replay_url)?.replay_url);
+  return realReplay;
+}
+
 export async function route(page, state) {
   await page.route("**/v1/**", async (r) => {
     const req = r.request();
+    const url = new URL(req.url());
+    if (/^\/v1\/matches\/[^/]+\/replay$/.test(url.pathname) && SERIES.matches.some((m) => m.replay_url === url.pathname)) {
+      const replay = await stackReplay(url.origin).catch(() => undefined);
+      if (replay) return r.fallback({ url: new URL(replay, url.origin).href });
+    }
     const a = answer(state, req.method(), new URL(req.url()).pathname, req.postData());
     if (!a) return r.fallback();
     await r.fulfill({ status: a.status ?? 200, contentType: "application/json", body: JSON.stringify(a.body) });

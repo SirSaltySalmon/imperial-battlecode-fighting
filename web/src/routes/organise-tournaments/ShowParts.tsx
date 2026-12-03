@@ -5,7 +5,7 @@ import type { Ref } from "react";
 import { Link } from "react-router";
 import type { Match, Tournament } from "@/lib/api";
 import { Button, Notice, SideMark, TextLink, type Side } from "@/ui";
-import { points, type PlacedPairing } from "./logic";
+import { points, wonText, type PlacedPairing } from "./logic";
 
 /** The two teams in the pairing's order, each with its side in this game, and the points of ended games. */
 export function Scoreboard({ p, game, a, b }: { p: PlacedPairing; game: Pick<Match, "bot_a">; a: number; b: number }) {
@@ -35,7 +35,7 @@ export function Scoreboard({ p, game, a, b }: { p: PlacedPairing; game: Pick<Mat
 export function Revealed({ t, placed, toNext }: { t: Tournament; placed: PlacedPairing; toNext: PlacedPairing | null }) {
   const p = placed.pairing;
   const winner = p.winner === p.a ? p.a_name : p.winner === p.b ? p.b_name : null;
-  const games = p.games_won ? `${points(p.games_won[0])}–${points(p.games_won[1])}` : null;
+  const games = wonText(p);
   return (
     <Notice
       tone="ok"

@@ -112,6 +112,10 @@ describe("matches", () => {
     expect(url.searchParams.get("live")).toBe("1");
     expect(new URL(viewerUrl("/v1/matches/m1/replay"), "http://x").searchParams.has("live")).toBe(false);
   });
+  it("passes the site's theme to the viewer", () => {
+    expect(new URL(viewerUrl("/v1/matches/m1/replay", { theme: "light" }), "http://x").searchParams.get("theme")).toBe("light");
+    expect(new URL(viewerUrl("/v1/matches/m1/replay"), "http://x").searchParams.has("theme")).toBe(false);
+  });
   it("asks for the team view of a match the signed-in team played", () => {
     expect(replayPath("m1", "team")).toBe("/v1/matches/m1/replay?view=team");
     const href = viewerHref("m1", "team");

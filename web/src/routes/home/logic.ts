@@ -127,13 +127,13 @@ export function kindLabel(kind: string): string {
   return kind;
 }
 
-/** "Top 8 by rating", "All teams with a live version", "6 invited teams". */
+/** "The top 8 of the ladder", "All teams with a live version", "6 invited teams". */
 export function fieldText(t: Pick<TournamentSummary, "field">): string {
   switch (t.field.kind) {
     case "all":
       return "Every team with a valid live version";
     case "top":
-      return `Top ${t.field.n} by rating`;
+      return `The top ${t.field.n} of the ladder`;
     case "list":
       return `${t.field.team_ids.length} invited teams`;
   }

@@ -9,7 +9,7 @@ import { useApi } from "@/lib/app-context";
 import { cn } from "@/lib/cn";
 import { decidedText } from "@/lib/format";
 import { Button, Confirm, Notice, Panel, Spinner, TD, TH, TR, Table, Tag } from "@/ui";
-import { heldInPlayOrder, isAlreadyRevealed, pairingAction, points, refusalText, type PlacedPairing } from "./logic";
+import { heldInPlayOrder, isAlreadyRevealed, pairingAction, refusalText, wonText, type PlacedPairing } from "./logic";
 import { useTournamentWrite } from "./queries";
 
 export function HeldPairings({ t }: { t: Tournament }) {
@@ -37,33 +37,50 @@ export function HeldPairings({ t }: { t: Tournament }) {
           <thead>
             <tr>
               <TH>Pairing</TH>
-              <TH>Teams</TH>
-              <TH>State</TH>
-              <TH align="right" aria-label="Action" />
+              <TH className="hidden sm:table-cell">Teams</TH>
+              <TH className="hidden sm:table-cell">State</TH>
+              <TH align="right" aria-label="Action" className="hidden sm:table-cell" />
             </tr>
           </thead>
           <tbody>
-            {held.map((p) => (
-              <TR key={p.pairing.idx}>
-                <TD className="font-medium">{p.label}</TD>
-                <TD className="max-w-80">
-                  <Teams p={p} />
-                </TD>
-                <TD>
-                  <StateCell p={p.pairing} />
-                </TD>
-                <TD align="right">
-                  <Action
-                    t={t}
-                    p={p}
-                    primary={p.pairing.idx === first}
-                    queueing={queue.isPending && queue.variables === p.pairing.idx}
-                    onQueue={() => doQueue(p.pairing.idx)}
-                    onReveal={() => setRevealing(p)}
-                  />
-                </TD>
-              </TR>
-            ))}
+            {held.map((p) => {
+              const action = (
+                <Action
+                  t={t}
+                  p={p}
+                  primary={p.pairing.idx === first}
+                  queueing={queue.isPending && queue.variables === p.pairing.idx}
+                  onQueue={() => doQueue(p.pairing.idx)}
+                  onReveal={() => setRevealing(p)}
+                />
+              );
+              return (
+                <TR key={p.pairing.idx}>
+                  <TD className="font-medium">
+                    <span className="hidden sm:inline">{p.label}</span>
+                    {/* On a phone the row stacks in this one cell, so its action stays on screen. */}
+                    <div className="flex flex-col items-start gap-1.5 py-2 font-normal whitespace-normal sm:hidden">
+                      <span className="flex items-center gap-2 font-medium">
+                        {p.label} <StateCell p={p.pairing} />
+                      </span>
+                      <span className="text-ink-2">
+                        <Teams p={p} />
+                      </span>
+                      {action}
+                    </div>
+                  </TD>
+                  <TD className="hidden max-w-80 sm:table-cell">
+                    <Teams p={p} />
+                  </TD>
+                  <TD className="hidden sm:table-cell">
+                    <StateCell p={p.pairing} />
+                  </TD>
+                  <TD align="right" className="hidden sm:table-cell">
+                    {action}
+                  </TD>
+                </TR>
+              );
+            })}
           </tbody>
         </Table>
       )}
@@ -96,7 +113,7 @@ export function HeldPairings({ t }: { t: Tournament }) {
 function Seat({ name, seed, waitingFor, bye }: { name: string | null; seed: number | null; waitingFor: string | null; bye: boolean }) {
   if (name === null && bye) return <span className="text-ink-3">Bye</span>;
   if (name === null) {
-    return <span className="hatch rounded-sm px-1.5 text-ink-3">{waitingFor ? `waiting for the ${waitingFor.toLowerCase()}` : "to be decided"}</span>;
+    return <span className="hatch rounded-sm px-1.5 whitespace-nowrap text-ink-3">{waitingFor ? `waiting for the ${waitingFor.toLowerCase()}` : "to be decided"}</span>;
   }
   return (
     <span className="inline-flex min-w-0 items-baseline gap-1.5">
@@ -112,7 +129,7 @@ function Teams({ p }: { p: PlacedPairing }) {
   const q = p.pairing;
   const winner = q.state === "done" || q.state === "bye" ? q.winner : null;
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
       <span className={cn("min-w-0", winner && winner === q.a && "font-semibold")}>
         <Seat name={q.a_name} seed={q.seed_a} waitingFor={p.waitingFor} bye={q.state === "bye"} />
       </span>
@@ -145,7 +162,7 @@ function StateCell({ p }: { p: Pairing }) {
 
 function ResultText({ p }: { p: Pairing }) {
   const name = p.winner === p.a ? p.a_name : p.winner === p.b ? p.b_name : null;
-  const games = p.games_won ? `${points(p.games_won[0])}–${points(p.games_won[1])}` : "";
+  const games = wonText(p);
   return (
     <span className="text-ink-2">
       {name ? (

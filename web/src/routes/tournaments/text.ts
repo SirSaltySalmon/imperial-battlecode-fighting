@@ -26,7 +26,7 @@ export function fieldText(f: TournamentField): string {
     case "all":
       return "Every team with a valid live version";
     case "top":
-      return `The top ${f.n} on the ladder`;
+      return `The top ${f.n} of the ladder`;
     case "list":
       return `${f.team_ids.length} chosen team${f.team_ids.length === 1 ? "" : "s"}`;
   }

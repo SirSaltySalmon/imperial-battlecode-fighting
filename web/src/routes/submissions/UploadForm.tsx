@@ -112,7 +112,7 @@ function Uploaded({ res }: { res: UploadResponse }) {
   return (
     <p role="status" className="text-base text-ink-2">
       Version <Mono title={res.submission_id}>{shortId(res.submission_id)}</Mono> validated
-      {res.live ? " and is live." : ". It is not live."}
+      {res.live ? " and was made live." : ". It was not made live."}
     </p>
   );
 }

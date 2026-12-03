@@ -110,7 +110,7 @@ function Tournaments({ rows, pausedUntil }: { rows: TournamentSummary[]; pausedU
                 <TD align="right" className="hidden sm:table-cell">
                   {t.status === "draft" ? <span className="text-ink-3">—</span> : (t.entrants ?? "—")}
                 </TD>
-                <TD className="hidden text-ink-2 md:table-cell">{liveRoundsLabel(t.live_rounds)}</TD>
+                <TD className="hidden text-ink-2 md:table-cell">{liveRoundsLabel(t.format, t.live_rounds)}</TD>
                 <TD className="hidden md:table-cell">
                   <Time iso={t.created_at} className="text-ink-2" />
                 </TD>

@@ -180,9 +180,9 @@
   background: var(--text);
   color: #fff;
   border-radius: 3px;
-  max-width: 100%;
+  /* As narrow as the longest word: "charged attack" breaks between its words, never inside one. */
+  width: min-content;
   text-align: center;
-  overflow-wrap: anywhere;
 }
 
 .robot-feedback {

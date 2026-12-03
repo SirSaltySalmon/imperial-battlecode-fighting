@@ -218,6 +218,13 @@ async fn over_the_limit_answers_429_with_retry_after() {
     assert!((1..=20).contains(&secs), "{secs}");
     assert_eq!(body["retry_after"], secs);
 
+    // Nor are the files of the website: only the API is limited.
+    for _ in 0..10 {
+        let from = [("x-forwarded-for", "192.0.2.99")];
+        let (status, _, _) = send(&router, "GET", "/assets/app.js", None, &from, vec![]).await;
+        assert_ne!(status, StatusCode::TOO_MANY_REQUESTS);
+    }
+
     // The admin token and worker routes are not limited.
     for _ in 0..10 {
         let (status, _, _) =

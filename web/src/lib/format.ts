@@ -72,10 +72,11 @@ export function viewerHref(matchId: string, view?: "team"): string {
 
 /**
  * The viewer opened on a replay URL. `live`: the spoiler-free mode organisers watch a sealed pairing in, where
- * markers appear as playback passes them and the result only at the end.
+ * markers appear as playback passes them and the result only at the end. `theme`: the site's, so the frame
+ * matches the page around it.
  */
-export function viewerUrl(replayUrl: string, opts: { live?: boolean } = {}): string {
-  return `/viewer/?replay=${encodeURIComponent(replayUrl)}${opts.live ? "&live=1" : ""}`;
+export function viewerUrl(replayUrl: string, opts: { live?: boolean; theme?: "dark" | "light" } = {}): string {
+  return `/viewer/?replay=${encodeURIComponent(replayUrl)}${opts.live ? "&live=1" : ""}${opts.theme ? `&theme=${opts.theme}` : ""}`;
 }
 
 /** "7–4", or the state while the match is not done. */

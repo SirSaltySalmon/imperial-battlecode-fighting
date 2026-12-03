@@ -32,7 +32,7 @@ describe("words", () => {
   it("says best of, the field, the games won", () => {
     expect(bestOfText(3)).toBe("Best of 3");
     expect(bestOfText(1)).toBe("One game");
-    expect(fieldText({ kind: "top", n: 8 })).toBe("The top 8 on the ladder");
+    expect(fieldText({ kind: "top", n: 8 })).toBe("The top 8 of the ladder");
     expect(fieldText({ kind: "list", team_ids: ["a"] })).toBe("1 chosen team");
     expect(gamesText(2)).toBe("2");
     expect(gamesText(1.5)).toBe("1.5");

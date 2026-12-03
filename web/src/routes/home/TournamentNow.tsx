@@ -12,8 +12,8 @@ import { currentTournament, fieldText } from "./logic";
 
 const STATUS: Record<TournamentSummary["status"], { label: string; tone: Tone }> = {
   draft: { label: "Draft", tone: "neutral" },
-  locked: { label: "Field locked", tone: "warn" },
-  running: { label: "Running", tone: "accent" },
+  locked: { label: "Locked", tone: "neutral" },
+  running: { label: "Running", tone: "ok" },
   finished: { label: "Finished", tone: "neutral" },
 };
 
@@ -62,7 +62,7 @@ export function TournamentNow({ teamId }: { teamId?: string }) {
           {fieldText(t)}
           {t.entrants !== undefined && t.status !== "draft" ? `: ${t.entrants} teams` : ""}
         </Fact>
-        {live && <Fact label="Played live">{live}</Fact>}
+        {live && <Fact label="Held for the live show">{live}</Fact>}
         {t.started_at ? (
           <Fact label="Started">
             <Time iso={t.started_at} />

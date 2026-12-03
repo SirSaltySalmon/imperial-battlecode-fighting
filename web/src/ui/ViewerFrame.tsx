@@ -1,8 +1,8 @@
-// The replay viewer framed in a page: 16:9, as wide as its container, nothing drawn over it. The viewer is
+// The replay viewer framed in a page: 16:9 (3:4 on a phone), as wide as its container, nothing drawn over it. The viewer is
 // served by the coordinator under /viewer/ (same origin, so it can fetch the replay). It passes on the
-// viewer's messages about the replay it framed and ignores every other message.
+// viewer's messages about the replay it framed and ignores every other message. It passes the site's theme on.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { viewerUrl } from "@/lib/format";
 
@@ -54,6 +54,8 @@ export interface ViewerFrameProps {
 /** Remount it (`key`) to load the replay again after an error. */
 export function ViewerFrame({ replay, live = false, title, onReady, onEnded, onError, className }: ViewerFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  // The site's theme when the frame opened. Read once: changing the frame's address would reload the game.
+  const [theme] = useState<"dark" | "light">(() => (document.documentElement.dataset.theme === "light" ? "light" : "dark"));
   const handlers = useRef({ onReady, onEnded, onError });
   handlers.current = { onReady, onEnded, onError };
 
@@ -69,8 +71,9 @@ export function ViewerFrame({ replay, live = false, title, onReady, onEnded, onE
   }, [replay]);
 
   return (
-    <div className={cn("aspect-video w-full overflow-hidden rounded-md border border-line bg-sunken", className)}>
-      <iframe ref={frame} src={viewerUrl(replay, { live })} title={title} className="block size-full border-0" allow="fullscreen" />
+    // 16:9 from the small breakpoint up; on a phone a 16:9 frame is too short to show the arena under the bars.
+    <div className={cn("aspect-[3/4] w-full overflow-hidden rounded-md border border-line bg-sunken sm:aspect-video", className)}>
+      <iframe ref={frame} src={viewerUrl(replay, { live, theme })} title={title} className="block size-full border-0" allow="fullscreen" />
     </div>
   );
 }
