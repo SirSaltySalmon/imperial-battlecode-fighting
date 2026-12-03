@@ -1,0 +1,8 @@
+{
+ "GET /v1/matches": {
+  "body": {
+   "matches": [],
+   "next": null
+  }
+ }
+}

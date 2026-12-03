@@ -1,10 +1,9 @@
-// Stub: the unit that owns this folder replaces it. The paths are fixed (see web/README.md).
+// What has been played: the list of series, one series, and the page that plays one game.
 
 import type { RouteObject } from "react-router";
-import { Stub } from "@/app/fallbacks";
 
 export const routes: RouteObject[] = [
-  { path: "matches", element: <Stub title="Matches" /> },
-  { path: "matches/:id", element: <Stub title="Match" /> },
-  { path: "series/:id", element: <Stub title="Series" /> },
+  { path: "matches", lazy: () => import("./Matches") },
+  { path: "matches/:id", lazy: () => import("./Match") },
+  { path: "series/:id", lazy: () => import("./Series") },
 ];
