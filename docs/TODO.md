@@ -70,8 +70,10 @@ contest needs them.
 
 - [ ] **Cross-platform determinism.** `.github/workflows/determinism.yml` (Linux arm64, Windows, macOS arm64)
   has never run for Duel. Trigger it by hand; it is the proof behind "the same result on any machine".
-- [ ] **`ibc toolchain install` download.** The sha256 pins are the digests the wasi-sdk release publishes,
-  but no archive was ever fetched by it.
+- [ ] **Toolchain installs off macOS arm64.** The wasi-sdk download (first C++ build, or
+  `ibc toolchain install cpp`) and the Rust install with `rustup-init` (first Rust build with no cargo, or
+  `ibc toolchain install rust`) ran end to end on macOS arm64 only. The Linux and Windows paths, the other
+  wasi-sdk pins, and `rustup-init.exe -y` on a Windows machine without the MSVC build tools have never run.
 - [ ] **Release pipeline.** `.github/workflows/release.yml` has never run. Use its `workflow_dispatch` dry
   run before the first tag.
 - [ ] **Workflow lint.** The YAML was parsed, not linted. Run `actionlint`.

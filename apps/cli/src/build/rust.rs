@@ -1,15 +1,19 @@
-//! Rust bots: `cargo build --target wasm32-wasip1` in the bot directory.
+//! Rust bots: `cargo build --target wasm32-wasip1` in the bot directory, with the cargo `toolchain::cargo`
+//! picks (and installs Rust or its wasm target for, when needed).
 
+use crate::toolchain;
 use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const TARGET: &str = "wasm32-wasip1";
 
 /// Build the crate in `dir` and return the path of the wasm that cargo produced.
 pub fn build(dir: &Path, release: bool) -> Result<PathBuf> {
-    let mut cmd = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    cmd.current_dir(dir).args([
+    let cargo = toolchain::cargo(dir).context("Rust bots are built with cargo")?;
+    // With the toolchain cargo was chosen with (`RUSTUP_TOOLCHAIN` when the user's rustup has none active).
+    let mut cmd = cargo.command(&cargo.program, dir);
+    cmd.args([
         "build",
         "--target",
         TARGET,
@@ -34,12 +38,13 @@ pub fn build(dir: &Path, release: bool) -> Result<PathBuf> {
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .output()
-        .with_context(|| format!("running cargo in {} (is Rust installed?)", dir.display()))?;
+        .with_context(|| format!("running {} in {}", cargo.program.display(), dir.display()))?;
     if !out.status.success() {
         bail!(
-            "cargo build failed in {} ({}). If the target is missing: rustup target add {TARGET}",
+            "cargo build failed in {} ({}, with {})",
             dir.display(),
-            out.status
+            out.status,
+            cargo.program.display()
         );
     }
     // The last binary artifact that is a .wasm file is the bot.
