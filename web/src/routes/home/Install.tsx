@@ -1,4 +1,5 @@
-// How to get `ibc`: the release this server publishes (`GET distribution`), or pip when it publishes none.
+// How to get `ibc`: the template repository, which carries it for every platform, and the archives of the
+// release this server publishes (`GET distribution`) for anyone who wants exactly that version.
 
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
@@ -6,8 +7,9 @@ import { useApi } from "@/lib/app-context";
 import { safeUrl, shortId } from "@/lib/format";
 import { CodeBlock, CopyButton, ErrorNotice, Mono, Skeleton, TD, TH, TR, Table } from "@/ui";
 
-/** The pip package of `ibc` (xtask/src/distribution.rs), for a server that publishes no distribution. */
-export const PIP_PACKAGE = "imperial-battlecode";
+/** The template repository participants start from; its `setup.sh` puts `ibc` on PATH. */
+const TEMPLATE_URL = "https://github.com/SirSaltySalmon/ibc-fighting-template";
+const SETUP = `git clone ${TEMPLATE_URL}\ncd ibc-fighting-template\n./setup.sh        # Windows without bash: setup.cmd`;
 
 export const distributionKey = ["home", "distribution"] as const;
 
@@ -33,12 +35,10 @@ export function Install() {
   if (q.isPending) return <Skeleton className="h-11 w-full" />;
   if (q.isError) return <ErrorNotice error={q.error} retry={() => void q.refetch()} title="Could not load the downloads" />;
   const d = q.data;
-  // A distribution's `pip` pins its version: `imperial-battlecode==0.3.1`.
-  const pip = `pip install --upgrade ${d ? d.pip : PIP_PACKAGE}`;
-  if (!d || d.artifacts.length === 0) return <CodeBlock>{pip}</CodeBlock>;
+  if (!d || d.artifacts.length === 0) return <CodeBlock>{SETUP}</CodeBlock>;
   return (
     <div className="flex flex-col gap-2">
-      <CodeBlock>{pip}</CodeBlock>
+      <CodeBlock>{SETUP}</CodeBlock>
       <p className="text-sm text-ink-3">
         Or download version <Mono>{d.version}</Mono> for your platform and put <Mono>ibc</Mono> on your path:
       </p>

@@ -1,6 +1,8 @@
 //! `distribution.json`: what the coordinator serves at `GET /v1/distribution` (set `IBC_DISTRIBUTION` to
-//! the file) and what `ibc update` reads to tell a participant how to upgrade. One entry per release
-//! archive found next to it, with its download URL and SHA-256.
+//! the file) and what `ibc update` reads to tell a participant how to upgrade. One entry per participant
+//! archive (`ibc-<version>-<target>.tar.gz`) found next to it, with its download URL and SHA-256. The
+//! server archives are not listed: participants never install them, and organisers take them from the
+//! release with its `SHA256SUMS`.
 //!
 //! `cargo xtask dist` rewrites it after every archive it packs; `cargo xtask dist distribution [dir]`
 //! rewrites it from whatever archives are in `dir` (the release job runs it once over all six targets).
@@ -11,8 +13,6 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub const FILE: &str = "distribution.json";
-/// The pip package that installs the same `ibc` (packaging/pip).
-pub const PIP_PACKAGE: &str = "imperial-battlecode";
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Artifact {
@@ -28,8 +28,6 @@ pub struct Distribution {
     /// Version of `ibc` (the engine version).
     pub version: String,
     pub patch: PatchId,
-    /// `pip install --upgrade <pip>` installs exactly this version.
-    pub pip: String,
     pub artifacts: Vec<Artifact>,
 }
 
@@ -40,12 +38,11 @@ pub fn default_base_url(version: &str) -> String {
     )
 }
 
-/// The target triple of an archive `ibc-<version>-<target>.tar.gz|.zip` of this version.
+/// The target triple of a participant archive `ibc-<version>-<target>.tar.gz` of this version.
 fn target_of<'a>(file: &'a str, version: &str) -> Option<&'a str> {
-    let rest = file.strip_prefix(&format!("ibc-{version}-"))?;
-    let target = rest
-        .strip_suffix(".tar.gz")
-        .or_else(|| rest.strip_suffix(".zip"))?;
+    let target = file
+        .strip_prefix(&format!("ibc-{version}-"))?
+        .strip_suffix(".tar.gz")?;
     (!target.is_empty() && !target.contains('/')).then_some(target)
 }
 
@@ -82,7 +79,6 @@ pub fn build(dir: &Path, version: &str, patch: &PatchId, base_url: &str) -> Resu
     Ok(Distribution {
         version: version.to_string(),
         patch: patch.clone(),
-        pip: format!("{PIP_PACKAGE}=={version}"),
         artifacts,
     })
 }
@@ -121,18 +117,22 @@ mod tests {
             Some("x86_64-unknown-linux-musl")
         );
         assert_eq!(
-            target_of("ibc-0.3.1-x86_64-pc-windows-msvc.zip", "0.3.1"),
+            target_of("ibc-0.3.1-x86_64-pc-windows-msvc.tar.gz", "0.3.1"),
             Some("x86_64-pc-windows-msvc")
         );
         assert_eq!(
-            target_of("ibc-0.3.0-x86_64-pc-windows-msvc.zip", "0.3.1"),
+            target_of("ibc-0.3.0-x86_64-pc-windows-msvc.tar.gz", "0.3.1"),
             None
         );
         assert_eq!(
-            target_of("imperial_battlecode-0.3.1-py3-none-win_amd64.whl", "0.3.1"),
+            target_of("ibc-server-0.3.1-x86_64-unknown-linux-musl.tar.gz", "0.3.1"),
             None
         );
-        assert_eq!(target_of("ibc-0.3.1-.zip", "0.3.1"), None);
+        assert_eq!(
+            target_of("ibc-0.3.1-x86_64-pc-windows-msvc.zip", "0.3.1"),
+            None
+        );
+        assert_eq!(target_of("ibc-0.3.1-.tar.gz", "0.3.1"), None);
     }
 
     #[test]
@@ -141,8 +141,12 @@ mod tests {
             std::env::temp_dir().join(format!("ibc-xtask-distribution-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for (name, body) in [
-            ("ibc-0.3.1-x86_64-pc-windows-msvc.zip", "abc"),
+            ("ibc-0.3.1-x86_64-pc-windows-msvc.tar.gz", "abc"),
             ("ibc-0.3.1-aarch64-apple-darwin.tar.gz", "b"),
+            (
+                "ibc-server-0.3.1-x86_64-unknown-linux-musl.tar.gz",
+                "server",
+            ),
             ("ibc-0.3.0-aarch64-apple-darwin.tar.gz", "old"),
             ("SHA256SUMS", "sums"),
         ] {
@@ -153,7 +157,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         let d: Distribution = serde_json::from_str(&text).unwrap();
         assert_eq!(d.version, "0.3.1");
-        assert_eq!(d.pip, "imperial-battlecode==0.3.1");
         assert_eq!(d.patch, patch());
         assert_eq!(
             d.artifacts,
@@ -168,8 +171,9 @@ mod tests {
                 },
                 Artifact {
                     target: "x86_64-pc-windows-msvc".into(),
-                    file: "ibc-0.3.1-x86_64-pc-windows-msvc.zip".into(),
-                    url: "https://example.org/v0.3.1/ibc-0.3.1-x86_64-pc-windows-msvc.zip".into(),
+                    file: "ibc-0.3.1-x86_64-pc-windows-msvc.tar.gz".into(),
+                    url: "https://example.org/v0.3.1/ibc-0.3.1-x86_64-pc-windows-msvc.tar.gz"
+                        .into(),
                     sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
                         .into(),
                     size: 3,

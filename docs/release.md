@@ -96,7 +96,7 @@ It refuses to record a case whose wasm run and native run differ: that is a dete
 | `ci.yml` | PRs and pushes to `main` that touch Rust, rules, bots, SDK or fixtures | one Linux job: `cargo xtask check` + native goldens; a second Linux job, only when something that can change a wasm match was touched: wasm goldens + `cargo xtask engine-wasm` |
 | `viewer.yml` | changes under `viewer/` | builds the viewer |
 | `determinism.yml` | by hand, on `v*` tags, weekly | `golden verify` + engine-wasm on Linux x64, Linux arm64, Windows x64, macOS arm64 |
-| `release.yml` | `v*` tags; by hand as a dry run | six targets, archives, wheels, `SHA256SUMS`, draft GitHub Release |
+| `release.yml` | `v*` tags; by hand as a dry run | six participant archives, two Linux server archives, `SHA256SUMS`, `distribution.json`, draft GitHub Release |
 
 Docs-only changes start nothing. PRs never run a matrix. Superseded runs are cancelled. Dependabot opens at
 most one grouped PR per ecosystem per month and never touches Wasmtime.
@@ -133,25 +133,41 @@ lint clean-up commit, add `--strict` to the CI step.
    (`cargo build -p ibc-engine-wasm --release --target wasm32-unknown-unknown` at the tag) and picks the
    one named in the replay header. Add the new build; never remove an old one. A replay loaded with the
    wrong engine fails at load (every state hash is checked) instead of drifting.
-   Release archives and wheels carry the built viewer too (`release.yml` builds it once in its `viewer`
-   job), so `ibc view` works offline right after install.
-9. **Wheel** (optional, manual). The wheels from the draft release can be uploaded to PyPI with
-   `twine upload`; CI does not publish.
-10. **Switch the ladder** (next section), then announce the patch with its identity and the balance table.
-11. **Tell participants' `ibc`.** Copy the release's `distribution.json` (every archive with its URL and
-    SHA-256, written by `cargo xtask dist distribution`) to the coordinator's `IBC_DISTRIBUTION` path.
-    From then on `ibc` warns participants on an older version within a day and `ibc update` prints their
-    upgrade command (`docs/DEPLOY.md`, "Publishing a release to participants").
+   Both release archives carry the built viewer too (`release.yml` builds it once in its `viewer` job),
+   so `ibc view` works offline right after install.
+9. **Switch the ladder** (next section), then announce the patch with its identity and the balance table.
+10. **Tell participants' `ibc`.** Copy the release's `distribution.json` (every participant archive with
+    its URL and SHA-256, written by `cargo xtask dist distribution`) to the coordinator's `IBC_DISTRIBUTION`
+    path. From then on `ibc` warns participants on an older version within a day and `ibc update` tells
+    them to run `./setup.sh update` (`docs/DEPLOY.md`, "Publishing a release to participants"). That
+    command refreshes their workspace from the template repository, so fill the template from this
+    release's participant archives first ("What is in a release").
 
-## What is in a release archive
+## What is in a release
 
-`ibc-<version>-<target>.tar.gz` (`.zip` on Windows) unpacks to one directory with `ibc`, `ibc-worker` and
-`ibc-coordinator`, `viewer/` (the built replay viewer with its engine wasm), `rules/duel.toml`, `docs/`
-(`PARTICIPANTS.md`, `RULES.md`, `ABI.md` and the generated `generated/rules.md`, `generated/abi.md`,
-`generated/llm.md`), `README.md`, `PATCH.json`, and on Linux the systemd units `ibc-worker.service` and
-`ibc-coordinator.service`. `cargo xtask dist --target <triple>` builds one locally (`--viewer DIR` or
-`--no-viewer` if `viewer/dist` is not built) and rewrites `dist/distribution.json` for what is in `dist/`.
-`cargo xtask dist pip-data` stages the same files, without the binaries, for the wheel.
+Every archive is a `.tar.gz`, Windows included (Windows 10 and later ship `tar.exe`), and is flat: its
+files sit at the archive root, with no wrapping directory.
+
+| Asset | Targets | Contents |
+|---|---|---|
+| `ibc-<version>-<target>.tar.gz` (participant) | all six: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `ibc` (`ibc.exe`) and `viewer/`, the built replay viewer with its engine wasm, which `ibc` finds beside its executable |
+| `ibc-server-<version>-<target>.tar.gz` (organisers) | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `ibc` (the workers' runner), `ibc-worker`, `ibc-coordinator`, `ibc-worker.service`, `ibc-coordinator.service`, `viewer/` and `web/` (the sites the coordinator serves beside its binary) |
+| `SHA256SUMS` | | one `<sha256>  <file name>` line per asset |
+| `distribution.json` | | the participant archives with their URLs and SHA-256 (what `GET /v1/distribution` serves) |
+
+Participants never download an archive: the template repository (`ibc-fighting-template`) carries the six
+participant archives unpacked, `ibc` at `sdk/bin/<target>/ibc[.exe]` and the viewer at `sdk/viewer/`, and
+its `setup.sh` (`setup.cmd`) copies the one for the machine. The template is filled from a release's
+participant archives at
+`https://github.com/SirSaltySalmon/imperial-battlecode-fighting/releases/download/v<version>/`; the file
+names and the flat layout above are what that step is written against. Every participant clones all six
+`ibc` builds, so watch their size. The game docs and the ruleset reach participants through the template,
+not the archive. The patch identity is not a file in either archive: `ibc version --json` prints it.
+
+`cargo xtask dist --target <triple>` builds the archives for one target locally: the participant archive,
+and on the two Linux targets (or with `--server` on any target) the server archive. It needs a built
+viewer (`--viewer DIR`, default `viewer/dist`, or `--no-viewer`) and puts `web/dist` in the server archive
+when it is built. It then rewrites `dist/distribution.json` for what is in `dist/`.
 
 ## Generated docs
 
@@ -217,5 +233,5 @@ patch version.
 ## What only a real CI run proves
 
 Local runs prove that the goldens are stable on one machine. Identical results on other operating systems
-and CPU architectures, the six-target release build, the zig cross build and the wheels are proven only by
+and CPU architectures, the six-target release build and the zig cross build are proven only by
 `determinism.yml` and `release.yml` (the latter can be started by hand as a dry run without tagging).

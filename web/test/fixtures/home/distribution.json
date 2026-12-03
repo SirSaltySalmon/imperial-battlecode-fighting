@@ -6,7 +6,6 @@
         "engine": "0.1.0",
         "ruleset_hash": "60e8d8d9d1406ebb"
       },
-      "pip": "imperial-battlecode==0.1.0",
       "artifacts": [
         {
           "target": "x86_64-unknown-linux-musl",
@@ -38,8 +37,8 @@
         },
         {
           "target": "x86_64-pc-windows-msvc",
-          "file": "ibc-0.1.0-x86_64-pc-windows-msvc.zip",
-          "url": "https://github.com/example/ibc/releases/download/v0.1.0/ibc-0.1.0-x86_64-pc-windows-msvc.zip",
+          "file": "ibc-0.1.0-x86_64-pc-windows-msvc.tar.gz",
+          "url": "https://github.com/example/ibc/releases/download/v0.1.0/ibc-0.1.0-x86_64-pc-windows-msvc.tar.gz",
           "sha256": "11eadaf140312fbedc62a2be8e1b1f4abf9881cad0141aea748ea055c1ee7e25",
           "size": 9000000
         }

@@ -17,7 +17,7 @@
 
 [Unit]
 Description=Imperial Battlecode coordinator
-Documentation=https://github.com/SirSaltySalmon/imperial-battlecode-proto/blob/main/docs/DEPLOY.md
+Documentation=https://github.com/SirSaltySalmon/imperial-battlecode-fighting/blob/main/docs/DEPLOY.md
 After=network-online.target
 Wants=network-online.target
 

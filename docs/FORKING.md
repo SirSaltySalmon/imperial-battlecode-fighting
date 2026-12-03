@@ -18,7 +18,7 @@ error, and so is any path dependency of a platform crate on a crate outside `pla
 
 Outside the crates, these belong to the game: `sdk/` (bot SDKs), `bots/` (reference bots), `rules/` (the
 ruleset), `viewer/` (the browser replay viewer), `fixtures/`, and the game's docs (`docs/RULES.md`,
-`docs/ABI.md`, `docs/PARTICIPANTS.md`, `docs/generated/`). The rest (`web/`, `deploy/`, `packaging/`,
+`docs/ABI.md`, `docs/PARTICIPANTS.md`, `docs/generated/`). The rest (`web/`, `deploy/`,
 `tools/platform_only.sh`, the other docs) is the platform's, with the exceptions listed under "What else
 names the game".
 

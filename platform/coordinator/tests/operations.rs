@@ -37,7 +37,7 @@ async fn the_distribution_is_served_from_its_file_or_explained_when_missing() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     let message = err["message"].as_str().unwrap();
     assert!(message.contains(&file.display().to_string()), "{err}");
-    let doc = json!({"version": "0.2.0", "patch": {"engine": "0.2.0"}, "pip": "imperial-battlecode==0.2.0",
+    let doc = json!({"version": "0.2.0", "patch": {"engine": "0.2.0"},
         "artifacts": [{"target": "x86_64-unknown-linux-musl", "file": "ibc-0.2.0-x86_64-unknown-linux-musl.tar.gz",
                        "url": "https://example.org/ibc-0.2.0-x86_64-unknown-linux-musl.tar.gz",
                        "sha256": "ab".repeat(32), "size": 10}]});

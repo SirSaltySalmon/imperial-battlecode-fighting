@@ -2,8 +2,9 @@
 
 The whole online side is two binaries: `ibc-coordinator` (API, job queue, ranked scheduler, ladder; one
 process, one data directory) and `ibc-worker` (leases matches and plays them with `ibc`). Participants use
-one more, `ibc`, from a release archive or `pip install imperial-battlecode`. This page is the operator's
-guide: try it locally, put it on a server, publish releases to participants, back it up.
+one more, `ibc`, which the template repository carries for every platform (its `setup.sh` puts it on
+PATH). This page is the operator's guide: try it locally, put it on a server, publish releases to
+participants, back it up.
 
 Worker details (spot instances, the security model, measured throughput) are in `deploy/README.md`; the
 protocol between the two is `docs/JOBS.md`; releasing a patch is `docs/release.md`.
@@ -47,16 +48,20 @@ docker compose -f deploy/docker-compose.yml up -d --build
 plus the built replay viewer and web front end, at `/srv/viewer` and `/srv/web`, announced to the coordinator
 through `IBC_VIEWER_DIR` and `IBC_WEB_DIR`: it serves the web front end at `/` and the viewer at `/viewer/`;
 unknown `/v1/...` paths stay a JSON 404). The coordinator's data is the `coordinator-data` volume, mounted
-at `/data`. The release archives carry the same two sites as `viewer/` and `web/` beside the binaries,
+at `/data`. The server archive carries the same two sites as `viewer/` and `web/` beside the binaries,
 where the coordinator finds them without the variables.
 
-**systemd** (no containers): unpack the Linux release archive and install the units it contains.
+**systemd** (no containers): unpack the server archive and install the units it contains. Each release
+has one for `x86_64-unknown-linux-musl` and one for `aarch64-unknown-linux-musl` (static binaries, any
+distribution); participants' archives hold `ibc` alone and are not for servers.
 
 ```sh
-tar -xzf ibc-<version>-x86_64-unknown-linux-musl.tar.gz && cd ibc-<version>-x86_64-unknown-linux-musl
+mkdir ibc-server && tar -xzf ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz -C ibc-server && cd ibc-server
 install -m 755 ibc ibc-worker ibc-coordinator /usr/local/bin/
 install -m 644 ibc-coordinator.service ibc-worker.service /etc/systemd/system/
-# /etc/ibc-coordinator/env: IBC_ADMIN_TOKEN=..., the registration tokens, IBC_RANKED_INTERVAL_SECS=300
+install -d /usr/local/share/ibc && cp -r viewer web /usr/local/share/ibc/
+# /etc/ibc-coordinator/env: IBC_ADMIN_TOKEN=..., the registration tokens, IBC_RANKED_INTERVAL_SECS=300,
+#   IBC_VIEWER_DIR=/usr/local/share/ibc/viewer, IBC_WEB_DIR=/usr/local/share/ibc/web
 systemctl enable --now ibc-coordinator
 ```
 
@@ -99,20 +104,21 @@ game played on maps, upload each one with `PUT /v1/admin/maps/{name}` before the
 ## Publishing a release to participants
 
 A participant's `ibc` asks the server once a day what it runs (`GET /v1/distribution`) and warns when it is
-older; `ibc update` prints the exact upgrade command (`pip install --upgrade "imperial-battlecode==X"`, or
-the archive URL and its SHA-256 for their platform). Nothing is ever downloaded automatically.
+older; `ibc update` prints how to upgrade (`./setup.sh update` in their workspace, `setup.cmd update` on
+Windows, or the archive URL and its SHA-256 for their platform). Nothing is ever downloaded automatically.
+`./setup.sh update` refreshes their workspace from the template repository, so the template must carry
+the release the ladder runs (`docs/release.md`, "What is in a release").
 
 1. The release workflow (`docs/release.md`) attaches `distribution.json` to the GitHub Release: every
-   archive with its download URL and SHA-256. Locally, `cargo xtask dist --target <triple>` writes it next to
-   the archives (`dist/distribution.json`; `--base-url` changes where the URLs point).
+   participant archive with its download URL and SHA-256. Locally, `cargo xtask dist --target <triple>`
+   writes it next to the archives (`dist/distribution.json`; `--base-url` changes where the URLs point).
 2. Put it on the server and point `IBC_DISTRIBUTION` at it: with Compose, `deploy/release/distribution.json`
    and `IBC_DISTRIBUTION=/release/distribution.json`; with systemd, a file the service can read, for example
    `/var/lib/ibc-coordinator/distribution.json` (`/etc/ibc-coordinator` is root-only).
 3. The file is read on every request: replacing it publishes the new release, no restart needed.
 
 `GET /v1/distribution` answers 404 with an explanation while `IBC_DISTRIBUTION` is unset or names a file that
-does not exist yet (the coordinator warns about the latter at start), and 500 while the file is malformed. A
-workspace can also pin the engine for everyone who checks it out: `ibc.toml` with `[engine] version = "x.y.z"`.
+does not exist yet (the coordinator warns about the latter at start), and 500 while the file is malformed.
 
 ## Backups
 

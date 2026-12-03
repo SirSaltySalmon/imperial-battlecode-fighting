@@ -305,7 +305,7 @@ export function Component() {
                 <TextLink to="/ladder">How ratings work</TextLink>
               </Fact>
             </Facts>
-            <CodeBlock>{"pip install imperial-battlecode\nibc login\nibc build && ibc upload"}</CodeBlock>
+            <CodeBlock>{"./setup.sh        # Windows without bash: setup.cmd\nibc login\nibc build && ibc upload"}</CodeBlock>
             <p className="text-sm text-ink-3">
               Open the palette with <Kbd>⌘</Kbd> <Kbd>K</Kbd>.
             </p>

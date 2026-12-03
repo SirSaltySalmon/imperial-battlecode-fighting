@@ -345,8 +345,7 @@ export interface DeviceApproveResponse {
 export interface Distribution {
   version: string;
   patch: string | null;
-  /** The `pip install` line for this server's SDK. */
-  pip: string;
+  /** The participant archives (`ibc` and the viewer), one per platform. */
   artifacts: { target: string; file: string; url: string; sha256: string }[];
 }
 
