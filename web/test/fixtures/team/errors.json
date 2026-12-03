@@ -1,0 +1,4 @@
+{
+  "POST /v1/teams": { "status": 403, "body": { "error": "team_limit", "message": "an account can create at most 3 teams; join one instead" } },
+  "POST /v1/teams/join": { "status": 409, "body": { "error": "team_full", "message": "team \"Quorum\" already has 4 members" } }
+}

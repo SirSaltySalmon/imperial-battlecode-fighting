@@ -1,8 +1,5 @@
-// Stub: the unit that owns this folder replaces it. The paths are fixed (see web/README.md).
+// The team page: get into a team, or see who is in it and how others get in. docs/api/auth.md, "Teams".
 
 import type { RouteObject } from "react-router";
-import { Stub } from "@/app/fallbacks";
 
-export const routes: RouteObject[] = [
-  { path: "team", element: <Stub title="Team" /> },
-];
+export const routes: RouteObject[] = [{ path: "team", lazy: () => import("./TeamPage") }];
