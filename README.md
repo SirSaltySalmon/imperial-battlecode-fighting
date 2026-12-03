@@ -13,25 +13,29 @@ turns. A robot wins by taking the other's HP to 0, or by having more HP when the
 
 ## For participants
 
-1. Install `ibc` and, for a Rust bot, the wasm target: `rustup target add wasm32-wasip1`.
-2. Make a workspace and play a first match:
+Participants do not need this repository. They start from the template repository,
+[SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template), which holds
+the compiled `ibc` for six platforms, the SDKs and one starter bot written in Python, Rust and C++. It
+needs nothing installed but git:
 
-   ```
-   ibc init my-workspace
-   cd my-workspace
-   ibc build bots/starter
-   ibc run bots/starter bots/starter --seed 1
-   ```
+```
+git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
+./ibc run bots/py-starter bots/rust-starter
+./ibc view
+./setup.sh                                   # optional, once: ibc on PATH, and the compilers
+```
 
-3. Read [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md): the loop, reading a match, strategy, comparing bots
-   fairly and submitting. Bots can be written in Rust, C++ or Python.
+`./ibc` (`ibc` or `.\ibc` on Windows) runs the `ibc` for the machine. Python bots need no compiler; for a
+Rust or C++ bot, `ibc` installs one on the first build (Rust through rustup, C++'s wasi-sdk into its
+cache). The template is what `ibc init` writes into an empty directory. [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md)
+is the guide: the loop, reading a match, strategy, comparing bots fairly and submitting.
 
 | Page | What it is |
 |---|---|
 | [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md) | Writing a bot, from nothing to a submission |
 | [docs/RULES.md](docs/RULES.md) | The game |
 | [docs/ABI.md](docs/ABI.md) | What a bot sees and does each turn |
-| [sdk/rust/README.md](sdk/rust/README.md), [sdk/cpp/README.md](sdk/cpp/README.md) | The SDKs |
+| [sdk/rust/README.md](sdk/rust/README.md), [sdk/cpp/README.md](sdk/cpp/README.md), [sdk/python/README.md](sdk/python/README.md) | The SDKs |
 | [docs/CLI.md](docs/CLI.md) | Signing in, submitting and scrimming from the command line |
 
 ## For maintainers
@@ -63,7 +67,7 @@ Duel has no maps: the coordinator runs it with `--scenarios none`. Platform feat
 | `game/` | Duel: the bot ABI, the engine, its browser build, the native harness (`ibc-sim`) and the CLI's game module |
 | `apps/` | The binaries that put Duel on the platform: `ibc` (`apps/cli`) and `ibc-coordinator` (`apps/coordinator`) |
 | `sdk/`, `bots/`, `rules/`, `viewer/` | Bot SDKs, reference bots, the ruleset (`rules/duel.toml`: every number of the game), and the browser replay viewer |
-| `web/`, `deploy/`, `packaging/`, `tools/` | The web front end, deployment files, the pip package, scripts |
+| `web/`, `deploy/`, `tools/` | The web front end, deployment files, scripts |
 | `docs/` | Everything else: [docs/README.md](docs/README.md) is the index |
 
 Because bots are metered by fuel and the engine uses integers only, a match is a pure function of (engine

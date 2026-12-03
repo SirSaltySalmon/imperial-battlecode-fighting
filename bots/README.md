@@ -1,8 +1,17 @@
 # Reference bots
 
-Eight bots in Rust, each its own crate (`ibc build bots/<name>`), and each a short example of one idea. They
-are also the pool the native league plays (`game/sim`), which is how the ruleset in `rules/duel.toml` is
-balanced.
+Eight bots in Rust, each its own crate, and each a short example of one idea. They are also the pool the
+native league plays (`game/sim`), which is how the ruleset in `rules/duel.toml` is balanced.
+
+To build one as a wasm bot, build `ibc` from this checkout and point it at the bot:
+
+```
+cargo build --release -p ibc-cli
+target/release/ibc build bots/piston
+```
+
+`ibc build` uses your `cargo` and adds the `wasm32-wasip1` target through rustup if it is missing. The
+league below needs neither: `ibc-sim` links the bots natively.
 
 | Bot | Idea |
 |---|---|

@@ -6,52 +6,104 @@ in the order a short contest needs it.
 
 | Time | What you do | Section |
 |---|---|---|
-| First 10 minutes | install, make a workspace, play your first match | [Set up](#set-up), [The loop](#the-loop) |
-| Next 20 minutes | read the rules and a replay, change the starter | [Reading a match](#reading-a-match), [Strategy](#strategy) |
+| First 10 minutes | get the template, play your first match | [Set up](#set-up), [The loop](#the-loop) |
+| Next 20 minutes | read the rules and a replay, change a starter | [Reading a match](#reading-a-match), [Strategy](#strategy) |
 | From then on | compare versions fairly, submit, scrim | [Comparing bots](#comparing-bots), [Submitting](#submitting) |
 
 ## Set up
 
-1. Install `ibc` (the organisers say how: a release archive or `pip install imperial-battlecode`) and the
-   toolchain for your language:
+You need git; nothing else has to be installed first. Get the template repository and play a match:
 
-   | Language | You need | Guide |
-   |---|---|---|
-   | Rust | Rust with the wasm target: `rustup target add wasm32-wasip1` | [SDK-RUST.md](SDK-RUST.md) (`sdk/rust/README.md` in the repository) |
-   | C++ | wasi-sdk: `ibc toolchain install` downloads the pinned release | [SDK-CPP.md](SDK-CPP.md) (`sdk/cpp/README.md` in the repository) |
-   | Python | nothing beyond `ibc`: the interpreter runs inside the bot | `SDK-PYTHON.md`, once Python support is in your `ibc` |
+```
+git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
+./ibc run bots/py-starter bots/rust-starter
+./ibc view
+```
 
-2. Make a workspace and go into it:
+To keep your work in a GitHub repository of your own, press "Use this template" on the template's page and
+clone the copy it makes instead.
 
-   ```
-   ibc init my-workspace
-   cd my-workspace
-   ```
+`./ibc` is a small launcher that runs the compiled `ibc` for your machine; the template carries one for
+each of macOS, Linux and Windows, on x86_64 and arm64. On Windows, type `ibc` in cmd or `.\ibc` in
+PowerShell instead of `./ibc`. Nothing is downloaded for a Python bot; the Rust starter needs Rust, which
+`ibc` installs on its first build if you have none (below).
 
-   `ibc init` writes the SDK (under `.ibc/`), these docs (under `docs/`), the rules (`rules/duel.toml`), a
-   starter bot (`bots/starter`) and `ibc.toml`. `ibc init --lang cpp` makes the starter a C++ bot. Run
-   `ibc init` again after updating `ibc`: it refreshes `.ibc/`, `docs/` and `rules/` and leaves your bots
-   alone.
+Once, and optionally, run the setup script:
+
+```
+./setup.sh
+```
+
+It copies `ibc` and the replay viewer to `~/.ibc/bin` (`%USERPROFILE%\.ibc\bin` on Windows) and adds
+that directory to your PATH in your shell's profile, so a new terminal runs plain `ibc` from any
+directory. Then it installs the compilers for the languages you name (`./setup.sh rust`, `./setup.sh cpp`,
+`./setup.sh python`), or for all three when you name none. It needs no administrator rights and no package
+manager. On Windows without bash, run `setup.cmd` (`.\setup.cmd` in PowerShell) with the same arguments.
+The rest of this guide writes `ibc`; type `./ibc` until you have run `setup.sh`.
+
+The template holds:
+
+| Path | What it is |
+|---|---|
+| `bots/py-starter/src/main.py`, `bots/rust-starter/src/main.rs`, `bots/cpp-starter/src/main.cpp` | the starter bot, in Python, Rust and C++ |
+| `ibc`, `ibc.cmd` | the launchers |
+| `setup.sh`, `setup.cmd` | the optional setup script |
+| `sdk/` | `ibc` itself, the SDKs, these docs and the rules; do not edit it |
+
+The three starters are one bot written in three languages, and they play the same way. Each is a single
+file that uses every call its SDK offers, so reading it top to bottom is a tour of the API. Pick the
+language you know, read its starter, then change it. The starter is simple and is not meant to win: it
+walks into range, counts what the opponent does there, and plays what beats the opponent's favourite
+action, with some randomness, without spending its energy to 0.
+
+`sdk/` holds the compiled `ibc` for each platform (`sdk/bin/`), the replay viewer (`sdk/viewer/`), the
+Rust SDK crate (`sdk/rust`, with the ABI crate it depends on in `sdk/abi`), the C++ header
+(`sdk/cpp/ibc.h`), the Python module (`sdk/python/ibc.py`), each SDK's README, these docs and the ruleset
+(`sdk/docs/`), and the version of `ibc` they belong to (`sdk/VERSION`).
+
+**Updating.** `./setup.sh update` downloads the current template and replaces `ibc`, `ibc.cmd`,
+`setup.sh`, `setup.cmd` and `sdk/` with its copies; it never touches `bots/`. If you cloned the template,
+`git pull` does the same. `ibc update` prints the command when the contest server runs a newer `ibc`.
+
+### What gets installed, and when
+
+A bot is compiled to WebAssembly. Python bots need no compiler; Rust and C++ bots need one, which `ibc`
+installs the first time it builds such a bot, or `./setup.sh` ahead of time.
+
+| Language | Installed on the first build | Guide |
+|---|---|---|
+| Python | nothing: the interpreter is inside `ibc`, and `ibc build` adds your `.py` files to it | [sdk/python/README.md](../sdk/python/README.md) |
+| Rust | nothing if your `cargo` can build for `wasm32-wasip1`; the `wasm32-wasip1` target if you have rustup without it; otherwise Rust itself, with the official rustup installer, into `~/.cargo` and `~/.rustup` | [sdk/rust/README.md](../sdk/rust/README.md) |
+| C++ | the pinned wasi-sdk, clang for WebAssembly (173 MB on macOS arm64), into ibc's cache | [sdk/cpp/README.md](../sdk/cpp/README.md) |
+
+A Rust that `ibc` installs is an ordinary Rust install of your own: rustup adds `~/.cargo/bin` to your PATH
+in your shell's profile, as it always does, and `rustup self uninstall` removes it. On a slow network,
+install the compilers before the contest: `./setup.sh rust cpp` (or one of them), or
+`ibc toolchain install rust cpp`. `ibc toolchain status` says what is installed and where. ibc's cache is
+`~/Library/Caches/ibc` on macOS, `~/.cache/ibc` on Linux and `%LOCALAPPDATA%\ibc` on Windows; it holds
+wasi-sdk and a few small files of `ibc`'s own. Deleting it is safe: the next C++ build downloads wasi-sdk
+again.
 
 ## The loop
 
 ```
-ibc build bots/starter                      # compile the bot to WebAssembly
-ibc run bots/starter bots/starter --seed 1  # play a match; prints the result
-ibc new mine                                # a second bot to change, in bots/mine
-ibc new rival --template example            # a reference bot that blocks and counters
+ibc build bots/py-starter                          # compile the bot to WebAssembly
+ibc run bots/py-starter bots/rust-starter --seed 1 # play a match; prints the result
+ibc view                                           # watch it in your browser
+ibc new mine --lang python                         # a copy of the starter to change, in bots/mine
 ```
 
-`ibc run` builds the bots it is given if they are out of date. It prints one line. Two starters knock each
-other out on the same turn (`draw 0-0 in 14 ticks`); `ibc run bots/starter bots/rival --seed 3` prints:
+`--lang` is `python`, `rust` or `cpp`; `ibc new` always writes the starter. `ibc run` builds the bots it is given if they are out of date, and
+always takes two bots. It prints one line like this one (the numbers here are only an illustration):
 
 ```
-A (starter) wins 30-0 in 47 ticks | seed 3 | replay out/run/replay.ibcr sha256 ...
+A (py-starter) wins 30-0 in 47 ticks | seed 1 | replay out/run/replay.ibcr sha256 ...
 ```
 
 Team A is the first bot and plays the left robot, team B the second. The numbers are each robot's HP at the
-end (the score). One tick is one turn. `ibc run BOT` alone plays BOT against the `opponent` of `ibc.toml`
-(the starter at first). `-o DIR` writes somewhere other than `out/run/`.
+end (the score). One tick is one turn. `-o DIR` writes somewhere other than `out/run/`. `ibc view` with no
+arguments opens the last match (`out/run/replay.ibcr`) in your default browser; `ibc view FILE` opens
+another replay, and `--no-open` only prints the address to open.
 
 A match is deterministic: the same bots and seed always give the same result. Running it again tells you
 nothing new. To learn something, change the seed, the opponent, or the side (`ibc run A B` and `ibc run B A`).
@@ -63,8 +115,7 @@ given none) and prints every turn: both robots' actions, what came of them, dama
 and fuel; then who won, how, and per robot how often it chose each action and what happened to it.
 `--perspective a` (or `b`) prints it as `me` and `opponent`, `--turns 40..60` prints only those turns (both
 included), and `--json` prints one JSON object for scripts and coding agents. `ibc rules` prints every number
-of the game, and `ibc view out/run/replay.ibcr` plays the match in your browser.
-
+of the game, and `ibc view` plays the last match in your browser.
 
 `ibc run` writes into `out/run/`:
 
@@ -87,11 +138,13 @@ and, per robot, the count of each action and of each outcome: `landed`, `hit`, `
 Then read the turns. `ibc replay dump out/run/replay.ibcr` prints one JSON line per turn: both robots'
 position, HP, energy and reboot state, and in `last` the actions both chose and the outcome flags of each
 (numbers; `ibc rules` lists their names in order). [ABI.md](ABI.md) explains every field and flag. Log from
-your bot to see why it chose what it chose: `ibc::log!("energy {}", state.me.energy)` in Rust; the line goes
-to `team-a.log` or `team-b.log`. `ibc view out/run/replay.ibcr` serves the replay viewer in your browser
-when your `ibc` ships one.
+your bot to see why it chose what it chose: `ibc.log("energy " + str(state.me.energy))` in Python,
+`ibc::log!("energy {}", state.me.energy)` in Rust, `ibc::log("energy ", state.me.energy)` in C++; the line
+goes to `team-a.log` or `team-b.log`, and the viewer shows it too.
 
 ## A bot
+
+In Rust (the [Python](../sdk/python/README.md) and [C++](../sdk/cpp/README.md) SDKs have the same calls):
 
 ```rust
 use ibc::{Action, Bot, Rules, State};
@@ -136,8 +189,9 @@ every exchange. That is why a good bot is hard to predict and why it watches wha
 Choosing at random with the right weights cannot be exploited this way. This is the mixed strategy of
 rock-paper-scissors in game theory. The weights should depend on what each choice costs and gains: the
 actions do not cost the same or do the same damage, so the best mix is not one third each. Work it out from
-`rules/duel.toml`, or measure it. Then lean away from that mix, a little, toward what beats the opponent's
-habits, and keep enough randomness that the opponent cannot do the same to you.
+the numbers ([duel.toml](../rules/duel.toml), or `ibc rules`), or measure it. Then lean away from that mix, a
+little, toward what beats the opponent's habits, and keep enough randomness that the opponent cannot do the
+same to you.
 
 **Reading history.** Count what the opponent did in situations like the current one: at this distance,
 with this much energy, after it was hit, after it was blocked. A bot that repeats itself after a given event
@@ -177,16 +231,25 @@ does not need to fight.
 
 One match proves nothing: one seed, one side. To compare two versions, play many seeds on both sides.
 `ibc run-batch` runs a manifest of matches in parallel, one per line (`botA botB seed outdir`, paths
-relative to the manifest), and prints one result line per match. In a bash shell:
+relative to the manifest), and prints one result line per match. In bash or zsh (macOS, Linux, Git Bash):
 
 ```
 for s in $(seq 1 20); do
-  echo "bots/mine bots/rival $s out/cmp/$s-a"
-  echo "bots/rival bots/mine $s out/cmp/$s-b"
+  echo "bots/mine bots/py-starter $s out/cmp/$s-a"
+  echo "bots/py-starter bots/mine $s out/cmp/$s-b"
 done > cmp.txt
 ibc run-batch cmp.txt > cmp.out
 grep -c "(mine) wins" cmp.out    # wins of bots/mine, out of 40
 grep -c ": draw" cmp.out         # draws
+```
+
+In PowerShell on Windows:
+
+```
+1..20 | ForEach-Object { "bots/mine bots/py-starter $_ out/cmp/$_-a"; "bots/py-starter bots/mine $_ out/cmp/$_-b" } | Set-Content cmp.txt
+$out = ibc run-batch cmp.txt
+($out | Select-String "(mine) wins" -SimpleMatch).Count
+($out | Select-String ": draw" -SimpleMatch).Count
 ```
 
 Each match leaves its `summary.json` in its directory, for the counts behind the result.
@@ -196,7 +259,7 @@ interval near an even score): 40 matches give 50% +/- 16 points, 400 give +/- 5.
 win rate less than that may be noise. Play more seeds before you believe it.
 
 Vary the opponent too. A bot tuned against one rival learns that rival's habits; keep a few opponents (your
-old versions, the example bot, other styles) and check against all of them. A bot that ignores the seed
+old versions, the starters, other styles) and check against all of them. A bot that ignores the seed
 plays the same match under every seed, so against it more seeds add nothing; change the side or the
 opponent instead.
 
@@ -208,7 +271,7 @@ paused and resumes next turn; its robot idles that turn unless it had already ch
 `summary.json` reports how many turns that happened (`teams[i].fuel.out_of_fuel_turns`). A bot that crashes
 idles for the rest of the match. The budgets are scaled per language, since interpreted code costs more
 fuel for the same work; `ibc rules` prints them. A Python bot still spends about its first 17 turns out of
-fuel while its interpreter starts (`SDK-PYTHON.md`, "Fuel and memory").
+fuel while its interpreter starts ([sdk/python/README.md](../sdk/python/README.md), "Fuel and memory").
 
 Build with `ibc build` (optimised) for anything you measure. `ibc build --debug` is for finding a crash: an
 arithmetic overflow panics with its file and line in your log, but the build costs more fuel and can play a
@@ -217,7 +280,7 @@ different match. `ibc submit` always builds in release.
 ## Submitting
 
 ```
-ibc login                         # sign in: open the printed URL and enter the code
+ibc login --server URL            # once, with the organisers' address: open the printed URL, enter the code
 ibc submit bots/mine --live       # build in release mode, upload, and make it your live submission
 ibc ladder                        # the ranking
 ibc scrim OTHER_TEAM --games 3    # an unranked series against another team, from a daily quota
@@ -227,5 +290,6 @@ ibc replay download MATCH_ID      # then ibc replay dump, as for a local match
 
 Your live submission plays ranked matches against teams near your rating, on its own. Scrims do not change
 ratings. Without `--live`, `ibc submit` stores the bot without playing it; `ibc submissions --live ID` makes
-an older one live. `ibc <command> --help` lists every option; the repository's `docs/CLI.md` describes them
-all.
+an older one live. `ibc <command> --help` lists every option; the platform's
+[CLI guide](https://github.com/SirSaltySalmon/imperial-battlecode-fighting/blob/main/docs/CLI.md) describes
+them all.
