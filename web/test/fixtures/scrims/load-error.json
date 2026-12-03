@@ -1,0 +1,9 @@
+{
+  "GET /v1/matches": {
+    "status": 503,
+    "body": {
+      "error": "unavailable",
+      "message": "the coordinator is shutting down"
+    }
+  }
+}

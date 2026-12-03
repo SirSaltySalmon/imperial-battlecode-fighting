@@ -1,0 +1,13 @@
+{
+  "GET /v1/team": {
+    "body": {
+      "team_id": "t0dd05830a8ef",
+      "name": "u6-the-extremely-long-team-name-forty",
+      "live_submission": "sub7c1e09a4b2d3",
+      "live_status": "invalid",
+      "invalid_reason": "imports ibc.sense_v1, which the current patch no longer provides",
+      "invalid_since": "2026-12-02T08:00:00Z",
+      "grace_until": "2026-12-03T08:00:00Z"
+    }
+  }
+}

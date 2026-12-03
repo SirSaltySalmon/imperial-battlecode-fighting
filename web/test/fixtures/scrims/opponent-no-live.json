@@ -1,0 +1,9 @@
+{
+  "POST /v1/scrims": {
+    "status": 409,
+    "body": {
+      "error": "no_live_submission",
+      "message": "team \"gyro\" has no live submission"
+    }
+  }
+}

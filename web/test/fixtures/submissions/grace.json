@@ -1,0 +1,61 @@
+{
+  "GET /v1/team": {
+    "body": {
+      "team_id": "t0dd05830a8ef",
+      "name": "u6-the-extremely-long-team-name-forty",
+      "live_submission": "sub7c1e09a4b2d3",
+      "live_status": "grace",
+      "invalid_reason": "imports ibc.sense_v1, which the current patch no longer provides",
+      "invalid_since": "2026-12-03T09:00:00Z",
+      "grace_until": "2026-12-04T09:00:00Z"
+    }
+  },
+  "GET /v1/config": {
+    "body": { "scenarios": "none", "max_wasm_bytes": 16777216, "uploads_per_hour": 20, "max_scrim_games": 5, "unranked_daily_games": 100 }
+  },
+  "GET /v1/submissions": {
+    "body": {
+      "submissions": [
+        {
+          "submission_id": "sub7c1e09a4b2d3",
+          "sha256": "5f0c1a7b2e9d4c3b8a6f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b",
+          "size": 41288,
+          "language": "rust",
+          "fuel_mult": 1.0,
+          "status": "validated",
+          "reason": null,
+          "live": true,
+          "created_at": "2026-12-02T16:40:00Z",
+          "note": "parries after a whiffed lunge",
+          "current_patch_check": { "status": "invalid", "reason": "imports ibc.sense_v1, which the current patch no longer provides", "checked_at": "2026-12-03T09:00:00Z" }
+        },
+        {
+          "submission_id": "sub2a9f61c0e8b4",
+          "sha256": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b",
+          "size": 1204331,
+          "language": "python",
+          "fuel_mult": 4.0,
+          "status": "validated",
+          "reason": null,
+          "live": false,
+          "created_at": "2026-12-03T10:12:00Z",
+          "note": "port of the rust bot to pocketpy",
+          "current_patch_check": { "status": "ok", "reason": null, "checked_at": "2026-12-03T10:12:00Z" }
+        },
+        {
+          "submission_id": "sub0b44d2e7f913",
+          "sha256": "1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c",
+          "size": 39912,
+          "language": "cpp",
+          "fuel_mult": 1.0,
+          "status": "rejected",
+          "reason": "the module exports no `ibc_turn` function; build it with ibc build, which adds the bot entry points",
+          "live": false,
+          "created_at": "2026-12-03T10:30:00Z",
+          "note": null,
+          "current_patch_check": null
+        }
+      ]
+    }
+  }
+}
