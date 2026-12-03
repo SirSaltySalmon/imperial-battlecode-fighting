@@ -3,8 +3,8 @@
 
 /// (directory relative to the repo root, file pattern), as `build.rs` documents the patterns: the Rust SDK
 /// and the ABI crate it depends on, the C++ header, the participant docs and the ruleset they link to, and
-/// the starter bots. Python: the SDK's README, its runtime and the vendored pocketpy, which `ibc build`
-/// compiles.
+/// the starter bots. Python: the SDK's README and the Python half of the `ibc` module, to read, and
+/// pocketpy's licence, which every Python bot carries (the runtime itself is prebuilt: `python_runtime`).
 const GAME_KIT: &[(&str, &str)] = &[
     ("sdk/rust", "Cargo.toml"),
     ("sdk/rust", "README.md"),
@@ -23,7 +23,7 @@ const GAME_KIT: &[(&str, &str)] = &[
     ("bots/cpp-starter", "compile_flags.txt"),
     ("bots/cpp-starter/src", "*.cpp"),
     ("sdk/python", "README.md"),
-    ("sdk/python/runtime", "**"),
-    ("sdk/python/vendor", "**"),
+    ("sdk/python/runtime", "ibc.py"),
+    ("sdk/python/vendor", "LICENSE"),
     ("bots/py-starter/src", "*.py"),
 ];

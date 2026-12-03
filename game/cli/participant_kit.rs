@@ -52,18 +52,10 @@ pub fn cpp_headers() -> impl Iterator<Item = (&'static str, &'static str)> {
     under("sdk/cpp").filter(|(r, _)| r.ends_with(".h"))
 }
 
-/// The C sources of the Python runtime, as (path under `sdk/python`, content): the turn loop and pocketpy.
-/// `ibc build` compiles them once per version into its cache (`build::python`).
-pub fn python_runtime() -> impl Iterator<Item = (&'static str, &'static str)> {
-    under("sdk/python").filter(|(r, _)| {
-        (r.starts_with("runtime/") || r.starts_with("vendor/"))
-            && (r.ends_with(".c") || r.ends_with(".h"))
-    })
-}
-
-/// The Python half of the `ibc` module, which `ibc build` embeds in every Python bot.
-pub fn python_prelude() -> &'static str {
-    file("sdk/python/runtime/ibc.py")
+/// The Python bots' runtime: pocketpy, the turn loop and the `ibc` module, built by `cargo xtask
+/// python-runtime`. `ibc build` adds a bot's files to it (`build::python`).
+pub fn python_runtime() -> &'static [u8] {
+    include_bytes!("../../sdk/python/prebuilt/runtime.wasm")
 }
 
 /// A kit file that is a copy of the repo file `source`.
@@ -307,13 +299,8 @@ mod tests {
     }
 
     #[test]
-    fn python_runtime_is_the_c_sources() {
-        let names: Vec<_> = python_runtime().map(|(r, _)| r).collect();
-        assert_eq!(
-            names,
-            ["runtime/main.c", "vendor/pocketpy.c", "vendor/pocketpy.h"]
-        );
-        assert!(python_prelude().contains("def state()"));
+    fn python_runtime_is_a_wasm_module() {
+        assert!(python_runtime().starts_with(b"\0asm"));
     }
 
     #[test]

@@ -960,6 +960,8 @@ dependencies = [
  "sha2 0.11.2",
  "toml",
  "ureq",
+ "wasm-encoder",
+ "wasmparser",
  "wat",
 ]
 

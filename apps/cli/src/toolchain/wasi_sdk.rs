@@ -120,11 +120,6 @@ impl WasiSdk {
         self.root.join("bin").join(format!("clang++{EXE}"))
     }
 
-    /// The C compiler, for the Python runtime (`build::python`).
-    pub fn clang(&self) -> PathBuf {
-        self.root.join("bin").join(format!("clang{EXE}"))
-    }
-
     pub fn sysroot(&self) -> PathBuf {
         self.root.join("share").join("wasi-sysroot")
     }

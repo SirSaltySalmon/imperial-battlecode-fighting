@@ -7,7 +7,10 @@ mod rust;
 mod wasi_sdk;
 
 pub use rust::Cargo;
-pub use wasi_sdk::{locate, WasiSdk};
+/// Finding wasi-sdk without installing it: the SDK tests skip when there is none.
+#[cfg(test)]
+pub use wasi_sdk::locate;
+pub use wasi_sdk::WasiSdk;
 
 use anyhow::{bail, Result};
 use std::path::{Path, PathBuf};

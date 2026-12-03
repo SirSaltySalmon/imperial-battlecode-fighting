@@ -1,7 +1,7 @@
 # Python SDK for Duel
 
-A Python bot is a directory with `src/main.py`. `ibc build` compiles it, with a Python interpreter, into one
-wasm module. `src/main.py` defines `turn(state)`, which is called once per turn and returns the action your
+A Python bot is a directory with `src/main.py`. `ibc build` packs it, with a Python interpreter, into one
+wasm module. You need nothing installed but `ibc`: no Python, no pip, no compiler. `src/main.py` defines `turn(state)`, which is called once per turn and returns the action your
 robot takes:
 
 ```python
@@ -21,13 +21,13 @@ def turn(state):
 ```
 ibc new mybot --lang python          # bots/mybot/src/main.py from the starter
 ibc build bots/mybot                 # -> bots/mybot/.ibc/bot.wasm
-ibc run bots/mybot                   # one match against the workspace's default opponent
+ibc run bots/mybot bots/py-starter   # one match between two bots (it builds them first)
 ```
 
-`ibc new --lang python --template example` gives a bot that reads the history and counters the opponent's
-favourite action. Other modules of your own go next to `main.py` (`src/tactics.py`, imported as
-`import tactics`) or in packages (`src/plan/__init__.py`). Building needs wasi-sdk (`ibc toolchain install`);
-the first build compiles the interpreter, about a minute, and caches it, so later builds take seconds.
+Other modules of your own go next to `main.py` (`src/tactics.py`, imported as
+`import tactics`) or in packages (`src/plan/__init__.py`). A build takes about a second, the first one too.
+Your sources, file names included, may take up to 256 KiB: far more than a match gives time to start (see
+"Fuel and memory").
 
 ## The `ibc` module
 
@@ -60,8 +60,8 @@ The names are the Rust SDK's. The game is in [RULES.md](../../docs/RULES.md) and
 
 `turn` returning `None` keeps the action an earlier `ibc.act` call of the turn chose, and idles if there was
 none: a bot that may run out of fuel can `ibc.act` a safe action first and then keep thinking. Module-level variables keep state between turns (use `global` to rebind one
-inside `turn`). Reading one history record a turn and keeping counts, as the example bot does, is far cheaper
-than re-reading the whole history every turn.
+inside `turn`). Reading one history record a turn (`ibc.last_turn()`) and keeping counts is far cheaper than
+re-reading the whole history every turn.
 
 ## When something goes wrong
 
@@ -81,9 +81,9 @@ than re-reading the whole history every turn.
 A Python bot gets 25 times the fuel of a Rust or C++ bot per turn and twice the memory (the `python` row of
 `rules/duel.toml`): 500,000 fuel a turn. Interpreted code is still much slower than compiled code: a Python
 port of the Rust `random` bot spends about 32,000 fuel a turn where the Rust one spends about 400, 77 times
-as much. A history-reading bot like the example spends about 70,000. One that re-reads all 200 turns of
+as much. A bot that reads the last turn's record and keeps counts spends about 70,000. One that re-reads all 200 turns of
 history every turn needs up to 760,000, more than the budget, so it runs out of fuel late in a match: fold
-each finished turn into your own counts instead, as the example does.
+each finished turn into your own counts instead.
 
 Start-up does not fit in one turn: about 8 million fuel to start the interpreter and load `ibc`, plus about
 15,000 per line of your source to compile it. The bot is out of fuel, and its robot idles, until that is
@@ -92,9 +92,8 @@ paid: about the first 17 turns of every match for a short bot, and one turn more
 ## What Python this is
 
 Bots run on [pocketpy](https://github.com/pocketpy/pocketpy) 2.2.0, a small Python 3 interpreter written in
-C (vendored in `sdk/python/vendor`: `pocketpy.c` and `pocketpy.h` from
-https://github.com/pocketpy/pocketpy/releases/tag/v2.2.0, MIT licence in `vendor/LICENSE`). It is not
-CPython. Everything below was checked by running it in a bot.
+C (https://github.com/pocketpy/pocketpy/releases/tag/v2.2.0, under the MIT licence, which ships with the SDK).
+It is not CPython. Everything below was checked by running it in a bot.
 
 **Modules you can import**: `array2d`, `base64`, `bisect`, `builtins`, `cmath`, `collections` (`deque`,
 `Counter`, `defaultdict`), `dataclasses`, `datetime`, `dis`, `easing`, `enum`, `functools` (`reduce`, `cache`,
@@ -134,8 +133,15 @@ When in doubt, try it: `ibc.log(repr(x))` and one `ibc run` show what the interp
 ## How it is built
 
 The participant-facing contract is the `ibc` module and `turn(state)` in `src/main.py`, not the interpreter.
-`ibc build` turns every `src/**/*.py` into data in a generated C file (`.ibc/build/bot_sources.c`), compiles
-it with wasi-sdk's clang and links it with the runtime: `runtime/main.c` (the turn loop and the native half
-of `ibc`), `runtime/ibc.py` (the Python half) and pocketpy, compiled once per `ibc` version into the user
-cache directory. A different interpreter (CPython, for example) can replace or sit beside this runtime
-without changing a bot.
+The interpreter is compiled once per `ibc` version, by its maintainers, into a wasm module that `ibc` carries
+inside it: pocketpy, `runtime/main.c` (the turn loop and the native half of `ibc`) and `runtime/ibc.py` (the
+Python half). That module keeps a buffer of 256 KiB, filled with zeros, for a bot's files. `ibc build` checks
+your imports, then writes every `src/**/*.py` (path and text, sorted by path) into that buffer, as one more data
+segment of the module. Nothing is compiled on your machine, and the module is a function of your `ibc` version
+and your sources alone: the same sources give the same bytes everywhere.
+
+`ibc build --debug` gives the same code, so the same fuel, and keeps the interpreter's function names (the
+wasm name section), which only matter if the interpreter itself crashes. Your own errors come as Python
+tracebacks in the robot's log either way.
+
+A different interpreter (CPython, for example) can replace or sit beside this runtime without changing a bot.

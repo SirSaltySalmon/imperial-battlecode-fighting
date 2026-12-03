@@ -5,6 +5,7 @@ node_modules/
 dist/
 *.wasm
 !fixtures/**/*.wasm
+!sdk/python/prebuilt/*.wasm
 .ibc/
 .claude/
 .gstack/
