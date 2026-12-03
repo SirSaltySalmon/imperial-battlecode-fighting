@@ -1,0 +1,48 @@
+{
+ "GET /v1/admin/overview": {
+  "body": {
+   "queue": [
+    {
+     "class": "ranked",
+     "state": "queued",
+     "jobs": 12,
+     "oldest_age_secs": 48
+    }
+   ],
+   "workers": {
+    "live": 0,
+    "live_cores": 0,
+    "quarantined": 0,
+    "total": 2
+   },
+   "games": {
+    "last_hour": 412,
+    "last_day": 1630
+   },
+   "mean_core_seconds_per_game": 0.214,
+   "dead_letter": 0,
+   "teams": {
+    "total": 24,
+    "with_live_submission": 21,
+    "sanctioned": 2
+   },
+   "uploads_last_hour": 57,
+   "pause": {
+    "ranked_scheduler": "every 20 s",
+    "ranked_pause": "until 15:00"
+   },
+   "limits": {
+    "api_per_minute": 120,
+    "max_wasm_bytes": 16777216,
+    "public_per_minute": 300,
+    "submissions_kept": 200,
+    "uploads_per_hour": 20
+   }
+  }
+ },
+ "GET /v1/admin/flags": {
+  "body": {
+   "flags": []
+  }
+ }
+}

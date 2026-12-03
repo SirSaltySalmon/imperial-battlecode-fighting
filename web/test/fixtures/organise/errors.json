@@ -1,0 +1,51 @@
+{
+ "GET /v1/admin/overview": {
+  "status": 500,
+  "body": {
+   "error": "internal",
+   "message": "database is locked"
+  }
+ },
+ "GET /v1/admin/flags": {
+  "status": 500,
+  "body": {
+   "error": "internal",
+   "message": "database is locked"
+  }
+ },
+ "GET /v1/admin/sanctions": {
+  "status": 500,
+  "body": {
+   "error": "internal",
+   "message": "database is locked"
+  }
+ },
+ "GET /v1/admin/teams": {
+  "status": 500,
+  "body": {
+   "error": "internal",
+   "message": "database is locked"
+  }
+ },
+ "GET /v1/admin/audit": {
+  "status": 500,
+  "body": {
+   "error": "internal",
+   "message": "database is locked"
+  }
+ },
+ "GET /v1/admin/workers": {
+  "status": 500,
+  "body": {
+   "error": "internal",
+   "message": "database is locked"
+  }
+ },
+ "GET /v1/admin/dead": {
+  "status": 500,
+  "body": {
+   "error": "internal",
+   "message": "database is locked"
+  }
+ }
+}
