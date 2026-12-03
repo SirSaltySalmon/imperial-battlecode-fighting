@@ -1,0 +1,3 @@
+{
+  "POST /v1/auth/login": { "status": 403, "body": { "error": "banned", "message": "this account is banned" } }
+}
