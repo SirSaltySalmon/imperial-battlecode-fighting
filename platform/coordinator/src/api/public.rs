@@ -309,7 +309,14 @@ pub async fn config(State(app): AppState) -> Json<Value> {
         Scenarios::Required => "required",
         Scenarios::None => "none",
     };
-    Json(json!({"scenarios": scenarios}))
+    Json(json!({
+        "scenarios": scenarios,
+        "max_wasm_bytes": app.cfg.max_wasm_bytes as u64,
+        "uploads_per_hour": app.cfg.moderation.uploads_per_hour,
+        "max_scrim_games": app.cfg.max_scrim_games,
+        "unranked_daily_games": app.cfg.unranked_daily_games,
+        "team_max": app.cfg.auth.team_max,
+    }))
 }
 
 pub async fn patch(State(app): AppState) -> ApiResult<Json<Value>> {

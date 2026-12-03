@@ -203,6 +203,23 @@ async fn the_config_says_whether_games_are_played_on_maps() {
     for (scenarios, name) in [(Scenarios::Required, "required"), (Scenarios::None, "none")] {
         let h = Harness::new(|c| c.scenarios = scenarios);
         let config = h.ok("GET", "/v1/config", None, Value::Null).await;
-        assert_eq!(config, json!({"scenarios": name}));
+        assert_eq!(config["scenarios"], name);
     }
+}
+
+#[tokio::test]
+async fn the_config_gives_the_limits_the_pages_show() {
+    let h = Harness::new(|c| {
+        c.max_wasm_bytes = 1 << 20;
+        c.max_scrim_games = 3;
+        c.unranked_daily_games = 40;
+        c.moderation.uploads_per_hour = 7;
+        c.auth.team_max = 5;
+    });
+    let config = h.ok("GET", "/v1/config", None, Value::Null).await;
+    assert_eq!(
+        config,
+        json!({"scenarios": "required", "max_wasm_bytes": 1 << 20, "uploads_per_hour": 7,
+               "max_scrim_games": 3, "unranked_daily_games": 40, "team_max": 5})
+    );
 }
