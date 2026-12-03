@@ -1,0 +1,9 @@
+{
+  "GET /v1/matches": {
+    "status": 200,
+    "body": {
+      "matches": [],
+      "next": null
+    }
+  }
+}
