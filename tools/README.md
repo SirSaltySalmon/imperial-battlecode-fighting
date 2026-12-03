@@ -2,7 +2,7 @@
 
 Scripts that run the platform on one machine, and the check that the platform builds alone. Each runs from
 any directory (it changes to the repo root) under bash: Git Bash on Windows, any shell on Linux and macOS.
-They need curl, and the `wasm32-wasip1` Rust target for the reference bots.
+They need curl; `ibc build` installs a compiler the reference bots need and the machine lacks.
 
 | Script | What it does |
 |---|---|
@@ -11,6 +11,9 @@ They need curl, and the `wasm32-wasip1` Rust target for the reference bots.
 | `tools/webstack_full.sh [--no-build] [--debug] [--interval S] [--workers N]` | the website stack with every reference bot as a team, so the ladder fills in; prints the ladder every 30 s |
 | `node tools/shots/shots.mjs --base URL [--as ROLE] ROUTE...` | screenshots of website pages in each theme and size, signed in as one of the seeded accounts, optionally against mocked API responses; reports console errors and failed requests. A Node package of its own (`npm install` in `tools/shots`); see `tools/shots/README.md` |
 | `tools/platform_only.sh [cargo test args]` | copies `platform/` alone into `out/platform-only` (no game, apps, SDK, bots or rules) and runs its tests there: the proof that the platform builds without the game (`docs/FORKING.md`) |
+| `tools/test_setup.sh` | the template's launcher and setup script (`apps/cli/templates/workspace/ibc`, `setup.sh`) against a fake template and a scratch home directory: the right binary for the machine, the PATH line written once, `update`. Run it under `sh`, `bash` and `dash` |
+| `IBC=<ibc> tools/starters_agree.sh` | builds the three starter bots (`bots/rust-starter`, `cpp-starter`, `py-starter`) and plays each against the same opponents, seeds and sides: they are one bot, so every turn's action must match across the languages |
+| `tools/publish_template.sh DIST_DIR TEMPLATE_DIR` | fills a checkout of the template repository from a release's archives: checks each against `SHA256SUMS`, runs `ibc init`, puts the six binaries under `sdk/bin/` and the viewer under `sdk/viewer/` (`docs/release.md`) |
 
 `tools/lib/stack.sh` is what the three stack scripts share: building, starting the coordinator and workers,
 seeding the patch and the teams, and reading the coordinator's JSON without jq.
