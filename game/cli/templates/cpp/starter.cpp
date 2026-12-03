@@ -1,5 +1,5 @@
 // {{name}}: a Duel bot. `turn` is called once per turn with the state of the match and returns the action
-// your robot takes. docs/RULES.md says what beats what; docs/SDK-CPP.md lists what you can read.
+// your robot takes. sdk/docs/RULES.md says what beats what; sdk/cpp/README.md lists what you can read.
 #include "ibc.h"
 
 struct {{type}} {

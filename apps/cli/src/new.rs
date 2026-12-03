@@ -1,8 +1,7 @@
-//! `ibc new NAME [--lang rust|cpp|python] [--template starter|example]`: create `bots/NAME` in the workspace
-//! around the current directory from one of the game's templates (`game::Template`), embedded in this
-//! binary.
+//! `ibc new NAME [--lang rust|cpp|python]`: create `bots/NAME` in the workspace around the current
+//! directory from the game's starter bot for that language (`game::bot_files`), embedded in this binary.
 
-use crate::game::{self, Template};
+use crate::game;
 use crate::workspace;
 use anyhow::{bail, Context, Result};
 use clap::ValueEnum;
@@ -21,8 +20,6 @@ pub struct NewArgs {
     name: String,
     #[arg(long, value_enum, default_value_t = Lang::Rust)]
     lang: Lang,
-    #[arg(long, value_enum, default_value_t = Template::default())]
-    template: Template,
 }
 
 /// Crate names (with `-` read as `_`) of the Rust standard library; the SDK's are `game::SDK_CRATES`.
@@ -69,13 +66,13 @@ fn is_windows_device(name: &str) -> bool {
 }
 
 /// Create `root/bots/name`. Fails if it exists.
-pub fn create(root: &Path, name: &str, lang: Lang, template: Template) -> Result<PathBuf> {
+pub fn create(root: &Path, name: &str, lang: Lang) -> Result<PathBuf> {
     validate_name(name)?;
     let dir = root.join("bots").join(name);
     if dir.exists() {
         bail!("{} already exists", dir.display());
     }
-    for (rel, content) in game::bot_files(name, lang, template) {
+    for (rel, content) in game::bot_files(name, lang) {
         let path = dir.join(rel);
         std::fs::create_dir_all(path.parent().unwrap())
             .with_context(|| format!("creating {}", dir.display()))?;
@@ -88,13 +85,12 @@ pub fn run(args: NewArgs) -> Result<()> {
     let Some(root) = workspace::find(Path::new(".")) else {
         bail!("not inside an ibc workspace: run `ibc init` first (it writes the SDK the bot builds against)");
     };
-    let dir = create(&root, &args.name, args.lang, args.template)?;
-    // As a path from the current directory when it is below it (the usual case: run from the root).
-    let cwd = std::path::absolute(".")?;
-    let shown = dir.strip_prefix(&cwd).unwrap_or(&dir).display();
+    let dir = create(&root, &args.name, args.lang)?;
+    let shown = workspace::shown(&dir);
+    let other = workspace::opponent(&root, &dir).unwrap_or_else(|| "OTHER_BOT".into());
     println!("created {shown}");
     println!("build it:  ibc build {shown}");
-    println!("play it:   ibc run {shown}");
+    println!("play it:   ibc run {shown} {other}");
     Ok(())
 }
 

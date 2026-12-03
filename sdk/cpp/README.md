@@ -116,4 +116,4 @@ exceptions = true
 Headers in the bot's `include/` directory are on the include path too. The standard library is there, but
 avoid `<iostream>` and `printf`: they make a bot large for nothing, and `ibc::log` does the job.
 
-The game is in [RULES.md](RULES.md) and the calls and their fuel prices in [ABI.md](ABI.md).
+The game is in [RULES.md](../../docs/RULES.md) and the calls and their fuel prices in [ABI.md](../../docs/ABI.md).

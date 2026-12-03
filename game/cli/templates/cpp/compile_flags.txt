@@ -1,4 +1,4 @@
 --target=wasm32-wasip1
 -std=c++20
--I.ibc/include
+-I../../sdk/cpp
 -Isrc

@@ -1,10 +1,10 @@
 //! The C++ SDK checked against the game. `sdk/cpp/ibc.h` mirrors the ABI crate between its "ABI mirror"
 //! markers: every constant with its type and value, every record with its fields in order and its size. The
-//! header also declares every host import once. Where wasi-sdk is present, both bot templates build with and
+//! header also declares every host import once. Where wasi-sdk is present, the C++ starter builds with and
 //! without exceptions, warning-free, into modules the runner accepts.
 
 use crate::build::cpp::{build, CONFIG_FILE, TARGET};
-use crate::game::{bot_files, Template, TheGame};
+use crate::game::{bot_files, TheGame};
 use crate::new::Lang;
 use crate::toolchain;
 use std::collections::BTreeMap;
@@ -275,9 +275,9 @@ fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Write a template bot into `dir`, with exceptions on or off.
-fn write_bot(dir: &Path, template: Template, exceptions: bool) {
-    for (rel, content) in bot_files("sdk-test", Lang::Cpp, template) {
+/// Write the C++ starter into `dir`, with exceptions on or off.
+fn write_bot(dir: &Path, exceptions: bool) {
+    for (rel, content) in bot_files("sdk-test", Lang::Cpp) {
         let path = dir.join(rel);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, content).unwrap();
@@ -289,7 +289,7 @@ fn write_bot(dir: &Path, template: Template, exceptions: bool) {
 /// Needs wasi-sdk: skipped, with a note, where `ibc toolchain status` would fail. Under CI it fails instead,
 /// so the C++ SDK cannot go uncompiled there.
 #[test]
-fn templates_build_warning_free_when_toolchain_present() {
+fn the_starter_builds_warning_free_when_toolchain_present() {
     let Ok(sdk) = toolchain::locate() else {
         assert!(
             std::env::var_os("CI").is_none(),
@@ -299,37 +299,35 @@ fn templates_build_warning_free_when_toolchain_present() {
         return;
     };
     let scratch = std::env::temp_dir().join(format!("ibc-cpp-sdk-test-{}", std::process::id()));
-    for template in [Template::Starter, Template::Example] {
-        for exceptions in [false, true] {
-            let dir = scratch.join(format!("{template:?}-{exceptions}"));
-            write_bot(&dir, template, exceptions);
-            let eh: &[&str] = if exceptions {
-                &["-fwasm-exceptions", "-mllvm", "-wasm-use-legacy-eh=false"]
-            } else {
-                &["-fno-exceptions"]
-            };
-            let status = Command::new(sdk.clangxx())
-                .current_dir(&dir)
-                .arg(format!("--target={TARGET}"))
-                .arg(format!("--sysroot={}", sdk.sysroot().display()))
-                .args(["-std=c++20", "-fsyntax-only", "-Wall", "-Wextra", "-Werror"])
-                .arg(format!("-I{}", repo().join("sdk/cpp").display()))
-                .args(eh)
-                .arg("src/main.cpp")
-                .status()
-                .unwrap();
-            assert!(
-                status.success(),
-                "{template:?} (exceptions {exceptions}) has warnings"
-            );
-            let wasm = std::fs::read(build(&dir, true).unwrap()).unwrap();
-            ibc_runner::check_wasm::<TheGame>(&wasm).unwrap();
-            assert!(
-                wasm.len() < 64 << 10,
-                "{template:?} grew to {} bytes: did something pull in iostream or printf?",
-                wasm.len()
-            );
-        }
+    for exceptions in [false, true] {
+        let dir = scratch.join(format!("starter-{exceptions}"));
+        write_bot(&dir, exceptions);
+        let eh: &[&str] = if exceptions {
+            &["-fwasm-exceptions", "-mllvm", "-wasm-use-legacy-eh=false"]
+        } else {
+            &["-fno-exceptions"]
+        };
+        let status = Command::new(sdk.clangxx())
+            .current_dir(&dir)
+            .arg(format!("--target={TARGET}"))
+            .arg(format!("--sysroot={}", sdk.sysroot().display()))
+            .args(["-std=c++20", "-fsyntax-only", "-Wall", "-Wextra", "-Werror"])
+            .arg(format!("-I{}", repo().join("sdk/cpp").display()))
+            .args(eh)
+            .arg("src/main.cpp")
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "the starter (exceptions {exceptions}) has warnings"
+        );
+        let wasm = std::fs::read(build(&dir, true).unwrap()).unwrap();
+        ibc_runner::check_wasm::<TheGame>(&wasm).unwrap();
+        assert!(
+            wasm.len() < 64 << 10,
+            "the starter grew to {} bytes: did something pull in iostream or printf?",
+            wasm.len()
+        );
     }
     std::fs::remove_dir_all(&scratch).ok();
 }

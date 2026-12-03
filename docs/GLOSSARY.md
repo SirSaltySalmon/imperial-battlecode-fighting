@@ -279,8 +279,8 @@ line `the-game` in the root `Cargo.toml`.
 **Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
 platform's own tests play so that they need no real game. It is never played on a ladder.
 
-**Workspace.** A participant's directory made by `ibc init`: the SDK under `.ibc/`, these docs under
-`docs/`, the rules under `rules/`, bots under `bots/` and `ibc.toml`.
+**Workspace.** A participant's directory made by `ibc init`: the SDK, these docs and the rules under
+`sdk/` (with `sdk/VERSION`, which marks the workspace), and bots under `bots/`.
 
 ## Versions
 

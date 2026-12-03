@@ -1,5 +1,5 @@
-//! {{name}}: a Duel bot. `turn` is called once per turn and returns what your robot does; docs/RULES.md
-//! says what beats what, docs/SDK-RUST.md lists everything you can read.
+//! {{name}}: a Duel bot. `turn` is called once per turn and returns what your robot does;
+//! sdk/docs/RULES.md says what beats what, sdk/rust/README.md lists everything you can read.
 //!
 //! The plan: walk into range, count what the opponent chooses, and play the action that does the most
 //! damage minus damage taken against those counts (a "best response", as in fictitious play), without
@@ -26,7 +26,7 @@ const OPTIONS: [Action; 6] = [
 ];
 
 /// Whether `mine` hits a robot that chooses `theirs`, both on adjacent tiles (the combat table of
-/// docs/RULES.md). A robot that steps back leaves range, so nothing hits it (this ignores walls).
+/// sdk/docs/RULES.md). A robot that steps back leaves range, so nothing hits it (this ignores walls).
 fn hits(mine: Action, theirs: Action) -> bool {
     use Action::*;
     match mine {

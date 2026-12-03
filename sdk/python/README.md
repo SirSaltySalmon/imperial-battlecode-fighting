@@ -55,8 +55,8 @@ one with `record.my_outcome & ibc.O_HIT`.
 | `TurnRecord` | `turn`, `my_action`, `opponent_action`, `my_outcome`, `opponent_outcome`, `my_damage`, `opponent_damage`, `my_pos`, `opponent_pos` |
 | `Rules` | `arena_width`, `start_gap`, `max_hp`, `max_energy`, `energy_regen`, `max_turns`, `reboot_turns`, `reboot_energy`, `block_fail_cost`, `cost`, `damage` and `drain` (lists by action), `block_gain`; `cost_of(a)`, `damage_of(a)` |
 
-The names are the Rust SDK's. The game is in [RULES.md](RULES.md) and the calls and their fuel prices in
-[ABI.md](ABI.md).
+The names are the Rust SDK's. The game is in [RULES.md](../../docs/RULES.md) and the calls and their fuel prices in
+[ABI.md](../../docs/ABI.md).
 
 `turn` returning `None` keeps the action an earlier `ibc.act` call of the turn chose, and idles if there was
 none: a bot that may run out of fuel can `ibc.act` a safe action first and then keep thinking. Module-level variables keep state between turns (use `global` to rebind one

@@ -172,6 +172,29 @@ pub fn write_output(out_dir: &Path, out: &ibc_runner::MatchOutput) -> Result<(Pa
     Ok((replay_path, summary_path))
 }
 
+/// Where `ibc run` writes a match unless told otherwise.
+pub const DEFAULT_OUT: &str = "out/run";
+
+/// The error for `ibc run` given one bot: the whole command, with another bot of the workspace as the
+/// opponent when there is one.
+pub fn one_bot(bot_a: &Path) -> anyhow::Error {
+    let other = crate::workspace::find(bot_a)
+        .and_then(|root| crate::workspace::opponent(&root, bot_a))
+        .unwrap_or_else(|| "OTHER_BOT".into());
+    anyhow!(
+        "`ibc run` plays two bots against each other: ibc run {} {other}",
+        bot_a.display()
+    )
+}
+
+/// The line `ibc run` ends with: the command that shows the match it wrote to `out_dir`.
+pub fn next_step(out_dir: &Path, replay: &Path) -> String {
+    match out_dir == Path::new(DEFAULT_OUT) {
+        true => "next: ibc view".into(),
+        false => format!("next: ibc view {}", replay.display()),
+    }
+}
+
 /// "A 7-3", "draw 6-6", "unfinished 1-0"
 pub fn result_line(s: &Summary) -> String {
     let who = match s.outcome.as_str() {
@@ -233,5 +256,17 @@ mod tests {
             format!("{}: the map file is empty", empty.display())
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn run_points_at_the_viewer() {
+        let replay = Path::new("out/a/replay.ibcr");
+        assert_eq!(next_step(Path::new(DEFAULT_OUT), replay), "next: ibc view");
+        assert_eq!(
+            next_step(Path::new("out/a"), replay),
+            "next: ibc view out/a/replay.ibcr"
+        );
+        let e = one_bot(Path::new("nowhere/bot")).to_string();
+        assert!(e.ends_with("ibc run nowhere/bot OTHER_BOT"), "{e}");
     }
 }

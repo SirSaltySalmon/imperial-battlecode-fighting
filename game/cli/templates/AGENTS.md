@@ -2,18 +2,21 @@
 
 This is a workspace for Duel, a deterministic 1v1 fighting game between two robots. Your job is to write a
 bot that wins. Each bot is a directory under `bots/`; `ibc build` compiles it to WebAssembly and `ibc run`
-plays it against another bot.
+plays it against another bot. This file is `sdk/docs/AGENTS.md` in the workspace; paths below are from the
+workspace root.
 
 ## Read first
 
-1. [docs/RULES.md](docs/RULES.md): the game. Short; read all of it. Every number is in
-   [rules/duel.toml](rules/duel.toml), and `ibc rules` prints them as a table.
-2. [docs/SDK-RUST.md](docs/SDK-RUST.md) (or [docs/SDK-CPP.md](docs/SDK-CPP.md)): the API a bot uses.
-3. `bots/starter/src/lib.rs`: a working bot to start from. Its header comment lists ideas worth trying.
-4. [docs/ABI.md](docs/ABI.md) when you need the exact records, outcome flags or fuel prices.
+1. [sdk/docs/RULES.md](../../../docs/RULES.md): the game. Short; read all of it. Every number is in
+   [sdk/docs/duel.toml](../../../rules/duel.toml), and `ibc rules` prints them as a table.
+2. [sdk/rust/README.md](../../../sdk/rust/README.md) (or [sdk/cpp/README.md](../../../sdk/cpp/README.md),
+   [sdk/python/README.md](../../../sdk/python/README.md)): the API a bot uses.
+3. `bots/rust-starter/src/lib.rs` (or `bots/cpp-starter/src/main.cpp`, `bots/py-starter/src/main.py`): a
+   working bot to start from. The Rust one's header comment lists ideas worth trying.
+4. [sdk/docs/ABI.md](../../../docs/ABI.md) when you need the exact records, outcome flags or fuel prices.
 
-Do not edit `.ibc/` (the SDK; `ibc init` overwrites it) or `docs/` and `rules/` (reference copies; editing
-the rules file changes nothing, the engine has its own copy).
+Do not edit `sdk/`: `ibc init` overwrites it. The docs and the rules file there are reference copies; editing
+the rules changes nothing, the engine has its own copy.
 
 ## The loop
 
@@ -21,7 +24,7 @@ the rules file changes nothing, the engine has its own copy).
 ibc build bots/NAME                      # compile; fix every error before going on
 ibc run bots/NAME bots/OTHER --seed 1    # one match; prints the winner, HP and the replay path
 ibc report                               # out/run/replay.ibcr turn by turn, then the match totals
-ibc view out/run/replay.ibcr             # the same match in the browser, for a human
+ibc view                                 # the same match in the browser, for a human
 ```
 
 `ibc run` writes `out/run/` (`-o DIR` for another directory): `replay.ibcr`, `summary.json` and each bot's
@@ -61,8 +64,8 @@ directory has its own `replay.ibcr` for `ibc report`. Play at least 10 seeds on 
 decide a change helped, and count wins and losses, not single matches. Keep the old version of a bot
 (`ibc new old`, copy the code in) so you always have something to compare against.
 
-What else to test against: `ibc new rival --template example` makes a reference bot that blocks and
-counters, and the starter itself is a fair first opponent. The bot that beats only one opponent has learned that opponent, not the game.
+What else to test against: the starters of the other languages are fair first opponents, and so is every
+old version of your own bot. The bot that beats only one opponent has learned that opponent, not the game.
 
 ## Determinism
 
@@ -105,5 +108,5 @@ access in a bot.
 
 ## Submitting
 
-`ibc login`, then `ibc submit bots/NAME`; `ibc ladder` shows the standings. [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md)
+`ibc login`, then `ibc submit bots/NAME`; `ibc ladder` shows the standings. [sdk/docs/PARTICIPANTS.md](../../../docs/PARTICIPANTS.md)
 has the rest of the workflow.

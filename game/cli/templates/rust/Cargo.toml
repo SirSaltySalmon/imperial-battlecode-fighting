@@ -8,8 +8,8 @@ edition = "2021"
 [workspace]
 
 [dependencies]
-# The SDK that `ibc init` wrote into this workspace; re-run `ibc init` after updating ibc to refresh it.
-ibc = { path = "../../.ibc/sdk/rust" }
+# The SDK in this workspace's sdk/; `ibc init` refreshes it after an update of ibc.
+ibc = { path = "../../sdk/rust" }
 
 [profile.release]
 panic = "abort"
