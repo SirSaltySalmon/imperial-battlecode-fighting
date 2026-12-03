@@ -1,7 +1,7 @@
 # Python SDK for Duel
 
-A Python bot is a directory with `src/main.py`. `ibc build` compiles it, with a Python interpreter, into one
-wasm module. `src/main.py` defines `turn(state)`, which is called once per turn and returns the action your
+A Python bot is a directory with `src/main.py`. `ibc build` packs it, with a Python interpreter, into one
+wasm module. You need nothing installed but `ibc`: no Python, no pip, no compiler. `src/main.py` defines `turn(state)`, which is called once per turn and returns the action your
 robot takes:
 
 ```python
@@ -26,8 +26,9 @@ ibc run bots/mybot                   # one match against the workspace's default
 
 `ibc new --lang python --template example` gives a bot that reads the history and counters the opponent's
 favourite action. Other modules of your own go next to `main.py` (`src/tactics.py`, imported as
-`import tactics`) or in packages (`src/plan/__init__.py`). Building needs wasi-sdk (`ibc toolchain install`);
-the first build compiles the interpreter, about a minute, and caches it, so later builds take seconds.
+`import tactics`) or in packages (`src/plan/__init__.py`). A build takes about a second, the first one too.
+Your sources, file names included, may take up to 256 KiB: far more than a match gives time to start (see
+"Fuel and memory").
 
 ## The `ibc` module
 
@@ -92,9 +93,8 @@ paid: about the first 17 turns of every match for a short bot, and one turn more
 ## What Python this is
 
 Bots run on [pocketpy](https://github.com/pocketpy/pocketpy) 2.2.0, a small Python 3 interpreter written in
-C (vendored in `sdk/python/vendor`: `pocketpy.c` and `pocketpy.h` from
-https://github.com/pocketpy/pocketpy/releases/tag/v2.2.0, MIT licence in `vendor/LICENSE`). It is not
-CPython. Everything below was checked by running it in a bot.
+C (https://github.com/pocketpy/pocketpy/releases/tag/v2.2.0, under the MIT licence, which ships with the SDK).
+It is not CPython. Everything below was checked by running it in a bot.
 
 **Modules you can import**: `array2d`, `base64`, `bisect`, `builtins`, `cmath`, `collections` (`deque`,
 `Counter`, `defaultdict`), `dataclasses`, `datetime`, `dis`, `easing`, `enum`, `functools` (`reduce`, `cache`,
@@ -134,8 +134,15 @@ When in doubt, try it: `ibc.log(repr(x))` and one `ibc run` show what the interp
 ## How it is built
 
 The participant-facing contract is the `ibc` module and `turn(state)` in `src/main.py`, not the interpreter.
-`ibc build` turns every `src/**/*.py` into data in a generated C file (`.ibc/build/bot_sources.c`), compiles
-it with wasi-sdk's clang and links it with the runtime: `runtime/main.c` (the turn loop and the native half
-of `ibc`), `runtime/ibc.py` (the Python half) and pocketpy, compiled once per `ibc` version into the user
-cache directory. A different interpreter (CPython, for example) can replace or sit beside this runtime
-without changing a bot.
+The interpreter is compiled once per `ibc` version, by its maintainers, into a wasm module that `ibc` carries
+inside it: pocketpy, `runtime/main.c` (the turn loop and the native half of `ibc`) and `runtime/ibc.py` (the
+Python half). That module keeps a buffer of 256 KiB, filled with zeros, for a bot's files. `ibc build` checks
+your imports, then writes every `src/**/*.py` (path and text, sorted by path) into that buffer, as one more data
+segment of the module. Nothing is compiled on your machine, and the module is a function of your `ibc` version
+and your sources alone: the same sources give the same bytes everywhere.
+
+`ibc build --debug` gives the same code, so the same fuel, and keeps the interpreter's function names (the
+wasm name section), which only matter if the interpreter itself crashes. Your own errors come as Python
+tracebacks in the robot's log either way.
+
+A different interpreter (CPython, for example) can replace or sit beside this runtime without changing a bot.

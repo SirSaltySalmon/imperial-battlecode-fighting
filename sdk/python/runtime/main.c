@@ -1,9 +1,11 @@
 // The Python runtime of a Duel bot: pocketpy, the `ibc` module, and the turn loop.
 //
-// `ibc build` compiles this file with the vendored pocketpy and a generated `bot_sources.c`, which defines
-// `ibc_py_prelude` (the Python half of the `ibc` module, `ibc.py` next to this file) and `ibc_py_files`
-// (every `.py` of the bot, by path relative to its `src/`). Bots see only the `ibc` module and call
-// nothing here, so another interpreter can replace this file without changing a bot.
+// Built once per ibc version by `cargo xtask python-runtime` into `sdk/python/prebuilt/runtime.wasm`, with
+// the vendored pocketpy and `ibc.py` next to this file (the Python half of the `ibc` module) compiled in.
+// `ibc` embeds that module, and `ibc build` adds a bot to it without a compiler: it writes the bot's files
+// into `ibc_py_bundle`, a zero-filled buffer whose address the module exports, as one more active data
+// segment. Bots see only the `ibc` module and call nothing here, so another interpreter can replace this
+// file without changing a bot.
 //
 // The loop: import `main`, then every turn call `main.turn(ibc.state())`, `act` what it returns and end
 // the turn. A Python error never stops the robot: it is logged with its traceback and the robot idles.
@@ -16,14 +18,21 @@
 #include <string.h>
 #include <unistd.h>
 
-typedef struct {
-    const char* path;
-    const char* source;
-} ibc_py_file;
+// The Python half of the `ibc` module, NUL-terminated.
+static const char ibc_py_prelude[] = {
+#embed "ibc.py"
+    , 0};
 
-extern const char ibc_py_prelude[];
-extern const ibc_py_file ibc_py_files[];
-extern const int ibc_py_file_count;
+// The bot's files, as `ibc build` writes them: `path\0source\0` for each `.py` under the bot's `src/`
+// (path relative to it, `/`-separated), then an empty path. Zero-filled here, so a module nobody added a
+// bot to has no files. Both symbols are exported (`--export` at link time): `ibc build` reads the
+// buffer's address from the first and its size from the value the second points to. Not `static` or
+// `const`, so the compiler cannot assume the zeros.
+#ifndef IBC_PY_BUNDLE_BYTES
+#error "IBC_PY_BUNDLE_BYTES is set by cargo xtask python-runtime"
+#endif
+char ibc_py_bundle[IBC_PY_BUNDLE_BYTES];
+const uint32_t ibc_py_bundle_capacity = IBC_PY_BUNDLE_BYTES;
 
 // ---- host calls (game/abi/src/lib.rs) ----
 
@@ -146,11 +155,20 @@ static bool ibc_fuel_remaining(int argc, py_Ref argv) {
 
 // pocketpy asks for `name.py`, `name/__init__.py` and their `.pyc` forms; we have the bot's `.py` files.
 static char* import_file(const char* path, int* size) {
-    for(int i = 0; i < ibc_py_file_count; i++) {
-        if(strcmp(ibc_py_files[i].path, path) != 0) continue;
-        size_t n = strlen(ibc_py_files[i].source);
+    const char* at = ibc_py_bundle;
+    const char* end = ibc_py_bundle + sizeof ibc_py_bundle;
+    while(at < end && *at != 0) {
+        const char* name = at;
+        const char* name_end = memchr(name, 0, (size_t)(end - name));
+        if(name_end == NULL) return NULL;
+        const char* source = name_end + 1;
+        const char* source_end = memchr(source, 0, (size_t)(end - source));
+        if(source_end == NULL) return NULL;
+        at = source_end + 1;
+        if(strcmp(name, path) != 0) continue;
+        size_t n = (size_t)(source_end - source);
         char* copy = malloc(n + 1);
-        memcpy(copy, ibc_py_files[i].source, n + 1);
+        memcpy(copy, source, n + 1);
         if(size) *size = (int)n;
         return copy;
     }

@@ -1,6 +1,6 @@
 name: CI
 
-# Lean on purpose: this repository is private, so every minute is billed.
+# Lean on purpose: every minute of a runner is time someone waits for a result.
 # - Docs-only, viewer-only and web-only changes do not start this workflow at all (paths below).
 # - One Linux job does everything a PR always needs. No OS matrix here: the cross-platform proof is
 #   determinism.yml, which runs on demand, on tags and weekly.
@@ -69,10 +69,14 @@ jobs:
           shared-key: check
           # PRs read the cache that main wrote; they do not write their own.
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The C++ and Python bots are compiled with wasi-sdk; under CI their tests fail without it instead of
-      # skipping.
+      # C++ bots are compiled with wasi-sdk, and so is the Python bots' prebuilt runtime; under CI the C++
+      # tests fail without it instead of skipping.
       - name: Install wasi-sdk
         run: cargo run -p ibc-cli -- toolchain install
+      # The committed runtime must be what its sources build. One OS is enough: the build reads the sources
+      # by relative path with the pinned wasi-sdk, so a module committed from macOS or Windows matches.
+      - name: Python runtime matches its sources
+        run: cargo xtask python-runtime --check
       - name: fmt, clippy, tests
         # The worker tests play real matches with this ibc, which `cargo test --workspace` builds before
         # any test runs. Absolute, since each test runs in its own package directory. Under CI a test

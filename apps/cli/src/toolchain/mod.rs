@@ -1,5 +1,5 @@
 //! Toolchains `ibc build` needs beyond cargo. Today that is wasi-sdk (clang for `wasm32-wasip1`) for C++
-//! and Python bots.
+//! bots. Python bots need none: their runtime is prebuilt (`build::python`).
 //!
 //! Lookup order: the `IBC_WASI_SDK` environment variable (a wasi-sdk root), else the copy that
 //! `ibc toolchain install` unpacks into the per-user cache directory.
@@ -12,7 +12,8 @@ use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The wasi-sdk release every C++ bot is built with. Part of what makes a build reproducible.
+/// The wasi-sdk release every C++ bot is built with. Part of what makes a build reproducible. The Python
+/// runtime is built with the same one: xtask/src/python_runtime.rs keeps a copy of this pin.
 pub const WASI_SDK_MAJOR: &str = "33";
 pub const WASI_SDK_VERSION: &str = "33.0";
 /// Overrides the lookup with an existing wasi-sdk root.
@@ -46,11 +47,6 @@ impl WasiSdk {
 
     pub fn clangxx(&self) -> PathBuf {
         self.root.join("bin").join(format!("clang++{EXE}"))
-    }
-
-    /// The C compiler, for the Python runtime (`build::python`).
-    pub fn clang(&self) -> PathBuf {
-        self.root.join("bin").join(format!("clang{EXE}"))
     }
 
     pub fn sysroot(&self) -> PathBuf {

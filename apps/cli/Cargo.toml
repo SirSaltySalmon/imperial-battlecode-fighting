@@ -23,6 +23,9 @@ toml = { workspace = true }
 # The coordinator client (`ibc admin`, the remote commands, `ibc update` and the daily version check);
 # same client as ibc-worker.
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+# `ibc build` adds a Python bot's files to the prebuilt runtime (build/python.rs); the runner's versions.
+wasmparser = "0.263"
+wasm-encoder = "0.263"
 
 [dev-dependencies]
 wat = "1"
