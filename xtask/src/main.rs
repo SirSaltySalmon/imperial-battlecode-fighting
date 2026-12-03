@@ -20,11 +20,10 @@ const USAGE: &str = "usage: cargo xtask <task>
   golden record|verify [--native] [--wasm] [--bin <ibc>]          golden matches in fixtures/golden; native and wasm must agree
   docs [--check]                                                  write docs/generated (rules, ABI, the LLM bundle)
   engine-wasm [--require-node] [replay.ibcr ...]                  build the browser engine, compare it with native
-  dist --target <triple> [--builder cargo|zigbuild|cross]         release archive + distribution.json in dist/
-       [--viewer DIR | --no-viewer] [--base-url URL]
+  dist --target <triple> [--builder cargo|zigbuild|cross]         release archives + distribution.json in dist/
+       [--viewer DIR | --no-viewer] [--server] [--base-url URL]   (the server archive on Linux, or --server)
   dist sums [dir]                                                 write SHA256SUMS
   dist distribution [dir] [--base-url URL]                        rewrite distribution.json from the archives
-  dist pip-data [--viewer DIR | --no-viewer]                      stage viewer and docs for the pip wheel
   patch-id [--json | --markdown] [--bin <ibc>]                    engine, ruleset hash, wasmtime and ABI versions";
 
 fn main() -> ExitCode {

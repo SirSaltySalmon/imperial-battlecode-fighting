@@ -13,8 +13,8 @@ Running the coordinator, backups, replay retention and publishing releases to pa
 |---|---|---|
 | `Dockerfile` | multi-stage build; targets `worker` (`ibc` + `ibc-worker`) and `coordinator` (`ibc-coordinator` + viewer + web front end), distroless | **not built here** (no Docker daemon on the dev box) |
 | `docker-compose.yml` | coordinator + two trusted workers on one box, ranked scheduler on | `docker compose config` validates; **not run here** |
-| `ibc-worker.service`, `ibc-coordinator.service` | hardened systemd units (DynamicUser, read-only root, private tmp, no new privileges); shipped in the Linux release archive | **not run here** (written on Windows) |
-| `cloud-init.yaml` | user data: boot a box into a registered worker from the Linux release archive; includes a spot interruption watcher | **not run here** |
+| `ibc-worker.service`, `ibc-coordinator.service` | hardened systemd units (DynamicUser, read-only root, private tmp, no new privileges); shipped in the server archive | **not run here** (written on Windows) |
+| `cloud-init.yaml` | user data: boot a box into a registered worker from the server archive; includes a spot interruption watcher | **not run here** |
 | `backup.sh` | `ibc-coordinator prune-replays` + `backup` + dated snapshots, for cron | the two commands are tested (`cargo test -p ibc-coordinator --test operations`); the script is not run here |
 
 The worker binary itself is tested (`cargo test -p ibc-worker`) and was run end to end against a mock
@@ -49,12 +49,13 @@ Knobs (flags, or env in `/etc/ibc-worker/env`): `IBC_WORKER_CONCURRENCY` (defaul
 ### Building a release
 
 ```sh
-cargo xtask dist --target x86_64-unknown-linux-musl     # dist/ibc-<version>-x86_64-unknown-linux-musl.tar.gz
+cargo xtask dist --target x86_64-unknown-linux-musl     # dist/ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz
 ```
 
-The archive holds `ibc`, `ibc-worker` and `ibc-worker.service` (and the coordinator, viewer and docs)
-in one top-level directory; `cloud-init.yaml` unpacks it with `--strip-components=1`. The tagged release
-builds it for six targets (`docs/release.md`).
+The server archive holds `ibc`, `ibc-worker` and `ibc-worker.service` (and the coordinator, its unit, the
+viewer and the web front end) at its root, with no wrapping directory. The tagged release builds it for
+`x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (`docs/release.md`); `dist` also writes the
+participant archive `ibc-<version>-<target>.tar.gz` (`ibc` and the viewer only) next to it.
 
 A worker serves the patch of its `--runner` (`ibc version --json`: engine, ruleset hash, wasmtime) and
 `release`s jobs of any other patch ("patch mismatch"): the job goes back to the queue without spending an

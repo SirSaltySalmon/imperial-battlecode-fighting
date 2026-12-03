@@ -74,7 +74,7 @@ mod tests {
     fn a_distribution_needs_a_version_and_well_formed_artifacts() {
         let sha = "a".repeat(64);
         let good = json!({"version": "0.2.0", "patch": {}, "artifacts": [
-            {"target": "x86_64-pc-windows-msvc", "url": "https://x/ibc.zip", "sha256": sha}]});
+            {"target": "x86_64-pc-windows-msvc", "url": "https://x/ibc.tar.gz", "sha256": sha}]});
         assert!(check(&good).is_ok());
         assert!(check(&json!({"version": "0.2.0", "artifacts": []})).is_ok());
         assert!(check(&json!({"artifacts": []})).is_err());

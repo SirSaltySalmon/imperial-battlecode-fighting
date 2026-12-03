@@ -1,18 +1,14 @@
 //! Keeping participants on the server's patch.
 //!
 //! - `ibc update [--server URL]` asks the server (`GET /v1/distribution`) which `ibc` it runs and prints
-//!   the exact command that upgrades this installation: `pip install --upgrade ...` for a pip install, or
-//!   the download URL and SHA-256 of the archive for this platform. It never downloads or replaces anything
-//!   itself: installing a binary stays a decision of the person at the keyboard.
+//!   how to install it: `./setup.sh update` (`setup.cmd update` on Windows) in the participant's
+//!   workspace, or the download URL and SHA-256 of the archive for this platform. It never downloads or
+//!   replaces anything itself: installing a binary stays a decision of the person at the keyboard.
 //! - Before other commands, `check_before` does the same check at most once a day (the answer is cached
 //!   in the per-user cache directory) and prints a one-line warning on stderr when this `ibc` is behind.
 //!   It is silent and costs nothing without a server (`--server`, `IBC_SERVER`, the one `ibc login`
 //!   stored), offline, or with `IBC_NO_UPDATE_CHECK=1`; it never runs for `run-batch`, the workers' hot path.
-//! - A workspace may pin its engine in `ibc.toml` (`[engine] version = "x.y.z"`, found in the current
-//!   directory or above). A binary that differs is warned about loudly on every command, because local
-//!   results then differ from the ladder's.
 
-use crate::view::pip_share_dirs;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -23,8 +19,6 @@ pub const SERVER_ENV: &str = "IBC_SERVER";
 const NO_CHECK_ENV: &str = "IBC_NO_UPDATE_CHECK";
 const CHECK_EVERY_SECS: u64 = 86_400;
 const CACHE_FILE: &str = "update-check.json";
-const PIP_PACKAGE: &str = "imperial-battlecode";
-const PIN_FILE: &str = "ibc.toml";
 /// Commands that never check: the workers' runner path, the scripted identity, and `update` itself.
 const NO_CHECK_COMMANDS: &[&str] = &["run-batch", "version", "update", "help"];
 
@@ -40,8 +34,6 @@ pub struct Distribution {
     pub version: String,
     #[serde(default)]
     pub patch: serde_json::Value,
-    #[serde(default)]
-    pub pip: Option<String>,
     pub artifacts: Vec<Artifact>,
 }
 
@@ -53,25 +45,22 @@ struct Cache {
     distribution: Option<Distribution>,
 }
 
-/// What this binary is and how it was installed.
+/// What this binary is and where it is.
 pub struct Installed {
     pub version: String,
     pub ruleset_hash: String,
     /// The release target this binary corresponds to, if it is one of the released platforms.
     pub target: Option<&'static str>,
     pub exe: Option<PathBuf>,
-    pub pip: bool,
 }
 
 impl Installed {
     pub fn this() -> Installed {
-        let exe = std::env::current_exe().ok();
         Installed {
             version: env!("CARGO_PKG_VERSION").to_string(),
             ruleset_hash: crate::ruleset_hash(),
             target: host_target(),
-            pip: exe.as_deref().is_some_and(installed_by_pip),
-            exe,
+            exe: std::env::current_exe().ok(),
         }
     }
 }
@@ -152,26 +141,32 @@ pub fn warning(installed: &Installed, dist: &Distribution) -> Option<String> {
     ))
 }
 
-/// The commands that install the server's version (an upgrade, or a downgrade for a newer binary), the
-/// one for this installation first.
+/// How to install the server's version (an upgrade, or a downgrade for a newer binary): the workspace's
+/// setup script first (it refreshes the workspace's `ibc` from the template repository), then the exact
+/// archive for this platform.
 pub fn instructions(installed: &Installed, dist: &Distribution) -> String {
-    let pip_spec = dist
-        .pip
-        .clone()
-        .unwrap_or_else(|| format!("{PIP_PACKAGE}=={}", dist.version));
-    let pip = format!("  pip install --upgrade \"{pip_spec}\"\n");
+    let v = &dist.version;
+    let windows = installed
+        .target
+        .map_or(cfg!(windows), |t| t.contains("windows"));
+    let setup = if windows {
+        "setup.cmd update"
+    } else {
+        "./setup.sh update"
+    };
     let artifact = installed
         .target
         .and_then(|t| dist.artifacts.iter().find(|a| a.target == t));
     let download = match artifact {
         Some(a) => {
-            let replace = installed
+            let unpack = installed
                 .exe
                 .as_ref()
-                .map(|e| format!("  then replace {} with the `ibc` inside\n", e.display()))
+                .and_then(|e| e.parent())
+                .map(|dir| format!("  then unpack it into {}\n", dir.display()))
                 .unwrap_or_default();
             format!(
-                "  download {}\n  check    sha256 {}\n{replace}",
+                "  download {}\n  check    sha256 {}\n{unpack}",
                 a.url, a.sha256
             )
         }
@@ -187,12 +182,9 @@ pub fn instructions(installed: &Installed, dist: &Distribution) -> String {
             )
         }
     };
-    let v = &dist.version;
-    if installed.pip {
-        format!("Install ibc {v} (installed with pip):\n{pip}or download it instead:\n{download}")
-    } else {
-        format!("Install ibc {v} by downloading the release for this platform:\n{download}or with pip:\n{pip}")
-    }
+    format!(
+        "Install ibc {v}: in your bot workspace, run\n  {setup}\nor install exactly {v} yourself:\n{download}"
+    )
 }
 
 /// The released target triple matching this binary's platform.
@@ -206,11 +198,6 @@ fn host_target() -> Option<&'static str> {
         ("macos", "x86_64") => "x86_64-apple-darwin",
         _ => return None,
     })
-}
-
-/// The pip wheel installed its data next to this binary (`view::pip_share_dirs`).
-fn installed_by_pip(exe: &Path) -> bool {
-    pip_share_dirs(exe).iter().any(|d| d.is_dir())
 }
 
 // ---- the server ----
@@ -291,48 +278,9 @@ fn daily(server: &str, cache_file: Option<&Path>, now: u64) -> Option<Distributi
     distribution
 }
 
-// ---- ibc.toml ----
-
-/// The nearest `ibc.toml` at or above `start` and its `[engine] version`, if it pins one.
-/// A bot's own `ibc.toml` (C++ build options) has no `[engine]`; the search goes on past it.
-fn find_pin(start: &Path) -> Option<(PathBuf, String)> {
-    start.ancestors().find_map(|dir| {
-        let file = dir.join(PIN_FILE);
-        let text = std::fs::read_to_string(&file).ok()?;
-        let doc: toml::Table = toml::from_str(&text).ok()?;
-        let version = doc.get("engine")?.get("version")?.as_str()?.to_string();
-        Some((file, version))
-    })
-}
-
-pub fn pin_message(file: &Path, pinned: &str, current: &str) -> Option<String> {
-    if compare_versions(pinned, current) == Ordering::Equal {
-        return None;
-    }
-    let line = "*".repeat(78);
-    Some(format!(
-        "warning: {line}\nwarning: {} pins engine {pinned}, but this ibc is {current}.\n\
-         warning: matches you run here will not be the matches the ladder plays. Install ibc {pinned}\n\
-         warning: (`pip install \"{PIP_PACKAGE}=={pinned}\"` or the release download) or change the pin.\n\
-         warning: {line}",
-        file.display()
-    ))
-}
-
-fn warn_about_pin() {
-    let Ok(cwd) = std::env::current_dir() else {
-        return;
-    };
-    if let Some((file, pinned)) = find_pin(&cwd) {
-        if let Some(message) = pin_message(&file, &pinned, env!("CARGO_PKG_VERSION")) {
-            eprintln!("{message}");
-        }
-    }
-}
-
 // ---- entry points ----
 
-/// Before a command (`command` is its name): the pin check, then the daily server check. Never fails.
+/// Before a command (`command` is its name): the daily server check. Never fails.
 pub fn check_before(command: Option<&str>) {
     let Some(command) = command.filter(|c| !c.starts_with('-')) else {
         return;
@@ -340,7 +288,6 @@ pub fn check_before(command: Option<&str>) {
     if NO_CHECK_COMMANDS.contains(&command) {
         return;
     }
-    warn_about_pin();
     if std::env::var_os(NO_CHECK_ENV).is_some_and(|v| !v.is_empty() && v != "0") {
         return;
     }
@@ -354,7 +301,6 @@ pub fn check_before(command: Option<&str>) {
 
 /// `ibc update`: ask the server now (refreshing the daily cache) and print how to upgrade.
 pub fn run(server_flag: Option<String>) -> Result<()> {
-    warn_about_pin();
     let Some(server) = server(server_flag) else {
         bail!("no server to ask: pass --server URL, set {SERVER_ENV} or run `ibc login`");
     };
@@ -389,13 +335,12 @@ pub fn run(server_flag: Option<String>) -> Result<()> {
 mod tests {
     use super::*;
 
-    fn installed(version: &str, pip: bool) -> Installed {
+    fn installed(version: &str) -> Installed {
         Installed {
             version: version.into(),
             ruleset_hash: "aaaa".into(),
             target: Some("x86_64-unknown-linux-musl"),
-            exe: Some(PathBuf::from("/home/p/bin/ibc")),
-            pip,
+            exe: Some(PathBuf::from("/home/p/.ibc/bin/ibc")),
         }
     }
 
@@ -403,7 +348,6 @@ mod tests {
         Distribution {
             version: version.into(),
             patch: serde_json::json!({"engine": version, "ruleset_hash": ruleset}),
-            pip: Some(format!("imperial-battlecode=={version}")),
             artifacts: vec![Artifact {
                 target: "x86_64-unknown-linux-musl".into(),
                 url: format!("https://example.org/ibc-{version}-x86_64-unknown-linux-musl.tar.gz"),
@@ -425,7 +369,7 @@ mod tests {
 
     #[test]
     fn status_and_warning_follow_the_server() {
-        let me = installed("0.1.0", false);
+        let me = installed("0.1.0");
         assert_eq!(status(&me, &dist("0.2.0", "aaaa")), Status::Outdated);
         assert_eq!(status(&me, &dist("0.1.0", "aaaa")), Status::UpToDate);
         assert_eq!(status(&me, &dist("0.0.9", "bbbb")), Status::Newer);
@@ -441,20 +385,29 @@ mod tests {
     }
 
     #[test]
-    fn instructions_name_the_command_for_this_installation_first() {
+    fn instructions_name_the_setup_script_then_this_platforms_archive() {
         let d = dist("0.2.0", "aaaa");
-        let text = instructions(&installed("0.1.0", true), &d);
-        assert!(text.starts_with("Install ibc 0.2.0 (installed with pip):\n  pip install --upgrade \"imperial-battlecode==0.2.0\""), "{text}");
-        let text = instructions(&installed("0.1.0", false), &d);
+        let text = instructions(&installed("0.1.0"), &d);
         assert!(
-            text.starts_with("Install ibc 0.2.0 by downloading"),
+            text.starts_with(
+                "Install ibc 0.2.0: in your bot workspace, run\n  ./setup.sh update\n"
+            ),
             "{text}"
         );
-        assert!(text.contains("ibc-0.2.0-x86_64-unknown-linux-musl.tar.gz"));
+        assert!(!text.contains("pip"), "{text}");
+        assert!(text
+            .contains("download https://example.org/ibc-0.2.0-x86_64-unknown-linux-musl.tar.gz"));
         assert!(text.contains(&"ab".repeat(32)));
-        let mut other = installed("0.1.0", false);
+        assert!(
+            text.contains("then unpack it into /home/p/.ibc/bin"),
+            "{text}"
+        );
+        let mut other = installed("0.1.0");
         other.target = Some("aarch64-apple-darwin");
         assert!(instructions(&other, &d).contains("no download for this platform"));
+        other.target = Some("x86_64-pc-windows-msvc");
+        let text = instructions(&other, &d);
+        assert!(text.contains("\n  setup.cmd update\n"), "{text}");
     }
 
     #[test]
@@ -485,26 +438,6 @@ mod tests {
             (cache.server.as_str(), cache.checked_at, cache.distribution),
             (unreachable, 5_000, None)
         );
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn an_engine_pin_is_found_upwards_and_warns_when_it_differs() {
-        let dir = std::env::temp_dir().join(format!("ibc-pin-{}", std::process::id()));
-        let nested = dir.join("bots/mine");
-        std::fs::create_dir_all(&nested).unwrap();
-        assert!(find_pin(&nested).is_none_or(|(f, _)| !f.starts_with(&dir)));
-        std::fs::write(dir.join(PIN_FILE), "[engine]\nversion = \"0.3.0\"\n").unwrap();
-        // A C++ bot's own ibc.toml (build options, no [engine]) does not hide the workspace pin.
-        std::fs::write(nested.join(PIN_FILE), "[cpp]\nexceptions = true\n").unwrap();
-        let (file, pinned) = find_pin(&nested).unwrap();
-        assert_eq!((file, pinned.as_str()), (dir.join(PIN_FILE), "0.3.0"));
-        let loud = pin_message(&dir.join(PIN_FILE), "0.3.0", "0.1.0").unwrap();
-        assert!(
-            loud.contains("pins engine 0.3.0, but this ibc is 0.1.0"),
-            "{loud}"
-        );
-        assert!(pin_message(&dir.join(PIN_FILE), "0.1.0", "0.1.0").is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

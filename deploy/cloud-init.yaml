@@ -4,10 +4,9 @@
 # Set the variables below and paste this file as user data. Nothing listens on the box: the worker only
 # makes outbound HTTPS connections to the coordinator, so no inbound firewall rule is needed.
 #
-# RELEASE_URL and RELEASE_SHA256 are per-patch constants, not per-box variables: the Linux release archive
-# that `cargo xtask dist` builds (`ibc-<version>-x86_64-unknown-linux-musl.tar.gz`, or `aarch64-...` for
-# Arm boxes). It holds `ibc`, `ibc-worker` and `ibc-worker.service` in one top-level directory. Copy both
-# values from the coordinator's `GET /v1/distribution` (the artifact with that `target`) or from the
+# RELEASE_URL and RELEASE_SHA256 are per-patch constants, not per-box variables: the server archive that
+# `cargo xtask dist` builds (`ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz`, or `aarch64-...` for
+# Arm boxes). It holds `ibc`, `ibc-worker` and `ibc-worker.service` at its root. Copy the SHA-256 from the
 # release's SHA256SUMS; an empty RELEASE_SHA256 skips the check.
 
 write_files:
@@ -16,7 +15,7 @@ write_files:
     content: |
       IBC_COORDINATOR='https://coordinator.example.org'
       IBC_REGISTRATION_TOKEN='paste-a-short-lived-registration-token'
-      RELEASE_URL='https://github.com/SirSaltySalmon/imperial-battlecode-proto/releases/download/v<version>/ibc-<version>-x86_64-unknown-linux-musl.tar.gz'
+      RELEASE_URL='https://github.com/SirSaltySalmon/imperial-battlecode-fighting/releases/download/v<version>/ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz'
       RELEASE_SHA256=''
 
   # Turns a cloud interruption notice into a drain: the worker stops leasing and finishes what it runs.
@@ -65,8 +64,8 @@ runcmd:
     if [ -n "${RELEASE_SHA256:-}" ]; then
       echo "$RELEASE_SHA256  $tmp/release.tar.gz" | sha256sum -c -
     fi
-    # The archive is ibc-<version>-<target>/{ibc,ibc-worker,ibc-worker.service,...}.
-    tar -xzf "$tmp/release.tar.gz" -C "$tmp" --strip-components=1
+    # The archive is flat: ibc, ibc-worker, ibc-worker.service, ... at its root.
+    tar -xzf "$tmp/release.tar.gz" -C "$tmp"
     install -m 755 "$tmp/ibc" "$tmp/ibc-worker" /usr/local/bin/
     install -m 644 "$tmp/ibc-worker.service" /etc/systemd/system/
     rm -rf "$tmp"

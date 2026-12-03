@@ -13,7 +13,7 @@
 
 [Unit]
 Description=Imperial Battlecode match worker
-Documentation=https://github.com/SirSaltySalmon/imperial-battlecode-proto/blob/main/deploy/README.md
+Documentation=https://github.com/SirSaltySalmon/imperial-battlecode-fighting/blob/main/deploy/README.md
 After=network-online.target
 Wants=network-online.target
 # Keep trying forever: an unreachable coordinator is handled inside the worker, a crash by systemd.

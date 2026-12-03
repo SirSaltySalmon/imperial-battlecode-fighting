@@ -9,4 +9,3 @@ dist/
 .claude/
 .gstack/
 deploy/release/
-packaging/pip/wheel-data/

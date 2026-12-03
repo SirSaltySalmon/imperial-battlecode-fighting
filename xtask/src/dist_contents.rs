@@ -1,11 +1,16 @@
-//! What goes into a release archive and into the pip wheel's data directory.
+//! What goes into each release archive.
 //!
-//! A participant downloads one archive and has everything to play locally: the `ibc` binary, the built
-//! replay viewer (with the engine wasm inside it, so `ibc view` works offline), the ruleset, the game
-//! documentation (hand-written and generated) and the README. The server binaries and their systemd units ride along on Linux.
+//! - The **participant archive** `ibc-<version>-<target>.tar.gz` is what the template repository is
+//!   filled from (its `setup.sh` copies `ibc` out of the template, never downloads): `ibc` and the built
+//!   replay viewer (with the engine wasm inside it, so `ibc view` works offline) at the archive
+//!   root, nothing else. `ibc` finds the viewer at `<directory of the executable>/viewer`.
+//! - The **server archive** `ibc-server-<version>-<target>.tar.gz` is what an organiser installs: `ibc`
+//!   (the workers' runner), `ibc-worker`, `ibc-coordinator`, the systemd units, and the two sites the
+//!   coordinator serves beside its binary (`viewer/`, `web/`). Built for Linux only (`SERVER_TARGETS`).
 //!
-//! `manifest` only decides which file goes where; `stage` copies. Keeping the decision pure is what lets
-//! the listing be tested without building anything.
+//! Both are flat: the files sit at the archive root, with no wrapping directory. `manifest` only decides
+//! which file goes where; `stage` copies. Keeping the decision pure is what lets the listing be tested
+//! without building anything.
 
 use crate::util::{self, Result};
 use std::path::{Path, PathBuf};
@@ -17,39 +22,75 @@ pub struct Entry {
     pub to: String,
 }
 
-/// Files every archive and the wheel carry, at the same relative path. A missing one is an error.
-const SHIPPED: &[&str] = &[
-    "README.md",
-    "docs/PARTICIPANTS.md",
-    "docs/RULES.md",
-    "docs/ABI.md",
-    "docs/generated/abi.md",
-    "docs/generated/llm.md",
-    "docs/generated/rules.md",
-    "rules/duel.toml",
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Archive {
+    Participant,
+    Server,
+}
+
+/// The targets a server archive is built for by default: the organisers' servers run Linux, on x86_64 or
+/// on Arm (Graviton and the like are the cheaper spot instances). Both are already built for participants,
+/// so the server binaries cost two more link steps on runners that are running anyway.
+pub const SERVER_TARGETS: &[&str] = &["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"];
+
+/// systemd units, in the server archive next to the binary they start.
+const UNITS: &[&str] = &[
+    "deploy/ibc-worker.service",
+    "deploy/ibc-coordinator.service",
 ];
-/// systemd units, shipped on Linux next to the binary they start.
-const UNITS: &[(&str, &str)] = &[
-    ("ibc-worker", "deploy/ibc-worker.service"),
-    ("ibc-coordinator", "deploy/ibc-coordinator.service"),
-];
+
+impl Archive {
+    /// Cargo packages to build, and the binaries of them that the archive carries.
+    pub fn packages(self) -> &'static [&'static str] {
+        match self {
+            Archive::Participant => &["ibc-cli"],
+            Archive::Server => &["ibc-cli", "ibc-worker", "ibc-server"],
+        }
+    }
+
+    pub fn bins(self) -> &'static [&'static str] {
+        match self {
+            Archive::Participant => &["ibc"],
+            Archive::Server => &["ibc", "ibc-worker", "ibc-coordinator"],
+        }
+    }
+
+    /// The archive's file name without `.tar.gz`.
+    pub fn stem(self, version: &str, target: &str) -> String {
+        match self {
+            Archive::Participant => format!("ibc-{version}-{target}"),
+            Archive::Server => format!("ibc-server-{version}-{target}"),
+        }
+    }
+
+    /// Which archives `cargo xtask dist --target <target>` packs: the participant archive always, the
+    /// server archive for `SERVER_TARGETS` or when asked for (`--server`).
+    pub fn for_target(target: &str, server: bool) -> Vec<Archive> {
+        let mut kinds = vec![Archive::Participant];
+        if server || SERVER_TARGETS.contains(&target) {
+            kinds.push(Archive::Server);
+        }
+        kinds
+    }
+}
 
 pub struct Sources<'a> {
     /// Repository root.
     pub root: &'a Path,
     /// Where cargo put the release binaries for the target.
     pub built: &'a Path,
-    pub bins: &'a [String],
     pub target: &'a str,
     /// A built viewer (`viewer/dist`); `None` leaves it out.
     pub viewer: Option<&'a Path>,
+    /// The built web front end (`web/dist`) for the server archive; `None` leaves it out.
+    pub web: Option<&'a Path>,
 }
 
 /// Every file of the archive, binaries first, then the rest sorted by destination.
-pub fn manifest(src: &Sources) -> Result<Vec<Entry>> {
+pub fn manifest(kind: Archive, src: &Sources) -> Result<Vec<Entry>> {
     let windows = src.target.contains("windows");
-    let mut entries: Vec<Entry> = src
-        .bins
+    let mut entries: Vec<Entry> = kind
+        .bins()
         .iter()
         .map(|bin| {
             let file = util::exe_name(bin, windows);
@@ -59,51 +100,41 @@ pub fn manifest(src: &Sources) -> Result<Vec<Entry>> {
             }
         })
         .collect();
-    let mut rest = participant_files(src.root, src.viewer)?;
-    if src.target.contains("linux") {
-        for (bin, unit) in UNITS {
-            if src.bins.iter().any(|b| b == bin) {
-                rest.push(Entry {
-                    from: src.root.join(unit),
-                    to: file_name(unit),
-                });
-            }
-        }
+    let mut rest = Vec::new();
+    if let Some(viewer) = src.viewer {
+        rest.extend(walk(viewer, "viewer")?);
     }
-    // The web front end the coordinator serves at `/` (it looks for `web/` beside its binary).
-    let web = src.root.join("web/dist");
-    if src.bins.iter().any(|b| b == "ibc-coordinator") && web.join("index.html").is_file() {
-        rest.extend(walk(&web, "web")?);
+    if kind == Archive::Server {
+        for unit in UNITS {
+            let from = src.root.join(unit);
+            if !from.is_file() {
+                return Err(format!("{}: not found", from.display()));
+            }
+            rest.push(Entry {
+                from,
+                to: file_name(unit),
+            });
+        }
+        // The web front end the coordinator serves at `/` (it looks for `web/` beside its binary).
+        if let Some(web) = src.web {
+            rest.extend(walk(web, "web")?);
+        }
     }
     rest.sort_by(|a, b| a.to.cmp(&b.to));
     entries.extend(rest);
     Ok(entries)
 }
 
-/// The platform-independent part: README, docs, the ruleset and the viewer. Also what the wheel installs
-/// under `<prefix>/share/imperial-battlecode/`.
-pub fn participant_files(root: &Path, viewer: Option<&Path>) -> Result<Vec<Entry>> {
-    let mut out = Vec::new();
-    for rel in SHIPPED {
-        let from = root.join(rel);
-        if !from.is_file() {
-            let hint = if rel.starts_with("docs/generated/") {
-                " (run `cargo xtask docs`)"
-            } else {
-                ""
-            };
-            return Err(format!("{}: not found{hint}", from.display()));
+/// The names at the archive root (`ibc`, `viewer`, ...), in the order the manifest gives them.
+pub fn top_level(entries: &[Entry]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for e in entries {
+        let top = e.to.split('/').next().unwrap_or(&e.to).to_string();
+        if !names.contains(&top) {
+            names.push(top);
         }
-        out.push(Entry {
-            from,
-            to: rel.to_string(),
-        });
     }
-    if let Some(viewer) = viewer {
-        out.extend(walk(viewer, "viewer")?);
-    }
-    out.sort_by(|a, b| a.to.cmp(&b.to));
-    Ok(out)
+    names
 }
 
 /// A built viewer directory, checked: `index.html` and at least one engine build in `engine/`.
@@ -172,6 +203,16 @@ fn walk(dir: &Path, prefix: &str) -> Result<Vec<Entry>> {
 mod tests {
     use super::*;
 
+    /// The release matrix of `.github/workflows/release.yml`: the template carries one `ibc` for each.
+    const RELEASE_TARGETS: &[&str] = &[
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-unknown-linux-musl",
+        "aarch64-unknown-linux-musl",
+        "x86_64-pc-windows-msvc",
+        "aarch64-pc-windows-msvc",
+    ];
+
     fn tree(name: &str, files: &[&str]) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("ibc-xtask-contents-{}-{name}", std::process::id()));
@@ -188,81 +229,135 @@ mod tests {
 
     /// A repository with everything a release ships, plus files that must stay home.
     fn repo(name: &str) -> PathBuf {
-        let mut files = SHIPPED.to_vec();
-        files.extend([
-            "docs/TODO.md",
-            "rules/notes.txt",
-            "deploy/ibc-worker.service",
-            "deploy/ibc-coordinator.service",
-            "viewer/dist/index.html",
-            "viewer/dist/engine/0.1.0.wasm",
-            "viewer/dist/assets/app.js",
-        ]);
-        tree(name, &files)
+        tree(
+            name,
+            &[
+                "README.md",
+                "docs/RULES.md",
+                "rules/duel.toml",
+                "deploy/ibc-worker.service",
+                "deploy/ibc-coordinator.service",
+                "deploy/cloud-init.yaml",
+                "viewer/dist/index.html",
+                "viewer/dist/engine/0.1.0.wasm",
+                "viewer/dist/assets/app.js",
+                "web/dist/index.html",
+                "web/dist/assets/web.js",
+            ],
+        )
     }
 
+    const VIEWER: &[&str] = &[
+        "viewer/assets/app.js",
+        "viewer/engine/0.1.0.wasm",
+        "viewer/index.html",
+    ];
+
     #[test]
-    fn the_archive_lists_binaries_docs_rules_viewer_and_linux_units() {
-        let root = repo("archive");
+    fn the_participant_archive_is_ibc_and_the_viewer_on_every_target() {
+        let root = repo("participant");
         let viewer = root.join("viewer/dist");
+        let web = root.join("web/dist");
         check_viewer(&viewer).unwrap();
-        let bins = ["ibc".to_string(), "ibc-worker".to_string()];
         let built = root.join("built");
-        let linux = Sources {
+        for target in RELEASE_TARGETS {
+            let src = Sources {
+                root: &root,
+                built: &built,
+                target,
+                viewer: Some(&viewer),
+                web: Some(&web),
+            };
+            let entries = manifest(Archive::Participant, &src).unwrap();
+            let ibc = if target.contains("windows") {
+                "ibc.exe"
+            } else {
+                "ibc"
+            };
+            let mut want = vec![ibc];
+            want.extend(VIEWER);
+            assert_eq!(names(&entries), want, "{target}");
+            assert_eq!(entries[0].from, built.join(ibc));
+            assert_eq!(top_level(&entries), [ibc, "viewer"]);
+            assert_eq!(
+                Archive::Participant.stem("0.3.1", target),
+                format!("ibc-0.3.1-{target}")
+            );
+        }
+        let none = Sources {
             root: &root,
             built: &built,
-            bins: &bins,
-            target: "x86_64-unknown-linux-musl",
-            viewer: Some(&viewer),
-        };
-        let entries = manifest(&linux).unwrap();
-        assert_eq!(
-            names(&entries),
-            [
-                "ibc",
-                "ibc-worker",
-                "README.md",
-                "docs/ABI.md",
-                "docs/PARTICIPANTS.md",
-                "docs/RULES.md",
-                "docs/generated/abi.md",
-                "docs/generated/llm.md",
-                "docs/generated/rules.md",
-                "ibc-worker.service",
-                "rules/duel.toml",
-                "viewer/assets/app.js",
-                "viewer/engine/0.1.0.wasm",
-                "viewer/index.html",
-            ]
-        );
-        assert_eq!(entries[0].from, built.join("ibc"));
-
-        let windows = Sources {
-            target: "x86_64-pc-windows-msvc",
+            target: "aarch64-apple-darwin",
             viewer: None,
-            ..linux
+            web: None,
         };
-        let entries = manifest(&windows).unwrap();
-        assert_eq!(names(&entries)[..2], ["ibc.exe", "ibc-worker.exe"]);
-        assert!(!names(&entries).iter().any(|n| n.ends_with(".service")));
-        assert!(!names(&entries).iter().any(|n| n.starts_with("viewer/")));
+        assert_eq!(
+            names(&manifest(Archive::Participant, &none).unwrap()),
+            ["ibc"]
+        );
 
-        let files = participant_files(&root, None).unwrap();
+        let files = manifest(Archive::Participant, &none).unwrap();
+        util::write(&built.join("ibc"), b"bin").unwrap();
         stage(&files, &root.join("stage")).unwrap();
-        assert!(root.join("stage/rules/duel.toml").is_file());
-        assert!(root.join("stage/docs/generated/llm.md").is_file());
+        assert!(root.join("stage/ibc").is_file());
         std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
-    fn a_missing_shipped_file_is_an_error_that_says_how_to_make_it() {
-        let root = repo("missing");
-        std::fs::remove_file(root.join("docs/generated/rules.md")).unwrap();
-        let e = participant_files(&root, None).unwrap_err();
-        assert!(
-            e.contains("rules.md") && e.contains("cargo xtask docs"),
-            "{e}"
+    fn the_server_archive_is_built_for_linux_and_carries_what_an_organiser_installs() {
+        let root = repo("server");
+        let viewer = root.join("viewer/dist");
+        let web = root.join("web/dist");
+        let built = root.join("built");
+        for target in RELEASE_TARGETS {
+            let kinds = Archive::for_target(target, false);
+            let linux = target.ends_with("-unknown-linux-musl");
+            assert_eq!(kinds.contains(&Archive::Server), linux, "{target}");
+            assert_eq!(kinds[0], Archive::Participant);
+            assert!(Archive::for_target(target, true).contains(&Archive::Server));
+        }
+        let src = Sources {
+            root: &root,
+            built: &built,
+            target: "aarch64-unknown-linux-musl",
+            viewer: Some(&viewer),
+            web: Some(&web),
+        };
+        let entries = manifest(Archive::Server, &src).unwrap();
+        let mut want = vec![
+            "ibc",
+            "ibc-worker",
+            "ibc-coordinator",
+            "ibc-coordinator.service",
+            "ibc-worker.service",
+        ];
+        want.extend(VIEWER);
+        want.extend(["web/assets/web.js", "web/index.html"]);
+        assert_eq!(names(&entries), want);
+        assert_eq!(
+            top_level(&entries),
+            [
+                "ibc",
+                "ibc-worker",
+                "ibc-coordinator",
+                "ibc-coordinator.service",
+                "ibc-worker.service",
+                "viewer",
+                "web"
+            ]
         );
+        assert_eq!(
+            Archive::Server.stem("0.3.1", "aarch64-unknown-linux-musl"),
+            "ibc-server-0.3.1-aarch64-unknown-linux-musl"
+        );
+        assert_eq!(
+            Archive::Server.packages(),
+            ["ibc-cli", "ibc-worker", "ibc-server"]
+        );
+
+        std::fs::remove_file(root.join("deploy/ibc-worker.service")).unwrap();
+        let e = manifest(Archive::Server, &src).unwrap_err();
+        assert!(e.contains("ibc-worker.service"), "{e}");
         std::fs::remove_dir_all(&root).unwrap();
     }
 
