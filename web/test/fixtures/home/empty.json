@@ -1,0 +1,11 @@
+{
+  "GET /v1/ladder": {
+    "body": []
+  },
+  "GET /v1/matches": {
+    "body": {
+      "matches": [],
+      "next": null
+    }
+  }
+}

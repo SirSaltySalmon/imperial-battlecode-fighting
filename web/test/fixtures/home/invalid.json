@@ -1,0 +1,13 @@
+{
+  "GET /v1/team": {
+    "body": {
+      "team_id": "ta33a1e504f4b",
+      "name": "Quorum",
+      "live_submission": "sub4ea33d7ada66",
+      "live_status": "grace",
+      "invalid_reason": "invalid_wasm: the module imports ibc.act_v0, which patch 0.2.0 no longer provides",
+      "invalid_since": "2026-12-03T02:00:00Z",
+      "grace_until": "2026-12-31T02:00:00Z"
+    }
+  }
+}
