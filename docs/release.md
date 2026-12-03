@@ -160,7 +160,10 @@ participant archives unpacked, `ibc` at `sdk/bin/<target>/ibc[.exe]` and the vie
 its `setup.sh` (`setup.cmd`) copies the one for the machine. The template is filled from a release's
 participant archives at
 `https://github.com/SirSaltySalmon/imperial-battlecode-fighting/releases/download/v<version>/`; the file
-names and the flat layout above are what that step is written against. Every participant clones all six
+names and the flat layout above are what that step is written against. `tools/publish_template.sh DIST_DIR
+TEMPLATE_DIR` does it: download the release's six participant archives and `SHA256SUMS` into one directory
+(`gh release download v<version> --pattern 'ibc-<version>-*' --pattern SHA256SUMS`), run the script on a
+clone of the template, play a match there, then commit and push. Every participant clones all six
 `ibc` builds, so watch their size. The game docs and the ruleset reach participants through the template,
 not the archive. The patch identity is not a file in either archive: `ibc version --json` prints it.
 
