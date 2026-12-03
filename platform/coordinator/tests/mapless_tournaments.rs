@@ -59,7 +59,7 @@ async fn play_out(h: &Harness, w: &MockWorker) -> usize {
 const TEAMS: [&str; 4] = ["alpha", "beta", "gamma", "delta"];
 
 /// A single elimination bracket of `TEAMS`, three games per pairing, drafted without maps, locked, started
-/// and played out (not revealed). Returns its id and public view.
+/// and played out. Returns its id and public view.
 async fn played_bracket(h: &Harness) -> (String, Value) {
     h.league(&TEAMS).await;
     let created = h
@@ -129,23 +129,13 @@ async fn a_bracket_is_played_to_a_champion_without_maps() {
 }
 
 #[tokio::test]
-async fn games_without_maps_stay_hidden_until_the_reveal() {
+async fn games_without_maps_are_public_once_their_pairing_is_decided() {
     let h = without_maps();
-    let (id, view) = played_bracket(&h).await;
-    assert!(view["maps"].is_null(), "{view}");
-    let matches = h.ok("GET", "/v1/matches", None, Value::Null).await;
-    assert_eq!(matches["matches"], json!([]));
-    let revealed = act(&h, &id, "reveal").await;
-    assert_eq!(
-        (&revealed["maps"], &revealed["maps_revealed"]),
-        (&json!([]), &json!(true))
-    );
-    let view = public_view(&h, &id).await;
+    let (_, view) = played_bracket(&h).await;
     assert_eq!(
         (&view["maps"], &view["map_count"], &view["games"]),
         (&json!([]), &json!(0), &json!(3))
     );
-    // There are no maps to add to the pool: it keeps the one `league` uploaded.
     let pool = h.ok("GET", "/v1/maps", None, Value::Null).await;
     assert_eq!(pool["maps"].as_array().unwrap().len(), 1, "{pool}");
     let matches = h

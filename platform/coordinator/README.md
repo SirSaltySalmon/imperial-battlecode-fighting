@@ -49,11 +49,11 @@ binary as a blob first): `{"engine": .., "ruleset_hash": .., "wasmtime": .., "ru
 | `POST /v1/series` | admin | `{team_a, team_b, games, kind: unranked\|tournament}`, no quota |
 | `POST /v1/admin/teams`, `GET /v1/admin/teams`, `PUT /v1/admin/maps/{name}`, `POST /v1/admin/patch` | admin | |
 | `POST /v1/admin/ranked-batch` | admin | explicit `pairings` or the matchmaker (`budget`, default `--ranked-series-budget`) |
-| `POST /v1/admin/tournaments`, `POST /v1/admin/tournaments/{id}/lock\|start\|reveal\|resume-ranked`, `GET /v1/tournaments[/{id}]` | admin / none | tournaments, see `docs/api/tournaments.md`; a lock pauses ranked matchmaking for `--tournament-pause-secs` |
+| `POST /v1/admin/tournaments`, `POST /v1/admin/tournaments/{id}/lock\|start\|live-rounds\|resume-ranked`, `POST /v1/admin/tournaments/{id}/pairings/{idx}/queue\|reveal`, `GET /v1/tournaments[/{id}]` | admin / none (an organiser gets the organiser view) | tournaments and their live final, see `docs/api/tournaments.md`; a lock pauses ranked matchmaking for `--tournament-pause-secs` |
 | `POST /v1/admin/jobs` | admin | one stand-alone match (`class`, `bot_a`, `bot_b`, `map` (optional with `IBC_SCENARIOS=none`), `seed`, `max_ticks`); answers `"cached": true` with the result if it already ran |
 | `GET /v1/admin/jobs/{id}`, `GET /v1/admin/dead`, `POST /v1/admin/jobs/{id}/requeue` | admin | the dead-letter list |
 | `GET /v1/admin/workers`, `POST /v1/admin/workers/{id}/trust`, `.../quarantine` | admin | |
-| `GET /v1/ladder`, `/v1/matches?team=&series=&kind=&limit=&before=<next of the previous page>`, `/v1/matches/{id}`, `/v1/matches/{id}/replay`, `/v1/series/{id}`, `/v1/maps`, `/v1/maps/{name}`, `/v1/patch`, `/v1/config` | none (a team token adds its own submissions to match and series views) | the archive is private: no other team's submission ids or hashes |
+| `GET /v1/ladder`, `/v1/matches?team=&series=&kind=&limit=&before=<next of the previous page>`, `/v1/matches/{id}`, `/v1/matches/{id}/replay`, `/v1/series/{id}`, `/v1/maps`, `/v1/maps/{name}`, `/v1/patch`, `/v1/config` | none (a team token adds its own submissions to match and series views; an organiser also reads sealed tournament games) | the archive is private: no other team's submission ids or hashes |
 | `GET /metrics`, `GET /healthz` | none | keep them off the public proxy if you care |
 
 ### How the pieces behave

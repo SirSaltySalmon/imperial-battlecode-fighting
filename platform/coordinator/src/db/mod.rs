@@ -89,14 +89,15 @@ CREATE TABLE IF NOT EXISTS ladder_snapshots(
 CREATE TABLE IF NOT EXISTS tournaments(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, format TEXT NOT NULL, field TEXT NOT NULL, maps TEXT NOT NULL,
   map_shas TEXT, status TEXT NOT NULL, excluded TEXT, winner TEXT, created_at INTEGER NOT NULL,
-  locked_at INTEGER, started_at INTEGER, finished_at INTEGER, revealed_at INTEGER, games INTEGER NOT NULL);
+  locked_at INTEGER, started_at INTEGER, finished_at INTEGER, games INTEGER NOT NULL,
+  live_rounds INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS tournament_entrants(
   tournament_id TEXT NOT NULL REFERENCES tournaments(id), seed INTEGER NOT NULL, team_id TEXT NOT NULL,
   submission_id TEXT NOT NULL, rating INTEGER, provisional INTEGER NOT NULL, PRIMARY KEY(tournament_id, seed));
 CREATE TABLE IF NOT EXISTS tournament_matches(
   tournament_id TEXT NOT NULL REFERENCES tournaments(id), idx INTEGER NOT NULL, series_id TEXT,
   game_halves_a INTEGER, game_halves_b INTEGER, score_a INTEGER, score_b INTEGER, winner_side INTEGER,
-  decided_by TEXT, PRIMARY KEY(tournament_id, idx));
+  decided_by TEXT, revealed_at INTEGER, PRIMARY KEY(tournament_id, idx));
 CREATE INDEX IF NOT EXISTS tournament_matches_series ON tournament_matches(series_id);
 CREATE TABLE IF NOT EXISTS tournament_series(
   series_id TEXT PRIMARY KEY, tournament_id TEXT NOT NULL REFERENCES tournaments(id), idx INTEGER NOT NULL);

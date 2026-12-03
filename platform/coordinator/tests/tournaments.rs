@@ -1,4 +1,5 @@
-//! Tournaments: drafts, the lock snapshot, the bracket run by mock workers, tie-breaks, hidden maps.
+//! Tournaments: drafts, the lock snapshot, the bracket run by mock workers, tie-breaks. Live rounds are in
+//! `live_rounds.rs`.
 
 mod common;
 
@@ -7,7 +8,7 @@ use common::{bot_wasm, Harness, MockWorker, ADMIN};
 use ibc_coordinator::util::sha256_hex;
 use serde_json::{json, Value};
 
-/// A league (patch, pool map `arena`, teams) plus three hidden maps `t1`..`t3`.
+/// A league (patch, pool map `arena`, teams) plus three maps `t1`..`t3` outside the ranked pool.
 async fn setup(h: &Harness, names: &[&str]) -> Vec<(String, String)> {
     let teams = h.league(names).await;
     for map in ["t1", "t2", "t3"] {
@@ -47,6 +48,12 @@ async fn act(h: &Harness, id: &str, action: &str) -> Value {
 
 async fn public_view(h: &Harness, id: &str) -> Value {
     h.ok("GET", &format!("/v1/tournaments/{id}"), None, Value::Null)
+        .await
+}
+
+/// The organiser view, which shows a pairing's series from when it is queued.
+async fn organiser_view(h: &Harness, id: &str) -> Value {
+    h.admin("GET", &format!("/v1/tournaments/{id}"), Value::Null)
         .await
 }
 
@@ -271,83 +278,6 @@ async fn lock_snapshots_live_submissions_and_pauses_ranked() {
 }
 
 #[tokio::test]
-async fn maps_stay_hidden_until_revealed() {
-    let h = Harness::new(|_| {});
-    setup(&h, &["alpha", "beta"]).await;
-    let names = |v: &Value| -> Vec<String> {
-        v["maps"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|m| m["name"].as_str().unwrap().to_string())
-            .collect()
-    };
-    let id = create(&h, "single", json!({"kind": "all"})).await;
-    let maps = h.ok("GET", "/v1/maps", None, Value::Null).await;
-    assert_eq!(names(&maps), vec!["arena"]);
-    let view = public_view(&h, &id).await;
-    assert!(view["maps"].is_null());
-    assert_eq!(view["map_count"], 3);
-    let admin_view = h
-        .admin("GET", &format!("/v1/tournaments/{id}"), Value::Null)
-        .await;
-    assert_eq!(admin_view["maps"], json!(["t1", "t2", "t3"]));
-
-    act(&h, &id, "lock").await;
-    act(&h, &id, "start").await;
-    let w = MockWorker::register(&h, "w", false).await;
-    run_out(&h, &w).await;
-    let view = public_view(&h, &id).await;
-    assert_eq!(view["status"], "finished");
-    assert!(view["maps"].is_null());
-    // The games are not listed, nor reachable, until the maps are revealed.
-    let matches = h.ok("GET", "/v1/matches", None, Value::Null).await;
-    assert_eq!(matches["matches"], json!([]));
-    let series = pairings(&view)[0]["series_id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    let (status, _) = h
-        .call("GET", &format!("/v1/series/{series}"), None, Value::Null)
-        .await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    let (status, _) = h
-        .call(
-            "GET",
-            &format!("/v1/matches/{series}-0/replay"),
-            None,
-            Value::Null,
-        )
-        .await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-
-    let revealed = act(&h, &id, "reveal").await;
-    assert!(revealed["revealed_at"].is_string());
-    let view = public_view(&h, &id).await;
-    assert_eq!(view["maps"], json!(["t1", "t2", "t3"]));
-    let maps = h.ok("GET", "/v1/maps", None, Value::Null).await;
-    assert_eq!(names(&maps), vec!["arena", "t1", "t2", "t3"]);
-    assert!(maps["maps"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|m| m["in_pool"] == true));
-    let matches = h.ok("GET", "/v1/matches", None, Value::Null).await;
-    assert_eq!(matches["matches"].as_array().unwrap().len(), 3);
-    h.ok("GET", &format!("/v1/series/{series}"), None, Value::Null)
-        .await;
-    let (status, _) = h
-        .call(
-            "POST",
-            &format!("/v1/admin/tournaments/{id}/reveal"),
-            Some(ADMIN),
-            Value::Null,
-        )
-        .await;
-    assert_eq!(status, StatusCode::CONFLICT);
-}
-
-#[tokio::test]
 async fn double_elimination_runs_to_a_champion() {
     let h = Harness::new(|_| {});
     let names = ["alpha", "beta", "gamma", "delta", "eps"];
@@ -446,7 +376,7 @@ async fn a_bracket_reset_decides_when_the_losers_bracket_champion_wins_the_grand
             break;
         }
         games += n;
-        let view = public_view(&h, &id).await;
+        let view = organiser_view(&h, &id).await;
         let [grand_final, reset] = finals(&view);
         if grand_final["state"] == "done" && reset["state"] != "done" {
             // Both finalists have lost once: the reset is queued between the same two seats.
@@ -516,7 +446,7 @@ async fn play_batch(
     a_wins: impl Fn(&str, &Value) -> bool,
 ) -> usize {
     let jobs = w.lease(h, 16, 0).await;
-    let view = public_view(h, id).await;
+    let view = organiser_view(h, id).await;
     for job in &jobs {
         let job_id = job["job_id"].as_str().unwrap();
         let series: String = h
@@ -617,7 +547,7 @@ async fn a_patch_change_leaves_a_started_tournament_on_its_patch() {
         json!({"engine": "0.2.0", "ruleset_hash": "00112233aabbccdd", "wasmtime": "51.0.0"}),
     )
     .await;
-    let view = public_view(&h, &id).await;
+    let view = organiser_view(&h, &id).await;
     let p = pairings(&view).remove(0);
     assert_eq!(p["state"], "running");
     assert_eq!(p["series_id"], first_series, "the same series");
@@ -645,7 +575,7 @@ async fn games_that_cannot_run_are_replayed_then_decided() {
     let mut series = Vec::new();
     // Every game fails for good: the pairing is played three times in all, then decided on nothing.
     for _ in 0..3 {
-        let view = public_view(&h, &id).await;
+        let view = organiser_view(&h, &id).await;
         let p = pairings(&view).remove(0);
         assert_eq!(p["state"], "running");
         series.push(p["series_id"].clone());

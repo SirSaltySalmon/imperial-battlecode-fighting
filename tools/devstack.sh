@@ -146,7 +146,6 @@ api POST "/v1/admin/tournaments/$CUP_ID/start" >/dev/null
 log "tournament $CUP_ID: ${#BOTS[@]} entrants, single elimination, 3 games per pairing"
 cup_done() { grep -q '"status":"finished"' <<<"$(curl -fsS "$URL/v1/tournaments/$CUP_ID")"; }
 wait_until "the tournament" 600 cup_done
-api POST "/v1/admin/tournaments/$CUP_ID/reveal" >/dev/null
 api POST "/v1/admin/tournaments/$CUP_ID/resume-ranked" >/dev/null
 CUP="$(curl -fsS "$URL/v1/tournaments/$CUP_ID")"
 # `winner` sorts after `rounds`, so its last value is the tournament's own.
