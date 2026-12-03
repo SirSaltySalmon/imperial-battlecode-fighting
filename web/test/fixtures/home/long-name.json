@@ -1,0 +1,139 @@
+{
+  "GET /v1/me": {
+    "body": {
+      "team": {
+        "id": "ta33a1e504f4b",
+        "name": "The Extremely Patient Counter-Feinters 4",
+        "join_code": "DFLGFWSGSL",
+        "members": []
+      },
+      "user": {
+        "display_name": "Cass Captain",
+        "email": "captain@example.test",
+        "id": "ufce631dd32fe",
+        "is_admin": false
+      }
+    }
+  },
+  "GET /v1/ladder": {
+    "body": [
+      {
+        "draws": 1,
+        "games": 48,
+        "losses": 8,
+        "provisional": false,
+        "rank": 1,
+        "rating": 2076,
+        "series": 16,
+        "team_id": "tb11cac007703",
+        "team_name": "ram",
+        "tier": "Radiant",
+        "wins": 39
+      },
+      {
+        "draws": 0,
+        "games": 48,
+        "losses": 9,
+        "provisional": false,
+        "rank": 2,
+        "rating": 1861,
+        "series": 16,
+        "team_id": "td896dd84dd35",
+        "team_name": "siphon",
+        "tier": "Radiant",
+        "wins": 39
+      },
+      {
+        "draws": 0,
+        "games": 45,
+        "losses": 17,
+        "provisional": false,
+        "rank": 3,
+        "rating": 1779,
+        "series": 15,
+        "team_id": "ta33a1e504f4b",
+        "team_name": "The Extremely Patient Counter-Feinters 4",
+        "tier": "Immortal",
+        "wins": 28
+      },
+      {
+        "draws": 0,
+        "games": 48,
+        "losses": 22,
+        "provisional": false,
+        "rank": 4,
+        "rating": 1671,
+        "series": 16,
+        "team_id": "tb57e78dfc0d1",
+        "team_name": "bulwark",
+        "tier": "Ascendant",
+        "wins": 26
+      },
+      {
+        "draws": 0,
+        "games": 51,
+        "losses": 22,
+        "provisional": false,
+        "rank": 5,
+        "rating": 1669,
+        "series": 17,
+        "team_id": "tbd007e1fff5d",
+        "team_name": "a-team-with-a-name-that-goes-on-and-on-x",
+        "tier": "Ascendant",
+        "wins": 29
+      },
+      {
+        "draws": 1,
+        "games": 48,
+        "losses": 26,
+        "provisional": false,
+        "rank": 6,
+        "rating": 1430,
+        "series": 16,
+        "team_id": "t9216964d0a47",
+        "team_name": "piston",
+        "tier": "Gold",
+        "wins": 21
+      },
+      {
+        "draws": 1,
+        "games": 48,
+        "losses": 26,
+        "provisional": false,
+        "rank": 7,
+        "rating": 1316,
+        "series": 16,
+        "team_id": "tfcc7b13cc27d",
+        "team_name": "cortex",
+        "tier": "Silver",
+        "wins": 21
+      },
+      {
+        "draws": 3,
+        "games": 48,
+        "losses": 36,
+        "provisional": false,
+        "rank": 8,
+        "rating": 1055,
+        "series": 16,
+        "team_id": "ta12022de0a13",
+        "team_name": "random",
+        "tier": "Iron",
+        "wins": 9
+      },
+      {
+        "draws": 2,
+        "games": 48,
+        "losses": 46,
+        "provisional": false,
+        "rank": 9,
+        "rating": 642,
+        "series": 16,
+        "team_id": "tff886cc14a21",
+        "team_name": "idle",
+        "tier": "Iron",
+        "wins": 0
+      }
+    ]
+  }
+}

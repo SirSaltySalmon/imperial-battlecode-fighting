@@ -1,0 +1,13 @@
+{
+  "GET /v1/team": {
+    "body": {
+      "team_id": "ta33a1e504f4b",
+      "name": "Quorum",
+      "live_submission": null,
+      "live_status": null,
+      "invalid_reason": null,
+      "invalid_since": null,
+      "grace_until": null
+    }
+  }
+}

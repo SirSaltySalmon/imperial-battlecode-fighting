@@ -1,8 +1,5 @@
-// Stub: the unit that owns this folder replaces it. The paths are fixed (see web/README.md).
+// The overview at `/` (web/README.md, "Addresses"). Its page changes with who is looking: see Home.tsx.
 
 import type { RouteObject } from "react-router";
-import { Stub } from "@/app/fallbacks";
 
-export const routes: RouteObject[] = [
-  { index: true, element: <Stub title="Overview" /> },
-];
+export const routes: RouteObject[] = [{ index: true, lazy: () => import("./Home") }];
