@@ -67,9 +67,10 @@ re-reading the whole history every turn.
 
 - **An exception in `turn`**: the robot's log gets `turn N: turn(state) raised an error` and the traceback,
   and the robot idles that turn. The next turn calls `turn` again as usual.
-- **An error while importing** (a syntax error, an exception in top-level code): the log says `your bot
-  failed to start`, with the traceback, and the robot idles for the whole match. A syntax error is only found
-  here, on the first turn of the first match, so run one match (`ibc run`) after every build and read the log.
+- **A syntax error**: `ibc build` fails and prints pocketpy's traceback with the file and line.
+- **An exception in top-level code**: the log says `your bot failed to start`, with the traceback, and the
+  robot idles for the whole match. Top-level code runs on the first turn of every match, so run one match
+  (`ibc run`) after every build and read the log.
 - **`turn` returns something that is not an action**: logged, and the robot idles that turn.
 - **An import of a module that does not exist**: `ibc build` fails and names the file, line and module.
   An import inside a `try:` block is left to run time, so `try: import x` with `except ImportError:` works.
@@ -85,9 +86,9 @@ as much. A bot that reads the last turn's record and keeps counts spends about 7
 history every turn needs up to 760,000, more than the budget, so it runs out of fuel late in a match: fold
 each finished turn into your own counts instead.
 
-Start-up does not fit in one turn: about 8 million fuel to start the interpreter and load `ibc`, plus about
-15,000 per line of your source to compile it. The bot is out of fuel, and its robot idles, until that is
-paid: about the first 17 turns of every match for a short bot, and one turn more for every 33 lines.
+Start-up costs no match fuel. `ibc build` starts the interpreter, loads `ibc`, compiles your files and
+saves the result in `bot.wasm`, so a match starts with all of that done. Your top-level code is not run at
+build time: it runs on the first turn and is paid from that turn's budget, so keep it short.
 
 ## What Python this is
 

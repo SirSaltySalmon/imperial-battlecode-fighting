@@ -62,13 +62,15 @@ const BROKEN: &str = "fuel read or re-armed between polls is no longer exact: re
 
 fn unit_vm(wat: &str) -> UnitVm<TestGame> {
     let env = crate::host().unwrap();
-    let module = Module::new(&env.engine, wat::parse_str(wat).unwrap()).unwrap();
+    let wasm = wat::parse_str(wat).unwrap();
+    let module = Module::new(&env.engine, &wasm).unwrap();
+    let data_bytes = crate::active_data_bytes(&wasm).unwrap();
     let rules = TestRules::builtin();
     let limits = rules.limits();
     let game = Arc::new(Mutex::new(TestGame::new(rules, "", 1).unwrap()));
     let linker = crate::linker::<TestGame>(env).unwrap();
     let (memory, stack) = (limits.memory_bytes as usize, limits.stack_limit);
-    UnitVm::new(&env.engine, linker, &module, game, 0, 1, 1 << 10, memory, stack).unwrap()
+    UnitVm::new(&env.engine, linker, &module, data_bytes, game, 0, 1, 1 << 10, memory, stack).unwrap()
 }
 
 /// Runs one turn per budget and checks each against the fuel model (module docs): a turn runs at most one

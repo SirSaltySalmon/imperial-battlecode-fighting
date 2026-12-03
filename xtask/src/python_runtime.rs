@@ -22,8 +22,8 @@ const ENV_WASI_SDK: &str = "IBC_WASI_SDK";
 
 /// The committed module, relative to the repository root.
 pub const OUTPUT: &str = "sdk/python/prebuilt/runtime.wasm";
-/// Room for a bot's files (`ibc_py_bundle` in main.c). 256 KiB is about 8,000 lines of Python, which would
-/// take longer than a whole match to compile at start-up (docs: about 15,000 fuel a line).
+/// Room for a bot's files (`ibc_py_bundle` in main.c). 256 KiB is about 8,000 lines of Python; `ibc build`
+/// compiles them into the snapshot, so their size costs build time and memory, not match fuel.
 const BUNDLE_BYTES: u32 = 256 * 1024;
 /// Stack of a bot instance, the same as Rust and C++ bots get.
 const STACK_BYTES: u32 = 1 << 20;
