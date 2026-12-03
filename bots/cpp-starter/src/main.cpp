@@ -1,135 +1,114 @@
-// Counter: a C++ reference bot for Duel. It keeps count of what the opponent does in close combat and, each
-// turn in range, plays the action that does best against that mix (a best response to the observed
-// frequencies, the idea behind "fictitious play"). It never spends its energy down to a reboot.
+// The starter bot. It walks into range, counts what the opponent does there, and plays the action that
+// beats its favourite, with some randomness so that it cannot be read in turn. It never lets its energy
+// reach 0, which would start a reboot. It is a starting point, not a strong bot: change anything.
 //
-// Build and run it from the repo or workspace root, with wasi-sdk from `ibc toolchain install` (a copy made
-// by `ibc new` lives in bots/NAME instead):
+// The same bot is written in Rust, C++ and Python, line for line (rust-starter, cpp-starter, py-starter).
 //
-//   ibc build bots/cpp-starter
-//   ibc run bots/cpp-starter bots/random --seed 1
+//   ibc build bots/cpp-starter                       # compile it
+//   ibc run bots/cpp-starter bots/random --seed 1    # play one match and print the result and the logs
+//   ibc view                                         # watch the match in the browser
 //
-// `ibc new NAME --lang cpp --template example` makes a copy of it to grow from. docs/RULES.md says what
-// beats what; sdk/cpp/README.md (docs/SDK-CPP.md in a workspace) lists everything ibc.h offers.
+// The rules: RULES.md. The SDK: the README in sdk/cpp.
+#include <utility>
+
 #include "ibc.h"
 
 using ibc::Action;
 
-// The actions this bot considers when the robots are adjacent.
-constexpr Action CLOSE_ACTIONS[] = {Action::Idle,          Action::Attack,       Action::Block,
-                                    Action::Feint,         Action::ChargedAttack, Action::ChargedFeint,
-                                    Action::Back};
-
-constexpr bool is_strike(Action a) { return a == Action::Attack || a == Action::ChargedAttack; }
-constexpr bool is_feint(Action a) { return a == Action::Feint || a == Action::ChargedFeint; }
-constexpr bool is_charged(Action a) { return a == Action::ChargedAttack || a == Action::ChargedFeint; }
-
-// Damage dealt and taken when two adjacent robots play `mine` against `theirs` (docs/RULES.md, combat).
-struct Exchange {
-    int32_t dealt = 0;
-    int32_t taken = 0;
+// What beats each action the opponent may choose in range (RULES.md, "How a turn plays out").
+constexpr std::pair<Action, Action> COUNTER[] = {
+    {Action::Attack, Action::Block},        // a block stops an attack and gains energy
+    {Action::Block, Action::Feint},         // a feint hits a block
+    {Action::Feint, Action::Attack},        // an attack hits a feinter
+    {Action::ChargedAttack, Action::Block}, // a block stops a charged attack like any other
+    {Action::ChargedFeint, Action::Attack}, // an attack beats a charged feint like any other
 };
 
-Exchange exchange(Action mine, Action theirs, const ibc::Rules& rules) {
-    int32_t give = ibc::damage(mine, rules), get = ibc::damage(theirs, rules);
-    if (mine == Action::Back || theirs == Action::Back) return {}; // out of range after the step
-    if (is_strike(mine) && is_strike(theirs)) return {give, get}; // charged or not, both are hit
-    if (is_feint(mine) && is_feint(theirs)) {
-        if (is_charged(mine) == is_charged(theirs)) return {};
-        return is_charged(mine) ? Exchange{give, 0} : Exchange{0, get};
-    }
-    if (is_strike(mine)) return theirs == Action::Block ? Exchange{} : Exchange{give, 0};
-    if (is_strike(theirs)) return mine == Action::Block ? Exchange{} : Exchange{0, get};
-    if (is_feint(mine)) return theirs == Action::Block ? Exchange{give, 0} : Exchange{};
-    if (is_feint(theirs)) return mine == Action::Block ? Exchange{0, get} : Exchange{};
-    return {};
-}
-
-struct Counter {
+struct Starter {
+    // Start-up. The rules do not change during a match: read them once.
     ibc::Rules rules = ibc::rules();
-    // How often the opponent chose each action on turns that started in range. Recent turns weigh more.
+    // How often the opponent chose each action on a turn that started in range, by action id.
     int32_t seen[ibc::ACTION_COUNT] = {};
-    // Whether the last turn started in range, so that its record says something about close combat.
+    // Whether the robots were in range at the start of the previous turn.
     bool was_in_range = false;
+    // The (opponent action, our answer) we play against, empty until the opponent has shown one; kept to
+    // log when it changes. Logs cost fuel, so the bot writes few: one line here and one per change.
+    std::optional<std::pair<Action, Action>> predicted;
+
+    Starter() {
+        ibc::State start = ibc::state();
+        ibc::log("starter: turn ", start.turn, ", side ", start.side, ", ", start.distance(),
+                 " tiles apart in ", rules.arena_width, ", ", rules.max_turns, " turns; attack costs ",
+                 ibc::cost(Action::Attack, rules), ", does ", ibc::damage(Action::Attack, rules),
+                 "; fuel left ", ibc::fuel_remaining());
+    }
 
     Action turn(const ibc::State& state) {
-        if (state.turn == 0) {
-            ibc::log("counter: ", rules.arena_width, " tiles, ", rules.max_turns, " turns, side ",
-                     state.side);
-        }
         learn(state);
-        was_in_range = state.in_range();
-        if (state.me.reboot > 0) return Action::Idle; // ignored while rebooting
-        return state.in_range() ? fight(state) : approach(state);
-    }
-
-    // Read the turn that just finished and remember what the opponent chose, if it was close combat.
-    void learn(const ibc::State& state) {
-        std::optional<ibc::TurnRecord> last = ibc::history(state.turn - 1);
-        if (!last || !was_in_range || ibc::has(last->opponent_outcome, ibc::O_REBOOTING)) return;
-        std::optional<Action> chosen = ibc::action_from_id(last->opponent_action);
-        if (!chosen) return;
-        for (int32_t& w : seen) w -= w / 4;
-        seen[ibc::id(*chosen)] += 100;
-    }
-
-    // Out of range. Stepping in against an attack gets hit (movement comes before combat), so when ahead
-    // on HP, or low on energy, wait and let the opponent come. Otherwise close in.
-    Action approach(const ibc::State& state) const {
-        if (state.opponent.reboot > 0) return Action::Forward;
+        // A rebooting robot's action is ignored.
+        if (state.me.reboot > 0) return Action::Idle;
+        // Below the price of a charged attack, rest: 0 energy starts a reboot.
         bool tired = state.me.energy <= ibc::cost(Action::ChargedAttack, rules);
-        bool ahead = state.me.hp > state.opponent.hp;
-        if (tired || (ahead && state.distance() == 2)) return Action::Idle;
-        return Action::Forward;
+        if (!state.in_range()) return tired ? Action::Idle : Action::Forward;
+        if (tired) {
+            // Step out of reach, unless the wall is behind us; then block, which gains energy if an
+            // attack comes but costs block_fail_cost if none does, or idle.
+            if (state.room_behind(rules) > 0) return Action::Back;
+            if (state.me.energy > rules.block_fail_cost && ibc::random_below(2) == 0) return Action::Block;
+            return Action::Idle;
+        }
+        // A rebooting opponent cannot block: hit it as hard as we can (not tired, so we can pay for it).
+        if (state.opponent.reboot > 0) return Action::ChargedAttack;
+        // One attack would knock the opponent out: take the shot.
+        if (state.opponent.hp <= ibc::damage(Action::Attack, rules)) return Action::Attack;
+        std::optional<std::pair<Action, Action>> best = favourite();
+        // Counts only grow: once there is a favourite there always is one, so a change is never to empty.
+        if (best != predicted) {
+            predicted = best;
+            ibc::log("turn ", state.turn, ", hp ", state.me.hp, " to ", state.opponent.hp,
+                     ": the opponent favours ", ibc::name(best->first), ", so ", ibc::name(best->second));
+        }
+        Action choice = best ? best->second : Action::Attack;
+        // One turn in four, something else, so the opponent cannot simply counter the counter.
+        if (ibc::random_below(4) == 0) {
+            constexpr Action OTHERS[] = {Action::Attack, Action::Block, Action::Feint};
+            choice = OTHERS[ibc::random_below(3)];
+        }
+        // An opponent that cannot pay for an attack will not attack: a block would stop nothing.
+        if (choice == Action::Block && state.opponent.energy < ibc::cost(Action::Attack, rules)) {
+            choice = Action::Attack;
+        }
+        // Never spend down to 0. A block costs block_fail_cost when it stops nothing.
+        int32_t worst = choice == Action::Block ? rules.block_fail_cost : ibc::cost(choice, rules);
+        if (worst >= state.me.energy) return Action::Idle;
+        return choice;
     }
 
-    // In range: the safe action with the best expected value against the opponent's observed mix.
-    Action fight(const ibc::State& state) const {
-        int32_t weight[ibc::ACTION_COUNT];
-        for (Action a : ibc::ALL_ACTIONS) weight[ibc::id(a)] = opponent_weight(a, state);
-        Action best = Action::Idle;
-        int32_t best_value = value(Action::Idle, weight);
-        for (Action mine : CLOSE_ACTIONS) {
-            if (!safe(mine, state)) continue;
-            if (mine == Action::Back && state.room_behind(rules) == 0) continue;
-            int32_t v = value(mine, weight);
-            if (v > best_value) {
-                best = mine;
-                best_value = v;
+    // Count the opponent's action in the turn that just finished, if that turn was close combat.
+    void learn(const ibc::State& state) {
+        // One record a turn, the one just finished (ibc::last_turn() reads the same): re-reading the whole
+        // history every turn costs fuel.
+        std::optional<ibc::TurnRecord> last = ibc::history(state.turn - 1);
+        // A turn the opponent lost to a reboot says nothing about what it likes to do.
+        if (last && was_in_range && !ibc::has(last->opponent_outcome, ibc::O_REBOOTING)) {
+            if (std::optional<Action> theirs = ibc::action_from_id(last->opponent_action)) {
+                seen[ibc::id(*theirs)] += 1;
+            }
+        }
+        was_in_range = state.in_range();
+    }
+
+    // The opponent's most frequent in-range action we have an answer to, as (its action, our answer).
+    std::optional<std::pair<Action, Action>> favourite() const {
+        std::optional<std::pair<Action, Action>> best;
+        for (auto [theirs, ours] : COUNTER) {
+            if (seen[ibc::id(theirs)] > 0 &&
+                (!best || seen[ibc::id(theirs)] > seen[ibc::id(best->first)])) {
+                best = std::pair(theirs, ours);
             }
         }
         return best;
     }
-
-    // How likely the opponent is to play `a` now: what it did before, plus a little of everything, and
-    // nothing it cannot pay for. A rebooting opponent does nothing.
-    int32_t opponent_weight(Action a, const ibc::State& state) const {
-        if (state.opponent.reboot > 0) return a == Action::Idle ? 1 : 0;
-        if (ibc::cost(a, rules) > state.opponent.energy) return 0;
-        if (a == Action::Back && state.opponent_room_behind(rules) == 0) return 0;
-        return seen[ibc::id(a)] + 20;
-    }
-
-    // Expected HP swing of `mine` against the weighted mix, less the energy it spends (3 energy ~ 1 HP). A
-    // block that stops an attack gains energy, so it spends a negative amount.
-    int32_t value(Action mine, const int32_t (&weight)[ibc::ACTION_COUNT]) const {
-        int32_t total = 0, sum = 0;
-        for (Action theirs : ibc::ALL_ACTIONS) {
-            int32_t w = weight[ibc::id(theirs)];
-            Exchange e = exchange(mine, theirs, rules);
-            int32_t spent = mine == Action::Block
-                                ? (is_strike(theirs) ? -rules.block_gain : rules.block_fail_cost)
-                                : ibc::cost(mine, rules);
-            total += w * (3 * (e.dealt - e.taken) - spent);
-            sum += w;
-        }
-        return sum == 0 ? 0 : total / sum;
-    }
-
-    // Whether the action leaves energy above 0 even in the worst case (a block that stops nothing).
-    bool safe(Action a, const ibc::State& state) const {
-        int32_t worst = a == Action::Block ? rules.block_fail_cost : ibc::cost(a, rules);
-        return worst < state.me.energy;
-    }
 };
 
-IBC_BOT(Counter)
+IBC_BOT(Starter)

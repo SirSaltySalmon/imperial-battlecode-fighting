@@ -1,0 +1,19 @@
+[package]
+name = "rust-starter"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "The starter bot: counters the opponent's favourite action. Also in C++ and Python."
+
+# Standalone: build with `ibc build bots/rust-starter`.
+[workspace]
+
+[dependencies]
+ibc = { path = "../../sdk/rust" }
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

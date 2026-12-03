@@ -70,6 +70,38 @@ counts extra, so it does not spend itself poor. So it blocks and steps away from
 a robot too poor to survive a failed block, and throws mostly charged strikes, most of all when the drain
 would empty the opponent's tank.
 
+## The starter bot
+
+`rust-starter`, `cpp-starter` and `py-starter` are one bot written three times, for participants to start
+from: each is one source file (`src/main.rs`, `src/main.cpp`, `src/main.py`) with the same sections, names,
+comments, branches and log lines. It walks into range, counts what the opponent chooses there (skipping
+turns the opponent lost to a reboot), and plays what beats the opponent's favourite, one turn in four
+something random instead. It never spends its energy to 0, rests when it is low, hits a rebooting opponent
+with a charged attack and takes an attack that would knock the opponent out. Along the way it uses every
+part of the SDK a bot needs: the state and its helpers, the rules, the history and an outcome flag, the
+action helpers, the random numbers, the log and the remaining fuel. It is not one of the league's bots.
+
+The three take the same random numbers from the host in the same order, so they play the same match:
+`tools/starters_agree.sh` builds them, plays each against `idle`, `random`, `bulwark` and `cortex` over
+seeds 1 to 10 from both sides, and fails if any turn of any match differs between the languages.
+
+The Rust starter against six reference bots, seeds 1 to 20 from both sides (40 games each; score counts a
+draw as 1/2; Wilson 95% interval):
+
+| Opponent | Wins | Draws | Losses | Score % | 95% CI |
+|---|---|---|---|---|---|
+| `idle` | 40 | 0 | 0 | 100 | 91-100 |
+| `random` | 32 | 0 | 8 | 80 | 65-90 |
+| `piston` | 40 | 0 | 0 | 100 | 91-100 |
+| `bulwark` | 34 | 3 | 3 | 89 | 75-95 |
+| `cortex` | 15 | 1 | 24 | 39 | 25-54 |
+| `siphon` | 12 | 0 | 28 | 30 | 18-45 |
+
+| | Rust | C++ | Python |
+|---|---|---|---|
+| `bot.wasm` | 42 KB | 14 KB | 784 KB (the interpreter) |
+| fuel per turn, median / 90th percentile | 674 / 846 | 663 / 901 | 62,000 / 82,000 |
+
 ## The league
 
 Every ordered pair of bots (so each pair plays from both sides) over seeds 1 to 50, under the built-in rules:
