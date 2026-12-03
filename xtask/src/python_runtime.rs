@@ -158,18 +158,15 @@ fn build(sdk: &Path) -> Result<Vec<u8>> {
         let name = src.rsplit('/').next().unwrap_or(src);
         util::write(&work.join(name), text.replace("\r\n", "\n").as_bytes())?;
     }
-    let flags = c_flags(sdk);
-    for (src, obj) in [("main.c", "main.o"), ("pocketpy.c", "pocketpy.o")] {
-        let mut args = flags.clone();
-        args.extend(["-c", src, "-o", obj].map(String::from));
-        clang(sdk, &work, &args)?;
-    }
-    let mut args = flags;
+    // One translation unit: main.c includes pocketpy.c, whose internals its import hook uses.
+    let mut args = c_flags(sdk);
     args.extend(
         [
-            "main.o",
-            "pocketpy.o",
+            "main.c",
             "-lwasi-emulated-process-clocks",
+            // A reactor: `_initialize` (the C constructors) and `ibc_py_init` run when `ibc build` takes
+            // the snapshot, and main.c exports its own `_start`, which the runner calls.
+            "-mexec-model=reactor",
             // The bot's files go in here, and `ibc build` finds it by these exports.
             "-Wl,--export=ibc_py_bundle",
             "-Wl,--export=ibc_py_bundle_capacity",

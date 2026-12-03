@@ -2,25 +2,25 @@
 //! C, vendored under `sdk/python/vendor`).
 //!
 //! No compiler is involved. The interpreter, the turn loop and the `ibc` module are compiled once, by
-//! `cargo xtask python-runtime`, into a wasm module that this binary embeds (`game::python_runtime`). The
-//! module reserves a zero-filled buffer, `ibc_py_bundle`, and exports its address; a build packs the bot's
-//! files into it by appending one active data segment, which the module applies over the zeros when it is
-//! instantiated. The result is a function of this `ibc` and the bot's sources only.
+//! `cargo xtask python-runtime`, into a wasm module that this binary embeds (`game::python_runtime`). A build
+//! checks the bot's imports, writes its files into the module's memory and runs the module's start-up in
+//! wasmtime: start the interpreter, load `ibc`, compile every file, import the standard modules the bot
+//! names (`snapshot`). The module it writes starts from that state, so a match pays no fuel for any of it,
+//! and is a function of this `ibc` and the bot's sources only.
 //!
 //! Bots see the `ibc` module and the `turn(state)` entry point, never the interpreter, so a different
 //! runtime (CPython) can replace this one without changing a bot.
 
 mod imports;
+mod snapshot;
 
-use crate::game;
-use anyhow::{anyhow, bail, Context, Result};
+use crate::game::{self, TheGame};
+use anyhow::{bail, Context, Result};
+use ibc_replay::Game;
 use std::path::{Path, PathBuf};
-use wasm_encoder::{ConstExpr, DataCountSection, DataSection, Module, RawSection};
-use wasmparser::{DataKind, ExternalKind, Operator, Parser, Payload, TypeRef};
+use wasm_encoder::{Module, RawSection};
+use wasmparser::{Parser, Payload};
 
-/// The runtime's exports that locate the buffer: its address, and the address of its size (a `u32`).
-const BUNDLE: &str = "ibc_py_bundle";
-const BUNDLE_CAPACITY: &str = "ibc_py_bundle_capacity";
 /// Does `dir` hold a Python bot?
 pub fn is_python_bot(dir: &Path) -> bool {
     dir.join("src").join("main.py").is_file()
@@ -124,9 +124,10 @@ fn check_sources(sources: &[Source]) -> Result<()> {
     Ok(())
 }
 
-/// The bot's files as the runtime reads them (`ibc_py_bundle` in `sdk/python/runtime/main.c`):
-/// `path\0source\0` for each, in order, then an empty path.
-fn bundle(sources: &[Source]) -> Vec<u8> {
+/// The bot as the runtime's `ibc_py_bundle` takes it (`sdk/python/runtime/main.c`): `path\0source\0` for
+/// each file, in order, then an empty path; then `name\0` for each standard module to import ahead, then an
+/// empty name.
+fn bundle(sources: &[Source], modules: &[String]) -> Vec<u8> {
     let mut out = Vec::new();
     for s in sources {
         for part in [&s.path, &s.text] {
@@ -135,149 +136,70 @@ fn bundle(sources: &[Source]) -> Vec<u8> {
         }
     }
     out.push(0);
+    for name in modules {
+        out.extend_from_slice(name.as_bytes());
+        out.push(0);
+    }
+    out.push(0);
     out
 }
 
-/// Where the runtime's buffer is and how many bytes it holds.
-struct Slot {
-    address: u32,
-    capacity: u32,
+/// The standard modules the bot's files import, sorted: imported at build time, so their Python code is
+/// compiled then and not during a match.
+fn standard_imports(sources: &[Source]) -> Vec<String> {
+    let mut out: Vec<String> = sources
+        .iter()
+        .flat_map(|s| imports::scan(&s.text))
+        .map(|i| i.module)
+        .filter(|m| imports::BUILTIN_MODULES.contains(&m.as_str()))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
-/// The value of the exported global `name`, an `i32.const` address.
-fn exported_address(wasm: &[u8], name: &str) -> Result<u32> {
-    let mut imported_globals = 0u32;
-    let mut index = None;
-    let mut globals = Vec::new();
-    for payload in Parser::new(0).parse_all(wasm) {
-        match payload? {
-            Payload::ImportSection(reader) => {
-                for import in reader.into_imports() {
-                    if matches!(import?.ty, TypeRef::Global(_)) {
-                        imported_globals += 1;
-                    }
-                }
-            }
-            Payload::GlobalSection(reader) => {
-                for global in reader {
-                    globals.push(global?.init_expr);
-                }
-            }
-            Payload::ExportSection(reader) => {
-                for export in reader {
-                    let export = export?;
-                    if export.name == name && export.kind == ExternalKind::Global {
-                        index = Some(export.index);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    let index = index.ok_or_else(|| anyhow!("the Python runtime exports no global `{name}`"))?;
-    let expr = index
-        .checked_sub(imported_globals)
-        .and_then(|i| globals.get(i as usize))
-        .ok_or_else(|| anyhow!("the Python runtime's `{name}` is not a global it defines"))?;
-    match expr.get_operators_reader().read()? {
-        Operator::I32Const { value } => Ok(value as u32),
-        _ => bail!("the Python runtime's `{name}` is not a constant address"),
-    }
-}
-
-/// The 4 bytes at `address` in the module's initial memory, little-endian, from its active data segments.
-fn initial_u32(wasm: &[u8], address: u32) -> Result<u32> {
-    for payload in Parser::new(0).parse_all(wasm) {
-        let Payload::DataSection(reader) = payload? else {
-            continue;
-        };
-        for data in reader {
-            let data = data?;
-            let DataKind::Active {
-                memory_index: 0,
-                offset_expr,
-            } = data.kind
-            else {
-                continue;
-            };
-            let Operator::I32Const { value } = offset_expr.get_operators_reader().read()? else {
-                continue;
-            };
-            let at = (address as usize).checked_sub(value as u32 as usize);
-            if let Some(bytes) = at.and_then(|at| data.data.get(at..at + 4)) {
-                return Ok(u32::from_le_bytes(bytes.try_into().unwrap()));
-            }
-        }
-    }
-    bail!("the Python runtime has no data at {address:#x}")
-}
-
-fn slot(runtime: &[u8]) -> Result<Slot> {
-    let capacity_at = exported_address(runtime, BUNDLE_CAPACITY)?;
-    Ok(Slot {
-        address: exported_address(runtime, BUNDLE)?,
-        capacity: initial_u32(runtime, capacity_at)?,
-    })
-}
-
-/// `runtime` with `bundle` written into its buffer: every section as it was, the data section with one
-/// more active segment (and the data count, if there is one, counting it). `keep_custom` keeps the custom
-/// sections (the name section: function names in a trap's backtrace); otherwise they are dropped.
-fn with_bundle(runtime: &[u8], bundle: &[u8], keep_custom: bool) -> Result<Vec<u8>> {
-    let slot = slot(runtime)?;
-    if bundle.len() > slot.capacity as usize {
-        bail!(
-            "the bot's Python sources take {} bytes, more than the {} a Python bot can hold: make them \
-             smaller (every line also costs start-up fuel)",
-            bundle.len(),
-            slot.capacity
-        );
-    }
+/// `wasm` without its custom sections (the name section, the producers): what a release build ships.
+fn without_custom_sections(wasm: &[u8]) -> Result<Vec<u8>> {
     let mut module = Module::new();
-    let mut added = false;
-    for payload in Parser::new(0).parse_all(runtime) {
+    for payload in Parser::new(0).parse_all(wasm) {
         let payload = payload?;
-        let Some((id, range)) = payload.as_section() else {
+        if matches!(payload, Payload::CustomSection(_)) {
             continue;
-        };
-        let body = &runtime[range.start as usize..range.end as usize];
-        match payload {
-            Payload::CustomSection(_) if !keep_custom => {}
-            Payload::DataCountSection { count, .. } => {
-                module.section(&DataCountSection { count: count + 1 });
-            }
-            Payload::DataSection(reader) => {
-                let mut data = DataSection::new();
-                for segment in reader {
-                    let segment = segment?;
-                    data.raw(&runtime[segment.range.start as usize..segment.range.end as usize]);
-                }
-                data.active(
-                    0,
-                    &ConstExpr::i32_const(slot.address as i32),
-                    bundle.iter().copied(),
-                );
-                module.section(&data);
-                added = true;
-            }
-            _ => {
-                module.section(&RawSection { id, data: body });
-            }
         }
-    }
-    if !added {
-        bail!("the Python runtime has no data section");
+        if let Some((id, range)) = payload.as_section() {
+            module.section(&RawSection {
+                id,
+                data: &wasm[range.start as usize..range.end as usize],
+            });
+        }
     }
     Ok(module.finish())
 }
 
-/// Build the bot in `dir` and return the path of the built wasm. `release` drops the runtime's name
-/// section; `--debug` keeps it, so a trap inside the interpreter names its functions. Either way the code,
-/// and so the fuel the bot uses, is the same.
+/// The memory a Python bot may have under the built-in rules: the snapshot may not need more.
+fn memory_cap() -> u64 {
+    let limits = <TheGame as Game>::Rules::builtin().limits();
+    limits.language("python").memory_cap(limits.memory_bytes)
+}
+
+/// The built module of a bot made of `sources`. `release` drops the custom sections; `--debug` keeps the
+/// runtime's name section, so a trap inside the interpreter names its functions. Either way the code, and
+/// so the fuel the bot uses, is the same.
+fn built(sources: &[Source], release: bool) -> Result<Vec<u8>> {
+    let bundle = bundle(sources, &standard_imports(sources));
+    let wasm = snapshot::initialise(game::python_runtime(), &bundle, memory_cap())?;
+    if release {
+        without_custom_sections(&wasm)
+    } else {
+        Ok(wasm)
+    }
+}
+
+/// Build the bot in `dir` and return the path of the built wasm.
 pub fn build(dir: &Path, release: bool) -> Result<PathBuf> {
     let sources = sources(dir)?;
     check_sources(&sources)?;
-    let wasm = with_bundle(game::python_runtime(), &bundle(&sources), !release)?;
+    let wasm = built(&sources, release)?;
     let out_dir = dir.join(".ibc").join("build");
     std::fs::create_dir_all(&out_dir).with_context(|| format!("creating {}", out_dir.display()))?;
     let path = out_dir.join("bot.wasm");
@@ -297,50 +219,75 @@ mod tests {
     }
 
     #[test]
-    fn the_bundle_is_paths_and_sources_then_an_empty_path() {
-        let b = bundle(&[source("main.py", "x = 1\n"), source("p/__init__.py", "")]);
-        assert_eq!(b, b"main.py\0x = 1\n\0p/__init__.py\0\0\0");
+    fn the_bundle_is_files_then_modules() {
+        let b = bundle(
+            &[source("main.py", "x = 1\n"), source("p/__init__.py", "")],
+            &["math".into()],
+        );
+        assert_eq!(b, b"main.py\0x = 1\n\0p/__init__.py\0\0\0math\0\0");
+        let srcs = [source(
+            "main.py",
+            "import math\nimport ibc\nimport util\nimport math\n",
+        )];
+        assert_eq!(standard_imports(&srcs), ["math"]);
     }
 
     #[test]
-    fn the_runtime_has_a_buffer_and_a_bot_goes_into_it() {
-        let runtime = game::python_runtime();
-        let slot = slot(runtime).unwrap();
-        assert_eq!(slot.capacity, 256 * 1024);
-        let files = bundle(&[source("main.py", "def turn(s):\n    return 0\n")]);
-        let built = with_bundle(runtime, &files, false).unwrap();
-        // The appended segment is the last of the data section and carries the bundle at the buffer.
-        let mut last = None;
+    fn a_bot_is_built_initialised_and_the_same_every_time() {
+        let files = [
+            source(
+                "main.py",
+                "import ibc\nimport util\nimport heapq\n\ndef turn(s):\n    return ibc.IDLE\n",
+            ),
+            source("util.py", "X = 1\n"),
+        ];
+        let release = built(&files, true).unwrap();
+        ibc_runner::check_wasm::<TheGame>(&release).unwrap();
+        assert_eq!(built(&files, true).unwrap(), release, "deterministic");
+        let mut exports = Vec::new();
         let mut custom = 0;
-        for payload in Parser::new(0).parse_all(&built) {
+        for payload in Parser::new(0).parse_all(&release) {
             match payload.unwrap() {
-                Payload::DataSection(reader) => last = reader.into_iter().last(),
+                Payload::ExportSection(reader) => {
+                    exports = reader
+                        .into_iter()
+                        .map(|e| e.unwrap().name.to_string())
+                        .collect();
+                }
                 Payload::CustomSection(_) => custom += 1,
                 _ => {}
             }
         }
-        let last = last.unwrap().unwrap();
-        assert_eq!(last.data, &files[..]);
-        assert!(matches!(
-            last.kind,
-            DataKind::Active {
-                memory_index: 0,
-                ..
-            }
-        ));
+        for gone in ["ibc_py_init", "_initialize"] {
+            assert!(!exports.iter().any(|e| e == gone), "{gone} in {exports:?}");
+        }
+        assert!(exports.iter().any(|e| e == "_start"), "{exports:?}");
         assert_eq!(custom, 0, "a release build has no custom sections");
-        assert_eq!(slot.address, exported_address(&built, BUNDLE).unwrap());
-        ibc_runner::check_wasm::<game::TheGame>(&built).unwrap();
-        let debug = with_bundle(runtime, &files, true).unwrap();
-        assert!(debug.len() > built.len(), "--debug keeps the name section");
-        assert_eq!(with_bundle(runtime, &files, false).unwrap(), built);
+        let debug = built(&files, false).unwrap();
+        assert!(
+            debug.len() > release.len(),
+            "--debug keeps the name section"
+        );
+        assert_eq!(without_custom_sections(&debug).unwrap(), release);
+    }
+
+    #[test]
+    fn a_syntax_error_fails_the_build() {
+        let files = [source(
+            "main.py",
+            "import ibc\n\ndef turn(s)\n    return 0\n",
+        )];
+        let err = format!("{:#}", built(&files, true).unwrap_err());
+        assert!(
+            err.contains("src/main.py does not compile") && err.contains("SyntaxError"),
+            "{err}"
+        );
     }
 
     #[test]
     fn sources_that_do_not_fit_are_an_error() {
-        let runtime = game::python_runtime();
         let big = "x = 1\n".repeat(50_000);
-        let err = with_bundle(runtime, &bundle(&[source("main.py", &big)]), false).unwrap_err();
+        let err = built(&[source("main.py", &big)], true).unwrap_err();
         assert!(
             format!("{err:#}").contains("more than the 262144"),
             "{err:#}"

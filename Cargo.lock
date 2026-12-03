@@ -962,6 +962,8 @@ dependencies = [
  "ureq",
  "wasm-encoder",
  "wasmparser",
+ "wasmtime",
+ "wasmtime-wizer",
  "wat",
 ]
 
@@ -2356,6 +2358,18 @@ dependencies = [
  "indexmap",
  "wit-component",
  "wit-parser",
+]
+
+[[package]]
+name = "wasmtime-wizer"
+version = "51.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3f3a8ebc48b13626e9c47ccc98a685ffe94cab938ece86fdc1d2b55703fd5b7"
+dependencies = [
+ "log",
+ "wasm-encoder",
+ "wasmparser",
+ "wasmtime",
 ]
 
 [[package]]
