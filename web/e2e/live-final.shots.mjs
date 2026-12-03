@@ -153,7 +153,9 @@ let id;
 try {
   // 1. Create, lock, start.
   await org.goto("/organise/tournaments");
-  await org.page.getByRole("button", { name: "Create a tournament" }).click();
+  // With no tournament yet, the page opens on the form.
+  const create = org.page.getByRole("button", { name: "Create a tournament" });
+  if ((await create.count()) > 0) await create.click();
   const name = `Live final ${new Date().toISOString().slice(11, 16)}`;
   await org.page.getByLabel("Name", { exact: true }).fill(name);
   await org.page.getByLabel("Format", { exact: true }).selectOption("single");

@@ -185,7 +185,16 @@ process.exit(failed ? 1 : 0);
 /** An account and team of this unit, registered once and remembered under out/. */
 async function ownTeam() {
   const file = "out/organise-own.json";
-  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  if (existsSync(file)) {
+    // Kept from an earlier run, unless the stack has been wiped since.
+    const kept = JSON.parse(readFileSync(file, "utf8"));
+    const res = await fetch(`${base}/v1/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-IBC-CSRF": "1" },
+      body: JSON.stringify({ email: kept.email, password: "local-dev-pass" }),
+    });
+    if (res.ok) return kept;
+  }
   const stamp = Date.now().toString(36);
   const email = `u10-console-${stamp}@example.test`;
   const team = `u10-console-${stamp}`;
