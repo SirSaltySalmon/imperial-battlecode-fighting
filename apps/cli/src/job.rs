@@ -6,6 +6,12 @@ use ibc_replay::{Rules, Summary};
 use ibc_runner::{BotSpec, MatchConfig};
 use std::path::{Path, PathBuf};
 
+/// Where `ibc run` writes its match without `-o`, relative to the working directory. `ibc view` opens the
+/// replay there when given none.
+pub const DEFAULT_OUT_DIR: &str = "out/run";
+/// The replay's file name in a match's output directory.
+pub const REPLAY_FILE: &str = "replay.ibcr";
+
 #[derive(Clone, Debug)]
 pub struct BotInput {
     pub name: String,
@@ -141,7 +147,7 @@ pub fn execute(job: &JobSpec) -> Result<JobResult> {
 /// Returns the replay and summary paths.
 pub fn write_output(out_dir: &Path, out: &ibc_runner::MatchOutput) -> Result<(PathBuf, PathBuf)> {
     std::fs::create_dir_all(out_dir).with_context(|| format!("creating {}", out_dir.display()))?;
-    let replay_path = out_dir.join("replay.ibcr");
+    let replay_path = out_dir.join(REPLAY_FILE);
     let summary_path = out_dir.join("summary.json");
     write(&replay_path, &out.replay_bytes)?;
     write(&summary_path, out.summary.to_json().as_bytes())?;

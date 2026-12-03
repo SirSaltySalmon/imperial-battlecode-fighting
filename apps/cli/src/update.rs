@@ -12,7 +12,6 @@
 //!   directory or above). A binary that differs is warned about loudly on every command, because local
 //!   results then differ from the ladder's.
 
-use crate::view::pip_share_dirs;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -208,9 +207,13 @@ fn host_target() -> Option<&'static str> {
     })
 }
 
-/// The pip wheel installed its data next to this binary (`view::pip_share_dirs`).
+/// The pip wheel installed its data next to this binary: `<prefix>/share/imperial-battlecode`, with the binary
+/// in `<prefix>/bin` (or `Scripts`), or one level up for a Windows `--user` install.
 fn installed_by_pip(exe: &Path) -> bool {
-    pip_share_dirs(exe).iter().any(|d| d.is_dir())
+    exe.ancestors()
+        .skip(2)
+        .take(2)
+        .any(|prefix| prefix.join("share/imperial-battlecode").is_dir())
 }
 
 // ---- the server ----
