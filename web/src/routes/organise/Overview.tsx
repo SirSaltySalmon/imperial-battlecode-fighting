@@ -20,7 +20,7 @@ export function Component() {
       ) : overview.isError && !overview.data ? (
         <ErrorNotice error={overview.error} retry={() => void overview.refetch()} title="The overview did not load" />
       ) : (
-        <Health o={overview.data} flags={flags.data ?? null} flagsError={flags.isError ? flags.error : null} />
+        <Health o={overview.data} flags={flags.data ?? null} flagsError={flags.isError && !flags.data ? flags.error : null} />
       )}
     </ConsolePage>
   );

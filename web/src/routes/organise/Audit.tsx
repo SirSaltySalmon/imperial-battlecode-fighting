@@ -11,63 +11,19 @@ import { actionSubject, distinct, filterAudit, parseAction, payloadSummary, stat
 import type { AuditEntry } from "./types";
 
 export function Component() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const beforeParam = Number(params.get("before"));
   const before = Number.isSafeInteger(beforeParam) && beforeParam > 0 ? beforeParam : null;
   const actor = params.get("actor") ?? "";
   const route = params.get("action") ?? "";
   const audit = useAudit(before);
 
-  const set = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: key !== "before" });
-  };
-
   const entries = audit.data ?? [];
   const rows = filterAudit(entries, { actor, route });
-  const actors = distinct([...entries.map((e) => e.actor), ...(actor ? [actor] : [])]);
-  const routes = distinct([...entries.map((e) => parseAction(e.action).route), ...(route ? [route] : [])]);
-  const oldest = entries.at(-1)?.seq;
-  const older = new URLSearchParams(params);
-  if (oldest !== undefined) older.set("before", String(oldest));
-  const newest = new URLSearchParams(params);
-  newest.delete("before");
 
   return (
     <ConsolePage title="Audit log" description="Writes made with the organisers' token, as the server recorded them. The log cannot be edited.">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="Actor" className="w-40">
-          {(c) => (
-            <Select {...c} value={actor} onChange={(e) => set("actor", e.target.value)}>
-              <option value="">Anyone</option>
-              {actors.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Action" className="w-full max-w-md min-w-0 sm:w-96">
-          {(c) => (
-            <Select {...c} value={route} onChange={(e) => set("action", e.target.value)}>
-              <option value="">Every action</option>
-              {routes.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        {(actor || route) && (
-          <Button variant="ghost" onClick={() => setParams(before ? new URLSearchParams({ before: String(before) }) : new URLSearchParams(), { replace: true })}>
-            Clear filters
-          </Button>
-        )}
-      </div>
+      <AuditFilters entries={entries} actor={actor} route={route} />
       <Panel flush>
         {audit.isPending ? (
           <SkeletonRows rows={8} />
@@ -85,22 +41,87 @@ export function Component() {
           <AuditTable rows={rows} />
         )}
       </Panel>
-      <nav aria-label="Pages of the audit log" className="flex items-center justify-between gap-3">
-        <Button asChild variant="ghost" size="sm" aria-disabled={before === null}>
-          {before === null ? <span>Newer</span> : <Link to={{ search: newest.toString() }}>Newest</Link>}
-        </Button>
-        <span className="text-sm text-ink-3">{entries.length > 0 && `${AUDIT_PAGE} entries a page`}</span>
-        {entries.length === AUDIT_PAGE && oldest !== undefined ? (
-          <Button asChild variant="ghost" size="sm">
-            <Link to={{ search: older.toString() }}>Older</Link>
-          </Button>
-        ) : (
-          <Button asChild variant="ghost" size="sm" aria-disabled>
-            <span>Older</span>
-          </Button>
-        )}
-      </nav>
+      <AuditPager entries={entries} before={before} />
     </ConsolePage>
+  );
+}
+
+/** Actor and action, as select boxes of the values on this page (plus the one in the URL). */
+function AuditFilters({ entries, actor, route }: { entries: AuditEntry[]; actor: string; route: string }) {
+  const [params, setParams] = useSearchParams();
+  const set = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const clear = () => {
+    const next = new URLSearchParams(params);
+    next.delete("actor");
+    next.delete("action");
+    setParams(next, { replace: true });
+  };
+  const actors = distinct([...entries.map((e) => e.actor), ...(actor ? [actor] : [])]);
+  const routes = distinct([...entries.map((e) => parseAction(e.action).route), ...(route ? [route] : [])]);
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <Field label="Actor" className="w-40">
+        {(c) => (
+          <Select {...c} value={actor} onChange={(e) => set("actor", e.target.value)}>
+            <option value="">Anyone</option>
+            {actors.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field label="Action" className="w-full max-w-md min-w-0 sm:w-96">
+        {(c) => (
+          <Select {...c} value={route} onChange={(e) => set("action", e.target.value)}>
+            <option value="">Every action</option>
+            {routes.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {(actor || route) && (
+        <Button variant="ghost" onClick={clear}>
+          Clear filters
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** "Newest" back to the top, "Older" past the last entry of a full page. */
+function AuditPager({ entries, before }: { entries: AuditEntry[]; before: number | null }) {
+  const [params] = useSearchParams();
+  const oldest = entries.at(-1)?.seq;
+  const older = new URLSearchParams(params);
+  if (oldest !== undefined) older.set("before", String(oldest));
+  const newest = new URLSearchParams(params);
+  newest.delete("before");
+  return (
+    <nav aria-label="Pages of the audit log" className="flex items-center justify-between gap-3">
+      <Button asChild variant="ghost" size="sm" aria-disabled={before === null}>
+        {before === null ? <span>Newest</span> : <Link to={{ search: newest.toString() }}>Newest</Link>}
+      </Button>
+      <span className="text-sm text-ink-3">{entries.length > 0 && `${AUDIT_PAGE} entries a page`}</span>
+      {entries.length === AUDIT_PAGE && oldest !== undefined ? (
+        <Button asChild variant="ghost" size="sm">
+          <Link to={{ search: older.toString() }}>Older</Link>
+        </Button>
+      ) : (
+        <Button asChild variant="ghost" size="sm" aria-disabled>
+          <span>Older</span>
+        </Button>
+      )}
+    </nav>
   );
 }
 

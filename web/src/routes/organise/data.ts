@@ -2,7 +2,7 @@
 // The console is watched during an event, so the health reads refresh themselves.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useApi } from "@/lib/app-context";
+import { useApi, useSession } from "@/lib/app-context";
 import type { AdminOverview, AdminTeam, AuditEntry, Flag, Job, LiftResult, Sanction, SanctionResult, UserBanResult, Worker } from "./types";
 
 export const okeys = {
@@ -17,17 +17,26 @@ export const okeys = {
   job: (id: string) => ["organise", "job", id] as const,
 };
 
+/** Organisers' reads run only for an organiser: the pages call them above their guard. */
+function useIsOrganiser(): boolean {
+  return useSession().session.isAdmin;
+}
+
 /** How often the health reads refresh while the page is open. */
 export const REFRESH_MS = 10_000;
 
 export function useOverview() {
   const api = useApi();
-  return useQuery({ queryKey: okeys.overview, queryFn: () => api.request<AdminOverview>("GET", "admin/overview"), refetchInterval: REFRESH_MS, staleTime: 0 });
+  const enabled = useIsOrganiser();
+  return useQuery({
+    enabled, queryKey: okeys.overview, queryFn: () => api.request<AdminOverview>("GET", "admin/overview"), refetchInterval: REFRESH_MS, staleTime: 0 });
 }
 
 export function useFlags() {
   const api = useApi();
+  const enabled = useIsOrganiser();
   return useQuery({
+    enabled,
     queryKey: okeys.flags,
     queryFn: async () => (await api.request<{ flags: Flag[] }>("GET", "admin/flags")).flags,
     refetchInterval: 30_000,
@@ -36,19 +45,25 @@ export function useFlags() {
 
 export function useSanctions() {
   const api = useApi();
-  return useQuery({ queryKey: okeys.sanctions, queryFn: async () => (await api.request<{ sanctions: Sanction[] }>("GET", "admin/sanctions")).sanctions });
+  const enabled = useIsOrganiser();
+  return useQuery({
+    enabled, queryKey: okeys.sanctions, queryFn: async () => (await api.request<{ sanctions: Sanction[] }>("GET", "admin/sanctions")).sanctions });
 }
 
 export function useAdminTeams() {
   const api = useApi();
-  return useQuery({ queryKey: okeys.teams, queryFn: async () => (await api.request<{ teams: AdminTeam[] }>("GET", "admin/teams")).teams });
+  const enabled = useIsOrganiser();
+  return useQuery({
+    enabled, queryKey: okeys.teams, queryFn: async () => (await api.request<{ teams: AdminTeam[] }>("GET", "admin/teams")).teams });
 }
 
 export const AUDIT_PAGE = 100;
 
 export function useAudit(before: number | null) {
   const api = useApi();
+  const enabled = useIsOrganiser();
   return useQuery({
+    enabled,
     queryKey: okeys.audit(before),
     queryFn: async () => (await api.request<{ entries: AuditEntry[] }>("GET", "admin/audit", { query: { limit: AUDIT_PAGE, before } })).entries,
     // The newest page grows while the console is open; older pages never change.
@@ -58,17 +73,23 @@ export function useAudit(before: number | null) {
 
 export function useWorkers() {
   const api = useApi();
-  return useQuery({ queryKey: okeys.workers, queryFn: async () => (await api.request<{ workers: Worker[] }>("GET", "admin/workers")).workers, refetchInterval: REFRESH_MS, staleTime: 0 });
+  const enabled = useIsOrganiser();
+  return useQuery({
+    enabled, queryKey: okeys.workers, queryFn: async () => (await api.request<{ workers: Worker[] }>("GET", "admin/workers")).workers, refetchInterval: REFRESH_MS, staleTime: 0 });
 }
 
 export function useDeadJobs() {
   const api = useApi();
-  return useQuery({ queryKey: okeys.dead, queryFn: async () => (await api.request<{ jobs: Job[] }>("GET", "admin/dead")).jobs, refetchInterval: REFRESH_MS, staleTime: 0 });
+  const enabled = useIsOrganiser();
+  return useQuery({
+    enabled, queryKey: okeys.dead, queryFn: async () => (await api.request<{ jobs: Job[] }>("GET", "admin/dead")).jobs, refetchInterval: REFRESH_MS, staleTime: 0 });
 }
 
 export function useJob(id: string) {
   const api = useApi();
-  return useQuery({ queryKey: okeys.job(id), queryFn: () => api.request<Job>("GET", `admin/jobs/${encodeURIComponent(id)}`) });
+  const enabled = useIsOrganiser();
+  return useQuery({
+    enabled, queryKey: okeys.job(id), queryFn: () => api.request<Job>("GET", `admin/jobs/${encodeURIComponent(id)}`) });
 }
 
 /** Give a dead job another round of attempts. */
@@ -79,6 +100,8 @@ export function useRequeue() {
     mutationFn: (jobId: string) => api.request<Record<string, never>>("POST", `admin/jobs/${encodeURIComponent(jobId)}/requeue`),
     onSettled: (_d, _e, jobId) => {
       void client.invalidateQueries({ queryKey: okeys.dead });
+      void client.invalidateQueries({ queryKey: okeys.workers });
+      void client.invalidateQueries({ queryKey: ["organise", "audit"] });
       void client.invalidateQueries({ queryKey: okeys.overview });
       void client.invalidateQueries({ queryKey: okeys.job(jobId) });
     },
@@ -106,6 +129,7 @@ export function useTeamAction() {
     onSettled: () => {
       void client.invalidateQueries({ queryKey: okeys.sanctions });
       void client.invalidateQueries({ queryKey: okeys.overview });
+      void client.invalidateQueries({ queryKey: okeys.flags });
       void client.invalidateQueries({ queryKey: ["organise", "audit"] });
     },
   });

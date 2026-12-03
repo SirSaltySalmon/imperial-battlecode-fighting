@@ -37,14 +37,24 @@ export function Component() {
           <FindTeam initial={wanted} names={teams.data?.map((t) => t.name) ?? []} onFind={choose} />
           {teams.isError && <ErrorNotice error={teams.error} retry={() => void teams.refetch()} title="The team list did not load; names are matched by the server" />}
           {wanted !== "" && teams.isPending && <SkeletonRows rows={2} />}
-          {wanted !== "" && teams.data && sanctions.data && !found && (
+          {wanted !== "" && teams.data && !sanctions.isPending && !found && (
             <p role="alert" className="text-base text-bad">
               No team is named or numbered “{wanted}”. Check the spelling, or copy the id from its profile.
             </p>
           )}
           {target && (
             <div className="border-t border-line pt-5">
-              <TeamActions key={target.team_id} team={target} sanctions={sanctions.data ?? []} />
+              {sanctions.data ? (
+                <TeamActions key={target.team_id} team={target} sanctions={sanctions.data} />
+              ) : sanctions.isError ? (
+                <ErrorNotice
+                  error={sanctions.error}
+                  retry={() => void sanctions.refetch()}
+                  title="Actions wait for the sanctions on record, so that a ban in force is not replaced unseen"
+                />
+              ) : (
+                <SkeletonRows rows={3} />
+              )}
             </div>
           )}
         </div>

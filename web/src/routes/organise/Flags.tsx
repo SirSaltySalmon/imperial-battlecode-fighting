@@ -3,6 +3,7 @@
 
 import { Flag as FlagIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
+import { shortId } from "@/lib/format";
 import { Button, EmptyState, ErrorNotice, Fact, Facts, Field, Mono, Panel, Select, SkeletonRows, TD, TH, TR, Table, Tag, TeamLink, Time } from "@/ui";
 import { ConsolePage } from "./Console";
 import { useFlags } from "./data";
@@ -97,7 +98,7 @@ function FlagTable({ rows }: { rows: Flag[] }) {
                 {f.team ? (
                   <TeamLink id={f.team} name={f.team_name ?? f.team} />
                 ) : f.worker ? (
-                  <Mono title={f.worker}>{f.worker}</Mono>
+                  <Mono title={f.worker}>{shortId(f.worker, 10)}</Mono>
                 ) : (
                   <span className="text-ink-3">—</span>
                 )}

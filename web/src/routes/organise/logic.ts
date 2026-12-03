@@ -2,6 +2,7 @@
 // filters. The pages only draw what these return.
 
 import type { Tone } from "@/ui";
+import type { TeamAction, TeamActionResult } from "./data";
 import type { AdminOverview, AuditEntry, Flag, FlagKind, JobClass, QueueRow, Sanction, Worker } from "./types";
 
 /** A queue whose oldest job has waited this long is backed up: workers are not keeping up. */
@@ -213,6 +214,22 @@ export function sortFlags(flags: readonly Flag[]): Flag[] {
 /** The sanction in force on a team, if any. */
 export function activeSanction(sanctions: readonly Sanction[], teamId: string): Sanction | null {
   return sanctions.find((s) => s.team_id === teamId && s.active) ?? null;
+}
+
+/**
+ * What puts a team back as it was before `outcome`, given the sanction in force before it. Null when nothing
+ * can: a lift that lifted nothing, or a sanction that would have ended by `now` anyway (a suspension whose end
+ * has passed cannot be put back, and its absence is already the state it would be in).
+ */
+export function undoAction(outcome: { kind: TeamActionResult["kind"]; lifted?: boolean }, before: Sanction | null, team: string, now: number): TeamAction | null {
+  const restorable = before && (before.until === null || Date.parse(before.until) > now) ? before : null;
+  if (outcome.kind === "lift") {
+    if (!outcome.lifted || !restorable) return null;
+  } else if (!restorable) {
+    return { kind: "lift", team, reason: "undo" };
+  }
+  if (restorable.kind === "banned") return { kind: "ban", team, reason: restorable.reason };
+  return { kind: "suspend", team, reason: restorable.reason, until: restorable.until ?? undefined };
 }
 
 /** In force first, then newest. */

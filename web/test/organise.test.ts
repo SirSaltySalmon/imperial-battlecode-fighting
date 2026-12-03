@@ -16,6 +16,7 @@ import {
   sortWorkers,
   statusTone,
   waitText,
+  undoAction,
   workerState,
 } from "../src/routes/organise/logic";
 import type { AdminOverview, AuditEntry, Flag, Sanction, Worker } from "../src/routes/organise/types";
@@ -152,5 +153,32 @@ describe("workers", () => {
   it("puts live workers first, then quarantined, then quiet", () => {
     expect(sortWorkers([...rows].reverse()).map((w) => w.name)).toEqual(["stack-1", "lab-3", rows[2]!.name]);
     expect(rows.map((w) => workerState(w).label)).toEqual(["Live", "Quarantined", "Gone quiet"]);
+  });
+});
+
+describe("undo", () => {
+  const now = Date.parse("2026-12-03T14:00:00Z");
+  const susp = (until: string | null): Sanction => ({ team_id: "t1", name: "a", kind: "suspended", reason: "r", until, since: "2026-12-03T13:00:00Z", active: true });
+  const ban: Sanction = { ...susp(null), kind: "banned", reason: "cheated" };
+  const applied = { kind: "suspend" as const };
+  const lifted = { kind: "lift" as const, lifted: true };
+
+  it("lifts a sanction that replaced nothing", () => {
+    expect(undoAction(applied, null, "t1", now)).toEqual({ kind: "lift", team: "t1", reason: "undo" });
+  });
+
+  it("puts back the ban or suspension it replaced or lifted", () => {
+    expect(undoAction(applied, ban, "t1", now)).toEqual({ kind: "ban", team: "t1", reason: "cheated" });
+    expect(undoAction(lifted, susp("2026-12-03T18:00:00Z"), "t1", now)).toEqual({ kind: "suspend", team: "t1", reason: "r", until: "2026-12-03T18:00:00Z" });
+    expect(undoAction(lifted, susp(null), "t1", now)).toEqual({ kind: "suspend", team: "t1", reason: "r", until: undefined });
+  });
+
+  it("does not restore a suspension that would have ended", () => {
+    expect(undoAction(lifted, susp("2026-12-03T13:59:00Z"), "t1", now)).toBeNull();
+    expect(undoAction(applied, susp("2026-12-03T13:59:00Z"), "t1", now)).toEqual({ kind: "lift", team: "t1", reason: "undo" });
+  });
+
+  it("has nothing to undo after a lift that lifted nothing", () => {
+    expect(undoAction({ kind: "lift", lifted: false }, null, "t1", now)).toBeNull();
   });
 });
