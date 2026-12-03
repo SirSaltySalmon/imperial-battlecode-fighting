@@ -1,0 +1,35 @@
+{
+ "GET /v1/admin/sanctions": {
+  "body": {
+   "sanctions": [
+    {
+     "team_id": "tlong00000001",
+     "name": "The Extremely Long Team Name Of Forty Ch",
+     "kind": "suspended",
+     "reason": "shared a team token in the public channel; rotate it and ask an organiser",
+     "until": "2026-12-03T18:00:00Z",
+     "since": "2026-12-03T14:00:00Z",
+     "active": true
+    },
+    {
+     "team_id": "tc0ffee000001",
+     "name": "overclock",
+     "kind": "banned",
+     "reason": "uploaded another team's module",
+     "until": null,
+     "since": "2026-12-03T13:10:00Z",
+     "active": true
+    },
+    {
+     "team_id": "tdecaf0000001",
+     "name": "latency",
+     "kind": "suspended",
+     "reason": "upload burst during the final hour",
+     "until": "2026-12-03T12:00:00Z",
+     "since": "2026-12-03T11:00:00Z",
+     "active": false
+    }
+   ]
+  }
+ }
+}
