@@ -264,7 +264,10 @@ mod tests {
     #[test]
     fn run_points_at_the_viewer() {
         let replay = Path::new("out/a/replay.ibcr");
-        assert_eq!(next_step(Path::new(DEFAULT_OUT_DIR), replay), "next: ibc view");
+        assert_eq!(
+            next_step(Path::new(DEFAULT_OUT_DIR), replay),
+            "next: ibc view"
+        );
         assert_eq!(
             next_step(Path::new("out/a"), replay),
             "next: ibc view out/a/replay.ibcr"

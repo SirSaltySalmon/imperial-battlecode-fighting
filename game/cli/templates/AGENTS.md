@@ -11,8 +11,8 @@ workspace root.
    [sdk/docs/duel.toml](../../../rules/duel.toml), and `ibc rules` prints them as a table.
 2. [sdk/rust/README.md](../../../sdk/rust/README.md) (or [sdk/cpp/README.md](../../../sdk/cpp/README.md),
    [sdk/python/README.md](../../../sdk/python/README.md)): the API a bot uses.
-3. `bots/rust-starter/src/lib.rs` (or `bots/cpp-starter/src/main.cpp`, `bots/py-starter/src/main.py`): a
-   working bot to start from. The Rust one's header comment lists ideas worth trying.
+3. `bots/rust-starter/src/main.rs` (or `bots/cpp-starter/src/main.cpp`, `bots/py-starter/src/main.py`): a
+   working bot to start from. The three are the same bot, and each uses every call of its SDK once.
 4. [sdk/docs/ABI.md](../../../docs/ABI.md) when you need the exact records, outcome flags or fuel prices.
 
 Do not edit `sdk/`: `ibc init` overwrites it. The docs and the rules file there are reference copies; editing

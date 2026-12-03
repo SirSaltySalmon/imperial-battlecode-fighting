@@ -4,9 +4,9 @@
 #
 # The same bot is written in Rust, C++ and Python, line for line (rust-starter, cpp-starter, py-starter).
 #
-#   ibc build bots/py-starter                       # compile it
-#   ibc run bots/py-starter bots/random --seed 1    # play one match and print the result and the logs
-#   ibc view                                        # watch the match in the browser
+#   ibc build bots/py-starter                           # compile it
+#   ibc run bots/py-starter bots/py-starter --seed 1    # play one match and print the result and the logs
+#   ibc view                                            # watch the match in the browser
 #
 # The rules: RULES.md. The SDK: the README in sdk/python.
 import ibc

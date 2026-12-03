@@ -130,40 +130,34 @@ pub fn maps() -> impl Iterator<Item = (&'static str, &'static str)> {
     std::iter::empty()
 }
 
-/// The starter bot of each language, as (source file in the repo, path under `bots/NAME/`): what `ibc init`
-/// writes as `bots/<lang>-starter` and `ibc new NAME --lang L` as `bots/NAME`. `{{name}}` (the bot's
-/// name), `{{crate}}` (its Rust crate name) and `{{type}}` in a source are filled in; a Rust bot's
-/// `Cargo.toml` also gets the bot's name as its package name, and a `Cargo.lock` is made for it.
-const STARTERS: &[(Lang, &[(&str, &str)])] = &[
+/// The starter bot of each language: the reference bot of that name under `bots/`, and its files as (source
+/// file in the repo, path under `bots/NAME/`). The three are one bot written three times. `ibc init` writes
+/// each under its own name and `ibc new NAME --lang L` as `bots/NAME`: there the bot's directory is named
+/// anew wherever a file names it (`bots/rust-starter` in a comment), a Rust bot's `Cargo.toml` gets the
+/// bot's name as its package name, and a `Cargo.lock` is made for it.
+const STARTERS: &[(Lang, &str, &[(&str, &str)])] = &[
     (
         Lang::Rust,
+        "rust-starter",
         &[
-            ("game/cli/templates/rust/Cargo.toml", "Cargo.toml"),
-            ("game/cli/templates/rust/starter.rs", "src/lib.rs"),
-            ("game/cli/templates/rust/main.rs", "src/main.rs"),
+            ("bots/rust-starter/Cargo.toml", "Cargo.toml"),
+            ("bots/rust-starter/src/main.rs", "src/main.rs"),
         ],
     ),
     (
         Lang::Cpp,
+        "cpp-starter",
         &[
-            (
-                "game/cli/templates/cpp/compile_flags.txt",
-                "compile_flags.txt",
-            ),
-            ("game/cli/templates/cpp/starter.cpp", "src/main.cpp"),
+            ("bots/cpp-starter/compile_flags.txt", "compile_flags.txt"),
+            ("bots/cpp-starter/src/main.cpp", "src/main.cpp"),
         ],
     ),
     (
         Lang::Python,
-        &[("game/cli/templates/python/starter.py", "src/main.py")],
+        "py-starter",
+        &[("bots/py-starter/src/main.py", "src/main.py")],
     ),
 ];
-
-fn fill(text: &str, vars: &[(&str, &str)]) -> String {
-    vars.iter().fold(text.to_string(), |t, (k, v)| {
-        t.replace(&format!("{{{{{k}}}}}"), v)
-    })
-}
 
 /// `manifest` with its `[package] name` set to `name`.
 fn renamed(manifest: &str, name: &str) -> String {
@@ -244,19 +238,14 @@ fn lockfile(bot_manifest: &str) -> String {
 /// The files of a new bot called `name` in `lang`, as (path relative to the bot directory, content),
 /// sorted: the language's starter (`STARTERS`).
 pub fn bot_files(name: &str, lang: Lang) -> Vec<(String, String)> {
-    let vars = [
-        ("name", name),
-        ("crate", &name.replace('-', "_")),
-        ("type", "Player"),
-    ];
-    let (_, sources) = STARTERS
+    let (_, starter, sources) = STARTERS
         .iter()
-        .find(|(l, _)| *l == lang)
+        .find(|(l, _, _)| *l == lang)
         .expect("every language has a starter");
     let mut out: Vec<(String, String)> = sources
         .iter()
         .map(|(src, dest)| {
-            let text = fill(file(src), &vars);
+            let text = file(src).replace(&format!("bots/{starter}"), &format!("bots/{name}"));
             let text = match *dest == "Cargo.toml" {
                 true => renamed(&text, name),
                 false => text,
@@ -353,14 +342,19 @@ mod tests {
 
     #[test]
     fn every_starter_renders_completely() {
-        for &(lang, sources) in STARTERS {
+        for &(lang, starter, sources) in STARTERS {
             let files = bot_files("my-bot", lang);
             assert!(files.len() >= sources.len());
             for (path, content) in &files {
                 assert!(
-                    !content.contains("{{"),
-                    "{lang:?} {path} has an unfilled placeholder"
+                    !content.contains(&format!("bots/{starter}")),
+                    "{lang:?} {path} still names the starter's directory"
                 );
+            }
+            let own = bot_files(starter, lang);
+            for (src, dest) in sources {
+                let written = &own.iter().find(|(p, _)| p == dest).unwrap().1;
+                assert_eq!(written, file(src), "{starter} is written as it is in bots/");
             }
             let names: Vec<_> = files.iter().map(|(p, _)| p.as_str()).collect();
             match lang {
