@@ -1,9 +1,8 @@
-// Stub: the unit that owns this folder replaces it. The paths are fixed (see web/README.md).
+// Tournaments as the public sees them. The paths are fixed (see web/README.md).
 
 import type { RouteObject } from "react-router";
-import { Stub } from "@/app/fallbacks";
 
 export const routes: RouteObject[] = [
-  { path: "tournaments", element: <Stub title="Tournaments" /> },
-  { path: "tournaments/:id", element: <Stub title="Tournament" /> },
+  { path: "tournaments", lazy: () => import("./List") },
+  { path: "tournaments/:id", lazy: () => import("./Detail") },
 ];
