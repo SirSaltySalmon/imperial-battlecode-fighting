@@ -23,9 +23,12 @@ toml = { workspace = true }
 # The coordinator client (`ibc admin`, the remote commands, `ibc update` and the daily version check);
 # same client as ibc-worker.
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
-# `ibc build` adds a Python bot's files to the prebuilt runtime (build/python.rs); the runner's versions.
+# `ibc build` loads a Python bot into the prebuilt runtime and snapshots it (build/python.rs): Wizer, the
+# pre-initialiser, run on the runner's wasmtime (same pin, no features of its own).
 wasmparser = "0.263"
 wasm-encoder = "0.263"
+wasmtime = { version = "=51.0.0", default-features = false, features = ["cranelift", "runtime", "std"] }
+wasmtime-wizer = { version = "=51.0.0", default-features = false }
 
 [dev-dependencies]
 wat = "1"

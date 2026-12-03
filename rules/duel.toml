@@ -80,9 +80,8 @@ fuel_milli = 1000
 memory_milli = 1000
 
 # Python bots run on an interpreter (pocketpy) compiled to wasm: the same turn costs it about 77 times what
-# it costs a Rust bot, which x25 leaves room for. The interpreter's start-up takes 8 to 9 million fuel, more
-# than one turn's budget: a Python bot is out of fuel, and its robot idles, for about its first 17 turns.
-# Its objects are bigger: x2 memory (start-up uses 3 MiB).
+# it costs a Rust bot, which x25 leaves room for. The interpreter starts at build time (`ibc build`
+# snapshots it), so start-up costs no match fuel. Its objects are bigger: x2 memory (start-up uses 3 MiB).
 [[language]]
 name = "python"
 fuel_milli = 25000

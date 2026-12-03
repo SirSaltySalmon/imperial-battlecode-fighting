@@ -118,7 +118,7 @@ struct HostEnv {
     linkers: Mutex<HashMap<TypeId, &'static (dyn Any + Send + Sync)>>,
     /// Compiled modules by game, wasm sha256 and stack limit, shared by every match in this process. Keyed
     /// by game because each game's imports decide whether a module is usable (`check_module`).
-    modules: Mutex<HashMap<(TypeId, String, u32), Module>>,
+    modules: Mutex<HashMap<(TypeId, String, u32), Compiled>>,
 }
 
 const MODULE_CACHE_ENTRIES: usize = 64;
@@ -153,6 +153,11 @@ fn host() -> Result<&'static HostEnv> {
             c.wasm_exceptions(true);
             c.wasm_gc(false);
             c.collector(Collector::Null);
+            // Data segments are copied in by Wasmtime's compiled startup code at 1 fuel per byte. With
+            // copy-on-write images that code is skipped on Linux (memfd) and runs on macOS and Windows, so
+            // instantiation would cost a different amount of fuel per OS. Without them every OS copies segment
+            // by segment and pays the same; `UnitVm::new` gives instantiation exactly that much more fuel.
+            c.memory_init_cow(false);
             let engine = Engine::new(&c)?;
             Ok(HostEnv { engine, linkers: Mutex::new(HashMap::new()), modules: Mutex::new(HashMap::new()) })
         };
@@ -210,16 +215,40 @@ fn check_module<G: Game>(module: &Module) -> std::result::Result<(), String> {
 
 /// Validate a bot module, limit its stack to `stack_limit` units (`stack`), compile it and check its imports
 /// and exports.
-fn compile<G: Game>(env: &HostEnv, wasm: &[u8], stack_limit: u32) -> Result<Module> {
+/// A bot module ready to instantiate.
+#[derive(Clone)]
+struct Compiled {
+    module: Module,
+    /// Bytes in its active data segments: what copying them in at instantiation costs in fuel.
+    data_bytes: u64,
+}
+
+fn compile<G: Game>(env: &HostEnv, wasm: &[u8], stack_limit: u32) -> Result<Compiled> {
     wt(Module::validate(&env.engine, wasm)).context("invalid wasm")?;
     let limited = stack::instrument(wasm, stack_limit).map_err(|e| anyhow!("cannot limit its stack: {e}"))?;
     let module = wt(Module::new(&env.engine, &limited)).context("invalid wasm after limiting its stack")?;
     check_module::<G>(&module).map_err(|e| anyhow!(e))?;
-    Ok(module)
+    Ok(Compiled { module, data_bytes: active_data_bytes(&limited)? })
+}
+
+/// Total length of a (valid) module's active data segments.
+fn active_data_bytes(wasm: &[u8]) -> Result<u64> {
+    let mut total = 0u64;
+    for payload in wasmparser::Parser::new(0).parse_all(wasm) {
+        if let wasmparser::Payload::DataSection(reader) = payload? {
+            for data in reader {
+                let data = data?;
+                if let wasmparser::DataKind::Active { .. } = data.kind {
+                    total += data.data.len() as u64;
+                }
+            }
+        }
+    }
+    Ok(total)
 }
 
 /// Compile (or fetch from the process-wide cache) and validate a bot module. Returns it with its sha256.
-fn load_module<G: Game>(env: &HostEnv, bot: &BotSpec, stack_limit: u32) -> Result<(Module, String)> {
+fn load_module<G: Game>(env: &HostEnv, bot: &BotSpec, stack_limit: u32) -> Result<(Compiled, String)> {
     let sha = sha256_hex(&bot.wasm);
     let key = (TypeId::of::<G>(), sha.clone(), stack_limit);
     if let Some(m) = env.modules.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
@@ -295,7 +324,7 @@ fn load_team_modules<G: Game>(
     teams: &[i32],
     driven: &[bool],
     stack_limit: u32,
-) -> Result<([Option<Module>; 2], [String; 2])> {
+) -> Result<([Option<Compiled>; 2], [String; 2])> {
     let mut modules = [None, None];
     let mut shas = [String::new(), String::new()];
     for t in 0..2 {
@@ -427,7 +456,8 @@ pub fn run_driven<G: Game>(cfg: MatchConfig<G>, driver: &mut dyn Driver<G>) -> R
         match UnitVm::new(
             &env.engine,
             linker,
-            module,
+            &module.module,
+            module.data_bytes,
             game.clone(),
             unit,
             cfg.seed,

@@ -112,6 +112,32 @@ fn a_unit_gets_one_table_of_at_most_65536_elements() {
 }
 
 #[test]
+fn static_data_of_any_size_instantiates_and_costs_no_turn_fuel() {
+    // 2 MiB of active data, twice the fixed start allowance: copying it in costs 1 fuel per byte on every OS
+    // (no copy-on-write images), and instantiation is given that much on top, outside every turn budget.
+    let segment = "x".repeat(1 << 20);
+    let data = idle(&format!(
+        r#"(memory (export "memory") 40)
+  (data (i32.const 0) "{segment}")
+  (data (i32.const 1048576) "{segment}")"#
+    ));
+    let out = run(
+        TestRules::builtin(),
+        bot("data", &data),
+        bot("idle", &idle(r#"(memory (export "memory") 1)"#)),
+        4,
+    );
+    assert!(out.summary.faults.is_empty(), "{:?}", out.summary.faults);
+    for u in &out.units {
+        assert!(
+            u.max_turn < 1_000,
+            "start-up is not paid from a turn: {}",
+            u.max_turn
+        );
+    }
+}
+
+#[test]
 fn a_huge_memory_copy_finishes_and_is_paid_for_in_later_turns() {
     const LEN: i32 = 3 << 20;
     // Copies 3 MiB in one instruction (1 fuel per byte: three burst-tick budgets), checks the copy, then

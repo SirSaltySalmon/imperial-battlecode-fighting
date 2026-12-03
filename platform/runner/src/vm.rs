@@ -33,8 +33,9 @@ use wasmtime::{
 
 /// Fuel put into every store once, after instantiation. Never runs out in practice (9e18).
 pub(crate) const INITIAL_FUEL: u64 = u64::MAX / 2;
-/// Fuel available to instantiation (data segment initialisation, wasm start function).
-const INSTANTIATE_FUEL: u64 = 1_000_000;
+/// Fuel available to a wasm start function at instantiation, on top of what copying the data segments in
+/// costs (1 per byte, which `UnitVm::new` adds, so a module's static data never makes it fail).
+const START_FUEL: u64 = 1_000_000;
 /// Most elements of a unit's one table (the function table of indirect calls; toolchains emit a few dozen).
 const MAX_TABLE_ELEMENTS: usize = 1 << 16;
 /// Most parameters of a game's host call (`add_call`).
@@ -321,6 +322,7 @@ impl<G: Game> UnitVm<G> {
         engine: &Engine,
         linker: &Linker<UnitData<G>>,
         module: &Module,
+        data_bytes: u64,
         game: Shared<G>,
         unit: u32,
         seed: u64,
@@ -354,10 +356,11 @@ impl<G: Game> UnitVm<G> {
         };
         let mut store = Box::new(Store::new(engine, data));
         store.limiter(|d| &mut d.limits);
-        // Instantiation gets a small fixed allowance: Wasmtime refuses to instantiate a module with active
-        // data segments on an empty tank, and a wasm start function (rare) may run this much before it traps.
-        // The real odometer is set right after, so nothing here leaks into a turn budget.
-        store.set_fuel(INSTANTIATE_FUEL).map_err(|e| e.to_string())?;
+        // Instantiation pays for copying the data segments in (1 fuel per byte, the same on every OS because
+        // copy-on-write images are off) and gets a small fixed allowance for a wasm start function (rare),
+        // which may run this much before it traps. The real odometer is set right after, so nothing here
+        // leaks into a turn budget: a module's static data, however large, costs no match fuel.
+        store.set_fuel(START_FUEL + data_bytes).map_err(|e| e.to_string())?;
         let instance = {
             let mut fut = Box::pin(linker.instantiate_async(&mut *store, module));
             match fut.as_mut().poll(&mut Context::from_waker(Waker::noop())) {

@@ -22,8 +22,8 @@ const ENV_WASI_SDK: &str = "IBC_WASI_SDK";
 
 /// The committed module, relative to the repository root.
 pub const OUTPUT: &str = "sdk/python/prebuilt/runtime.wasm";
-/// Room for a bot's files (`ibc_py_bundle` in main.c). 256 KiB is about 8,000 lines of Python, which would
-/// take longer than a whole match to compile at start-up (docs: about 15,000 fuel a line).
+/// Room for a bot's files (`ibc_py_bundle` in main.c). 256 KiB is about 8,000 lines of Python; `ibc build`
+/// compiles them into the snapshot, so their size costs build time and memory, not match fuel.
 const BUNDLE_BYTES: u32 = 256 * 1024;
 /// Stack of a bot instance, the same as Rust and C++ bots get.
 const STACK_BYTES: u32 = 1 << 20;
@@ -158,18 +158,15 @@ fn build(sdk: &Path) -> Result<Vec<u8>> {
         let name = src.rsplit('/').next().unwrap_or(src);
         util::write(&work.join(name), text.replace("\r\n", "\n").as_bytes())?;
     }
-    let flags = c_flags(sdk);
-    for (src, obj) in [("main.c", "main.o"), ("pocketpy.c", "pocketpy.o")] {
-        let mut args = flags.clone();
-        args.extend(["-c", src, "-o", obj].map(String::from));
-        clang(sdk, &work, &args)?;
-    }
-    let mut args = flags;
+    // One translation unit: main.c includes pocketpy.c, whose internals its import hook uses.
+    let mut args = c_flags(sdk);
     args.extend(
         [
-            "main.o",
-            "pocketpy.o",
+            "main.c",
             "-lwasi-emulated-process-clocks",
+            // A reactor: `_initialize` (the C constructors) and `ibc_py_init` run when `ibc build` takes
+            // the snapshot, and main.c exports its own `_start`, which the runner calls.
+            "-mexec-model=reactor",
             // The bot's files go in here, and `ibc build` finds it by these exports.
             "-Wl,--export=ibc_py_bundle",
             "-Wl,--export=ibc_py_bundle_capacity",
