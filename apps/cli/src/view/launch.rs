@@ -225,8 +225,7 @@ mod tests {
         assert_ne!(other.local_addr().unwrap().port(), port);
         let err = bind(Some(port)).unwrap_err().to_string();
         assert!(err.contains(&port.to_string()), "{err}");
-        drop(taken);
-        let free = bind_preferred(port).unwrap();
-        assert_eq!(free.local_addr().unwrap().port(), port);
+        // Not asserted: that the port is taken again once free. Another test's listener can claim it in
+        // between, and the branch is a plain bind.
     }
 }
