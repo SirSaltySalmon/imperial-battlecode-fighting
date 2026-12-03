@@ -31,6 +31,47 @@ A replay is opened from `?replay=<url>` (absolute, or relative to the page), by 
 with the *Open replay* button, or from the folder menu when `ibc view --replays DIR` serves
 `replays/index.json`.
 
+## Live mode
+
+`?replay=<url>&live=1` opens a replay for a streamed final: nothing on the page tells how the match ends
+before playback gets there. The page that frames the viewer chooses the replay and reveals the result when
+the viewer says the match has ended. Live mode only hides what the engine produced; it decides nothing.
+
+- Playback keeps a **frontier**, the furthest time watched. The playhead moves freely between the start and
+  the frontier (scrubber, Left, Home, Shift+Left/Right, End, clicking a turn) and never past it. Only playing
+  forward moves the frontier on, and *Turn >* (Right) may move it on by one turn. `>|` and End go to the
+  frontier. Once the match has been watched to its end, seeking is free.
+- Only turns fully watched (`settledTurns`: turns whose outcome is on screen) have a turn-log row and a marker
+  on the scrubber. The scrubber spans the ruleset's `max_turns`, so its length does not tell when the match
+  ends; the part not watched yet is hatched. The position reads "Turn 12", never "12 / 37".
+- The Match panel names the bots and the replay only; the result and the statistics appear once the
+  frontier reaches the last turn's outcome (`ended`).
+- The source URL, the replay folder menu, the *Open replay* button and dropping a file are not there.
+  Autoplay is as outside live mode.
+
+When framed (`window.parent !== window`), a live viewer posts messages to its parent with
+`window.parent.postMessage(msg, location.origin)`, so the framing page must be on the same origin:
+
+```ts
+{ source: "ibc-viewer", type: "ready" | "ended" | "error", replay: string | null, message?: string }
+```
+
+| `type` | When |
+|---|---|
+| `ready` | The replay is loaded and simulated, and can be played. |
+| `ended` | Once, when the frontier first reaches the last turn's outcome. Seeking back afterwards does not send it again. |
+| `error` | The replay could not be fetched, read or simulated, or no `?replay=` was given; `message` says why. |
+
+`replay` is the value of the `?replay=` parameter as given (decoded), or null. Outside live mode nothing is
+posted. The viewer calls nothing but the replay URL it was given.
+
+## Theme
+
+The panels take the website's tokens (`docs/DESIGN.md`): its colour roles, IBM Plex Sans and Mono (from
+Fontsource, as on the site), its radii, hairlines and motion, Ember for robot 0 and Tide for robot 1. The page
+follows the system's light or dark setting; `?theme=light` or `?theme=dark` overrides it, so a framing page
+can pass its own. The stage keeps its placeholder look until it gets real art.
+
 ## Structure
 
 The layers depend only downward: `app` uses everything, `stage` and `panels` use `timeline` and `data`,
@@ -51,8 +92,9 @@ The layers depend only downward: `app` uses everything, `stage` and `panels` use
 | `src/timeline/pose.ts` | What each robot shows at a time: tile, picked action, phase, reactions, bars |
 | `src/stage/` | The arena: `Stage`, the one `Robot` component, `Hud` (bars), `motion.ts` (animation), `avatars.ts`, `drawings.tsx` |
 | `src/panels/` | Controls and scrubber, match stats, turn log, bot logs and fuel |
-| `src/app/` | Loading, playback (`usePlayback`), keyboard, layout |
+| `src/app/` | Loading, playback (`usePlayback`), keyboard, layout; `live.ts` reads the URL options and shapes the live messages |
 | `test/` | Vitest tests of the data and timeline layers, against hand-built turns and recorded replays |
+| `e2e/live.shots.mjs` | Browser check of live mode and both themes (Playwright from `tools/shots`) |
 
 The viewer never decides an outcome. Everything it shows comes from the engine's frames: the actions, the
 outcome flags, damage, and tiles before and after. If something cannot be shown from those, the field

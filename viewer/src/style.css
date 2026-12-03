@@ -1,6 +1,107 @@
 /* Page layout and shared bits. Stage and panel styles are next to their components. */
 
+/* The website's tokens (docs/DESIGN.md, web/src/styles/app.css): colour roles in OKLCH, light then dark,
+   following the system setting unless `?theme=` sets `data-theme`. The older names the stage reads (--bg,
+   --panel, --text, ...) are aliases of these roles. */
 :root {
+  --sunken: oklch(0.955 0.005 255);
+  --canvas: oklch(0.975 0.004 255);
+  --surface: oklch(0.995 0.002 255);
+  --raised: oklch(1 0 0);
+  --wash: oklch(0.94 0.006 255);
+  --line: oklch(0.905 0.006 255);
+  --line-strong: oklch(0.62 0.012 255);
+  --ink: oklch(0.21 0.014 255);
+  --ink-2: oklch(0.38 0.014 255);
+  --ink-3: oklch(0.5 0.014 255);
+  --ink-4: oklch(0.66 0.012 255);
+  --accent: oklch(0.5 0.19 262);
+  --accent-text: oklch(0.46 0.19 262);
+  --accent-soft: oklch(0.94 0.03 262);
+  --ember: oklch(0.52 0.16 45);
+  --tide: oklch(0.47 0.09 205);
+  --ok: oklch(0.46 0.12 152);
+  --warn: oklch(0.48 0.1 75);
+  --bad: oklch(0.5 0.19 27);
+  --reboot: oklch(0.48 0.17 305);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --fast: 120ms;
+  --base: 180ms;
+  --slow: 260ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --sans: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --bg: var(--canvas);
+  --panel: var(--surface);
+  --text: var(--ink);
+  --muted: var(--ink-3);
+  --good: var(--ok);
+  --info: var(--accent-text);
+
+  color-scheme: light;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sunken: oklch(0.15 0.008 255);
+    --canvas: oklch(0.175 0.008 255);
+    --surface: oklch(0.205 0.009 255);
+    --raised: oklch(0.24 0.01 255);
+    --wash: oklch(0.255 0.011 255);
+    --line: oklch(0.285 0.01 255);
+    --line-strong: oklch(0.53 0.014 255);
+    --ink: oklch(0.94 0.005 255);
+    --ink-2: oklch(0.79 0.01 255);
+    --ink-3: oklch(0.67 0.012 255);
+    --ink-4: oklch(0.53 0.012 255);
+    --accent: oklch(0.5 0.18 262);
+    --accent-text: oklch(0.76 0.12 262);
+    --accent-soft: oklch(0.29 0.06 262);
+    --ember: oklch(0.76 0.14 55);
+    --tide: oklch(0.78 0.1 200);
+    --ok: oklch(0.78 0.14 152);
+    --warn: oklch(0.82 0.12 85);
+    --bad: oklch(0.74 0.15 25);
+    --reboot: oklch(0.75 0.13 305);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --sunken: oklch(0.15 0.008 255);
+  --canvas: oklch(0.175 0.008 255);
+  --surface: oklch(0.205 0.009 255);
+  --raised: oklch(0.24 0.01 255);
+  --wash: oklch(0.255 0.011 255);
+  --line: oklch(0.285 0.01 255);
+  --line-strong: oklch(0.53 0.014 255);
+  --ink: oklch(0.94 0.005 255);
+  --ink-2: oklch(0.79 0.01 255);
+  --ink-3: oklch(0.67 0.012 255);
+  --ink-4: oklch(0.53 0.012 255);
+  --accent: oklch(0.5 0.18 262);
+  --accent-text: oklch(0.76 0.12 262);
+  --accent-soft: oklch(0.29 0.06 262);
+  --ember: oklch(0.76 0.14 55);
+  --tide: oklch(0.78 0.1 200);
+  --ok: oklch(0.78 0.14 152);
+  --warn: oklch(0.82 0.12 85);
+  --bad: oklch(0.74 0.15 25);
+  --reboot: oklch(0.75 0.13 305);
+  color-scheme: dark;
+}
+
+/* The stage keeps its placeholder look, in its own light colours, in either theme, until it gets real art. */
+.stage {
   --bg: #f4f4f5;
   --panel: #ffffff;
   --line: #d4d4d8;
@@ -11,10 +112,16 @@
   --warn: #b45309;
   --info: #1d4ed8;
   --reboot: #7e22ce;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 14px;
+  color-scheme: light;
   color: var(--text);
-  background: var(--bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fast: 0ms;
+    --base: 0ms;
+    --slow: 0ms;
+  }
 }
 
 * {
@@ -28,28 +135,51 @@ body {
 
 code,
 pre {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 button,
 select {
   font: inherit;
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel);
-  color: var(--text);
+  font-weight: 500;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
+  transition:
+    background-color var(--fast) var(--ease-out),
+    transform var(--fast) var(--ease-out);
 }
 
-button:hover {
-  border-color: var(--muted);
+select {
+  padding: 0 8px;
+}
+
+button:hover,
+select:hover {
+  background: var(--wash);
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
 }
 
 button.link {
+  height: auto;
   border: none;
   padding: 2px 0;
-  color: var(--info);
+  color: var(--accent-text);
   text-decoration: underline;
   background: none;
 }
@@ -62,18 +192,44 @@ button.link {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 48px;
   padding: 8px 16px;
-  background: var(--panel);
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
 
 .top .brand {
-  font-weight: 700;
+  font-weight: 600;
+  color: var(--ink-3);
 }
 
 .top .title {
   font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top .source {
+  font-family: var(--mono);
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A square tag: "Live". Status colour with its word, never colour alone. */
+.live-tag {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  padding: 2px 6px;
+  border: 1px solid var(--ok);
+  border-radius: var(--radius-sm);
+  color: var(--ok);
 }
 
 .top .spacer {
@@ -86,10 +242,10 @@ button.link {
 
 .notice {
   margin: 12px 16px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--panel);
+  border-radius: var(--radius-md);
+  background: var(--surface);
 }
 
 .notice.error {
@@ -115,8 +271,8 @@ button.link {
   display: grid;
   place-items: center;
   font-size: 24px;
-  background: rgba(29, 78, 216, 0.15);
-  border: 4px dashed var(--info);
+  background: color-mix(in oklch, var(--accent-soft) 70%, transparent);
+  border: 2px dashed var(--accent-text);
   pointer-events: none;
 }
 
@@ -142,13 +298,48 @@ button.link {
 }
 
 .panel {
-  background: var(--panel);
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
 }
 
 .panel h2 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+/* A side of the match: a square mark in its colour (Ember for robot 0, Tide for robot 1) beside the name. */
+.side-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.side-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--ember);
+}
+
+.side-mark.side-1 {
+  background: var(--tide);
+}
+
+/* Hatching: something is here that you cannot see yet (docs/DESIGN.md). */
+.sealed {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  background-image: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 7px);
 }
