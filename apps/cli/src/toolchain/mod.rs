@@ -1,67 +1,27 @@
-//! Toolchains `ibc build` needs beyond cargo. Today that is wasi-sdk (clang for `wasm32-wasip1`) for C++
-//! and Python bots.
-//!
-//! Lookup order: the `IBC_WASI_SDK` environment variable (a wasi-sdk root), else the copy that
-//! `ibc toolchain install` unpacks into the per-user cache directory.
+//! The compilers `ibc build` needs, found or installed on first use so a participant never sets one up by
+//! hand: Rust (cargo with the `wasm32-wasip1` target, `rust.rs`) for Rust bots, and wasi-sdk (clang for
+//! `wasm32-wasip1`, `wasi_sdk.rs`) for C++ bots. `ibc toolchain install` does the same ahead of time.
 
-mod install;
+mod download;
+mod rust;
+mod wasi_sdk;
 
-pub use install::install;
+pub use rust::Cargo;
+pub use wasi_sdk::{locate, WasiSdk};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, Result};
 use std::path::{Path, PathBuf};
-use std::process::Command;
-
-/// The wasi-sdk release every C++ bot is built with. Part of what makes a build reproducible.
-pub const WASI_SDK_MAJOR: &str = "33";
-pub const WASI_SDK_VERSION: &str = "33.0";
-/// Overrides the lookup with an existing wasi-sdk root.
-pub const ENV_WASI_SDK: &str = "IBC_WASI_SDK";
 
 const EXE: &str = std::env::consts::EXE_SUFFIX;
 
-/// An unpacked wasi-sdk.
-#[derive(Clone, Debug)]
-pub struct WasiSdk {
-    pub root: PathBuf,
-}
-
-impl WasiSdk {
-    /// `root` if it looks like a wasi-sdk (has clang++ and the sysroot), else an error saying what is missing.
-    pub fn at(root: &Path) -> Result<WasiSdk> {
-        let sdk = WasiSdk {
-            root: root.to_path_buf(),
-        };
-        for needed in [sdk.clangxx(), sdk.sysroot()] {
-            if !needed.exists() {
-                bail!(
-                    "{} is not a wasi-sdk: {} is missing",
-                    root.display(),
-                    needed.display()
-                );
-            }
-        }
-        Ok(sdk)
-    }
-
-    pub fn clangxx(&self) -> PathBuf {
-        self.root.join("bin").join(format!("clang++{EXE}"))
-    }
-
-    /// The C compiler, for the Python runtime (`build::python`).
-    pub fn clang(&self) -> PathBuf {
-        self.root.join("bin").join(format!("clang{EXE}"))
-    }
-
-    pub fn sysroot(&self) -> PathBuf {
-        self.root.join("share").join("wasi-sysroot")
-    }
-
-    /// First line of the SDK's `VERSION` file, e.g. `33.0`.
-    pub fn version(&self) -> Option<String> {
-        let text = std::fs::read_to_string(self.root.join("VERSION")).ok()?;
-        text.lines().next().map(|l| l.trim().to_string())
-    }
+/// A toolchain `ibc toolchain install` can install.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum Tool {
+    /// cargo with the wasm32-wasip1 target, for Rust bots (installed with rustup when missing)
+    Rust,
+    /// wasi-sdk, for C++ bots
+    #[value(alias = "wasi-sdk")]
+    Cpp,
 }
 
 /// The per-user cache directory of `ibc` (not created here).
@@ -80,73 +40,79 @@ pub fn cache_dir() -> Result<PathBuf> {
     };
     match base {
         Some(b) => Ok(b.join("ibc")),
-        None => bail!("cannot find a per-user cache directory (set {ENV_WASI_SDK} to a wasi-sdk root instead)"),
+        None => bail!(
+            "cannot find a per-user cache directory: set {}",
+            if cfg!(windows) {
+                "LOCALAPPDATA"
+            } else {
+                "HOME"
+            }
+        ),
     }
 }
 
-/// Where `ibc toolchain install` puts wasi-sdk.
-pub fn installed_path() -> Result<PathBuf> {
-    Ok(cache_dir()?.join(format!("wasi-sdk-{WASI_SDK_MAJOR}")))
+/// The wasi-sdk to build C++ bots with, downloaded into the cache first if it is not there.
+pub fn wasi_sdk() -> Result<WasiSdk> {
+    wasi_sdk::ensure()
 }
 
-/// Find wasi-sdk, or explain how to get it.
-pub fn locate() -> Result<WasiSdk> {
-    if let Some(root) = std::env::var_os(ENV_WASI_SDK).filter(|v| !v.is_empty()) {
-        return WasiSdk::at(Path::new(&root)).with_context(|| format!("{ENV_WASI_SDK} is set"));
-    }
-    let path = installed_path()?;
-    if !path.exists() {
-        bail!(
-            "wasi-sdk {WASI_SDK_VERSION} is not installed (looked in {}). Run `ibc toolchain install`, or set {ENV_WASI_SDK} to a wasi-sdk root",
-            path.display()
-        );
-    }
-    WasiSdk::at(&path)
+/// The cargo to build the Rust bot in `dir` with, after installing Rust or its wasm target if needed.
+pub fn cargo(dir: &Path) -> Result<Cargo> {
+    rust::ensure(dir)
 }
 
-/// `ibc toolchain status`: what is pinned, where it is looked up, and whether it works.
-pub fn status() -> Result<()> {
-    println!("wasi-sdk pinned {WASI_SDK_VERSION}");
-    match std::env::var_os(ENV_WASI_SDK).filter(|v| !v.is_empty()) {
-        Some(v) => println!("{ENV_WASI_SDK} {}", Path::new(&v).display()),
-        None => println!("{ENV_WASI_SDK} (not set)"),
-    }
-    match installed_path() {
-        Ok(p) => println!("cache {}", p.display()),
-        Err(e) => println!("cache unavailable: {e}"),
-    }
-    let sdk = match locate() {
-        Ok(sdk) => sdk,
-        Err(e) => {
-            println!("status missing: {e:#}");
-            std::process::exit(1);
-        }
+/// `ibc toolchain install [rust] [cpp]`: no name means both. `force` reinstalls wasi-sdk (Rust belongs to
+/// rustup: `rustup update` and `rustup self uninstall` manage it); `archive` installs wasi-sdk from a
+/// release archive already on disk.
+pub fn install(tools: &[Tool], force: bool, archive: Option<&Path>) -> Result<()> {
+    let tools = match (tools, archive) {
+        ([], Some(_)) => vec![Tool::Cpp],
+        ([], None) => vec![Tool::Rust, Tool::Cpp],
+        (t, _) => t.to_vec(),
     };
-    println!("root {}", sdk.root.display());
-    let version = sdk.version().unwrap_or_else(|| "unknown".into());
-    println!("version {version}");
-    if !version.starts_with(WASI_SDK_VERSION) {
-        println!("warning: builds are only reproducible with wasi-sdk {WASI_SDK_VERSION}");
+    if archive.is_some() && tools != [Tool::Cpp] {
+        bail!("--archive is a wasi-sdk release archive: use it with `ibc toolchain install cpp` alone");
     }
-    let out = Command::new(sdk.clangxx())
-        .arg("--version")
-        .output()
-        .with_context(|| format!("running {}", sdk.clangxx().display()))?;
-    if !out.status.success() {
-        bail!(
-            "{} --version failed ({})",
-            sdk.clangxx().display(),
-            out.status
-        );
+    if force && !tools.contains(&Tool::Cpp) {
+        bail!("--force reinstalls wasi-sdk (`cpp`); Rust belongs to rustup: `rustup update` or `rustup self uninstall`");
     }
-    println!(
-        "clang {}",
-        String::from_utf8_lossy(&out.stdout)
-            .lines()
-            .next()
-            .unwrap_or("")
-            .trim()
-    );
-    println!("status ok");
+    for tool in tools {
+        match tool {
+            Tool::Rust => rust::install()?,
+            Tool::Cpp => {
+                let fresh = wasi_sdk::install(force, archive)?;
+                let how = if fresh {
+                    "installed"
+                } else {
+                    "already installed"
+                };
+                println!(
+                    "wasi-sdk {} {how} at {}",
+                    wasi_sdk::WASI_SDK_VERSION,
+                    wasi_sdk::installed_path()?.display()
+                );
+            }
+        }
+    }
     Ok(())
+}
+
+/// `ibc toolchain status`: what each toolchain resolves to and whether it works. Exits 1 when either one
+/// is missing or broken.
+pub fn status() -> Result<()> {
+    let rust = rust::status();
+    println!();
+    let cpp = wasi_sdk::status();
+    println!();
+    if rust && cpp {
+        println!("status ok");
+        return Ok(());
+    }
+    let missing: Vec<&str> = [(rust, "rust"), (cpp, "wasi-sdk")]
+        .into_iter()
+        .filter(|(ok, _)| !ok)
+        .map(|(_, name)| name)
+        .collect();
+    println!("status missing: {}", missing.join(", "));
+    std::process::exit(1);
 }

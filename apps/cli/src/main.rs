@@ -96,7 +96,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Manage the compilers bots are built with (wasi-sdk for C++ bots)
+    /// Install or check the compilers bots are built with (Rust for Rust bots, wasi-sdk for C++ bots)
     Toolchain {
         #[command(subcommand)]
         command: ToolchainCommand,
@@ -126,16 +126,20 @@ enum Command {
 
 #[derive(Subcommand)]
 enum ToolchainCommand {
-    /// Download the pinned wasi-sdk release, verify its sha256 and unpack it into the per-user cache
+    /// Install now what `ibc build` installs on first use: Rust with rustup (when there is no cargo) and
+    /// its wasm target, and the pinned wasi-sdk
     Install {
-        /// Reinstall even if it is already there
+        /// Which: rust, cpp, or both when none is named
+        #[arg(value_enum)]
+        tools: Vec<toolchain::Tool>,
+        /// Reinstall wasi-sdk even if it is already there
         #[arg(long)]
         force: bool,
-        /// Use this already downloaded release archive instead of downloading (still verified)
+        /// Install wasi-sdk from this already downloaded release archive (still verified)
         #[arg(long)]
         archive: Option<PathBuf>,
     },
-    /// Show which wasi-sdk `ibc build` would use
+    /// Show which cargo and which wasi-sdk `ibc build` would use, and whether they work
     Status,
 }
 
@@ -314,8 +318,13 @@ fn run(cli: Cli) -> Result<()> {
         Command::Replay { command } => replay(command)?,
         Command::Version { json } => version(json),
         Command::Toolchain {
-            command: ToolchainCommand::Install { force, archive },
-        } => toolchain::install(force, archive.as_deref())?,
+            command:
+                ToolchainCommand::Install {
+                    tools,
+                    force,
+                    archive,
+                },
+        } => toolchain::install(&tools, force, archive.as_deref())?,
         Command::Toolchain {
             command: ToolchainCommand::Status,
         } => toolchain::status()?,

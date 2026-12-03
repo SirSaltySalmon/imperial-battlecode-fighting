@@ -1,7 +1,7 @@
 //! C++ bots: `src/**/*.cpp` compiled and linked by wasi-sdk's clang for `wasm32-wasip1`, in one direct
 //! clang invocation (no CMake, no Ninja). The game's SDK headers are embedded in this binary
 //! (`game::cpp_headers`) and written to `<bot_dir>/.ibc/include`, so a bot directory builds anywhere `ibc`
-//! and wasi-sdk exist.
+//! runs: the first build downloads wasi-sdk (`toolchain::wasi_sdk`).
 //!
 //! A bot may carry an `ibc.toml`:
 //!
@@ -149,7 +149,7 @@ pub fn build(dir: &Path, release: bool) -> Result<PathBuf> {
     if sources.is_empty() {
         bail!("{}: no .cpp files under src/", dir.display());
     }
-    let sdk = toolchain::locate().context("C++ bots are built with wasi-sdk")?;
+    let sdk = toolchain::wasi_sdk().context("C++ bots are built with wasi-sdk")?;
 
     let include = dir.join(".ibc").join("include");
     let out_dir = dir.join(".ibc").join("build");
