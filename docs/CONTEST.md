@@ -92,24 +92,41 @@ TEAM --reason R` for a team that abuses the platform.
    uploads after the lock change only the ladder. Announce that the live submission at the deadline is the
    one that counts, and lock at the deadline.
 2. **Create and lock the tournament** at the deadline. Without maps, give an odd number of games per
-   pairing ([api/tournaments.md](api/tournaments.md)):
+   pairing, and say how many rounds at the end to hold for the live final (`live_rounds`; 0 plays everything
+   at once) ([api/tournaments.md](api/tournaments.md)):
 
    ```sh
    curl -X POST -H "$A" -H 'Content-Type: application/json' $S/v1/admin/tournaments \
-     -d '{"name": "Final", "format": "double", "field": {"kind": "all"}, "games": 5}'
+     -d '{"name": "Final", "format": "double", "field": {"kind": "all"}, "games": 5, "live_rounds": 3}'
    curl -X POST -H "$A" $S/v1/admin/tournaments/<id>/lock
    ```
 
    Lock seeds the field from the ladder and pauses ranked matchmaking (`IBC_TOURNAMENT_PAUSE_SECS`, default
-   an hour). Leave the sparring teams out with `"field": {"kind": "list", "team_ids": [...]}`. The site's
-   admin page has the same form.
+   an hour). Leave the sparring teams out with `"field": {"kind": "list", "team_ids": [...]}`. Live rounds
+   count back from the end: in double elimination 1 holds the grand final, 2 adds the losers final, 3 the top
+   4; in single elimination 1 is the final, 2 the semi-finals too. Change it before the start with
+   `POST /v1/admin/tournaments/<id>/live-rounds` `{"live_rounds": 2}`. The site's admin page has the same
+   form.
 3. **Start it**: `POST /v1/admin/tournaments/<id>/start`. Tournament jobs lease before everything else, and
-   every one is re-run by a trusted worker. The next pairing starts as soon as both its teams are known; the
-   bracket is public at `GET /v1/tournaments/<id>` and on the site throughout.
-4. **Publish the replays**: `POST /v1/admin/tournaments/<id>/reveal`. Until then the tournament's matches
-   and replays are hidden, even from the organisers' match list. After it, anyone can list them
-   (`ibc matches --kind tournament`), download them (`ibc replay download`) and watch them in the viewer the
-   site serves at `/viewer/`.
+   every one is re-run by a trusted worker. Every pairing before the live rounds starts as soon as both its
+   teams are known and is public as soon as it is decided; the bracket is public at
+   `GET /v1/tournaments/<id>` and on the site throughout. Its games can be listed (`ibc matches --kind
+   tournament`), downloaded (`ibc replay download`) and watched in the viewer the site serves at `/viewer/`.
+4. **Run the live final**, one held pairing at a time, on the screen everyone watches. The organiser's
+   bracket (signed in as an organiser, or with the admin token) shows no sealed result either, so it can be
+   on that screen.
+   1. When a held pairing is `ready` (both teams known), queue it:
+      `POST /v1/admin/tournaments/<id>/pairings/<idx>/queue` (`idx` is the pairing's `idx` in the view), or
+      its button on the organiser's bracket. Its games run now, on trusted workers only, sealed: nobody but
+      the organisers can read them, the two teams included.
+   2. Watch it at `/organise/tournaments/<id>/watch/<idx>` once its `decided` is true: the page plays its
+      games in the viewer one after another and shows no result before a game's playback ends.
+   3. Reveal it: the watch page does it when the last game's playback ends (unless "Reveal when playback
+      ends" is off), or `POST /v1/admin/tournaments/<id>/pairings/<idx>/reveal`. The result, series and
+      games become public, the next seat fills, and the next held pairing becomes `ready`. Revealing the
+      champion's pairing finishes the tournament. In double elimination a bracket reset is only played when
+      the losers-bracket champion wins the grand final: after that reveal, queue the reset like any held
+      pairing.
 5. **Resume ranked** if the ladder should keep running: `POST /v1/admin/tournaments/<id>/resume-ranked`.
 6. **Back up** the data directory ([DEPLOY.md](DEPLOY.md), "Backups"). Every result can be re-run from it.
 

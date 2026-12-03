@@ -1,0 +1,99 @@
+{
+  "GET /v1/tournaments/tn0000000000000005": {
+    "status": 200,
+    "body": {
+      "id": "tn0000000000000005",
+      "name": "Night bracket",
+      "format": "double",
+      "status": "locked",
+      "field": {
+        "kind": "all"
+      },
+      "winner": null,
+      "games": 3,
+      "live_rounds": 1,
+      "created_at": "2026-12-02T21:00:00Z",
+      "locked_at": "2026-12-03T03:00:00Z",
+      "started_at": null,
+      "finished_at": null,
+      "view": "organiser",
+      "maps": [],
+      "map_count": 0,
+      "entrants": [
+        {
+          "seed": 1,
+          "team_id": "tb11cac007703",
+          "name": "ram",
+          "rating": 1981,
+          "provisional": false,
+          "submission_id": "sub000000000a06"
+        },
+        {
+          "seed": 2,
+          "team_id": "td896dd84dd35",
+          "name": "siphon",
+          "rating": 1922,
+          "provisional": false,
+          "submission_id": "sub000000000a08"
+        },
+        {
+          "seed": 3,
+          "team_id": "ta33a1e504f4b",
+          "name": "Quorum",
+          "rating": 1790,
+          "provisional": false,
+          "submission_id": "sub000000000a00"
+        },
+        {
+          "seed": 4,
+          "team_id": "tbd007e1fff5d",
+          "name": "gyro",
+          "rating": 1640,
+          "provisional": false,
+          "submission_id": "sub000000000a03"
+        },
+        {
+          "seed": 5,
+          "team_id": "tfcc7b13cc27d",
+          "name": "cortex",
+          "rating": 1563,
+          "provisional": false,
+          "submission_id": "sub000000000a02"
+        },
+        {
+          "seed": 6,
+          "team_id": "t9216964d0a47",
+          "name": "piston",
+          "rating": 1380,
+          "provisional": false,
+          "submission_id": "sub000000000a05"
+        },
+        {
+          "seed": 7,
+          "team_id": "tb57e78dfc0d1",
+          "name": "bulwark",
+          "rating": 1308,
+          "provisional": false,
+          "submission_id": "sub000000000a01"
+        },
+        {
+          "seed": 8,
+          "team_id": "ta12022de0a13",
+          "name": "random",
+          "rating": 1147,
+          "provisional": false,
+          "submission_id": "sub000000000a07"
+        }
+      ],
+      "excluded": [
+        {
+          "team_id": "tff886cc14a21",
+          "name": "idle",
+          "reason": "reference bot that never moves; excluded by the organisers"
+        }
+      ],
+      "rounds": [],
+      "ranked_paused_until": "2026-12-03T04:00:00Z"
+    }
+  }
+}

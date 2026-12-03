@@ -1,0 +1,7 @@
+{
+  "POST /v1/auth/login": {
+    "status": 429,
+    "headers": { "Retry-After": "754" },
+    "body": { "error": "rate_limited", "message": "too many failed sign-ins for this email; try again later", "retry_after": 754 }
+  }
+}

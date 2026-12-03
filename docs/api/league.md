@@ -125,10 +125,13 @@ and maps outside the pool. `GET maps` lists them; for Duel the list is empty.
 ## `GET config`
 
 ```json
-{"scenarios": "required" | "none"}
+{"scenarios": "required" | "none", "max_wasm_bytes": 16777216, "uploads_per_hour": 20,
+ "max_scrim_games": 5, "unranked_daily_games": 100, "team_max": 4}
 ```
 
 The settings a client shapes itself by, read only, no credentials. `scenarios` is the coordinator's
 `IBC_SCENARIOS` (`docs/JOBS.md`): `required` where every game is played on a map, `none` where games are
-played without maps (Duel). The web pages offer map pickers only for `required`, and the tournament form asks for
-maps there and for a number of games per pairing under `none` (`docs/api/tournaments.md`).
+played without maps (Duel). The web pages offer map pickers only for `required`. The rest are the limits the
+server enforces, so a page can state them before a request is refused: the largest module a team may upload,
+uploads per team per hour (rejected ones included), games in one scrim, a team's unranked games per day, and
+members per team.

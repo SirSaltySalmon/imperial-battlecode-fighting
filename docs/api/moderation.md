@@ -77,12 +77,13 @@ first. Every write (`POST`, `PUT`, `DELETE`, ...) made with the organiser token 
 ## Rate limits
 
 Every route except the authenticated worker protocol (`/v1/workers/*` but not `register`, `/v1/jobs/*`,
-`/v1/blobs/*`, `/healthz`) passes the rate limiter. The organiser token is never limited.
+`/v1/blobs/*`, `/healthz`) passes the rate limiter. The organiser token is never limited, and neither are the
+files of the website and the viewer (every path outside `/v1/`): one page load fetches dozens of them.
 
 | Limit | Key | Default | Variable |
 |---|---|---|---|
 | Requests with a team token | the token | 120 / minute | `IBC_API_PER_MINUTE` |
-| Any other request (anonymous, unknown token, worker registration) | client IP | 300 / minute | `IBC_PUBLIC_PER_MINUTE` |
+| Any other API request (anonymous, unknown token, worker registration) | client IP | 300 / minute | `IBC_PUBLIC_PER_MINUTE` |
 | Uploads (`POST /v1/submissions`) | team, rolling hour | 20 / hour | `IBC_UPLOADS_PER_HOUR` |
 
 A made-up token therefore spends its IP's budget. User tokens and session cookies (sign-in) count per IP until

@@ -1,47 +1,61 @@
-//! Tournaments: a draft (name, format, field, hidden maps), a lock that snapshots each entrant's live
-//! submission and ladder seed and pauses ranked matchmaking, a single or double elimination bracket
+//! Tournaments: a draft (name, format, field, maps, live rounds), a lock that snapshots each entrant's live
+//! submission and ladder seed and pauses ranked matchmaking, and a single or double elimination bracket
 //! (`ibc_rating::bracket`) whose pairings are `tournament` series of an odd number of games (one per
-//! tournament map, or as many as the draft says where games are played without maps), and a reveal that
-//! makes the games public and adds the maps to the ranked pool.
+//! tournament map, or as many as the draft says where games are played without maps).
 //!
 //! The bracket's shape is a pure function of (format, number of entrants), so only the result of each
 //! bracket match is stored (`tournament_matches`); the seats are recomputed from the results. A pairing is
 //! decided when its series closes (`on_series_closed`, called by `league::finalize_ready`): more games won,
-//! then the larger summed score, then the higher seed (flagged as `decided_by = "seed"`). The first decision
-//! stands: a series a quarantine reopens later does not change the bracket. Views live in `view`.
+//! then the larger summed score, then the higher seed (flagged as `decided_by = "seed"`).
+//!
+//! **Live rounds.** The last `live_rounds` rounds, counted back from the end (`bracket::rounds_from_end`),
+//! are held for a streamed final: an organiser queues each held pairing (`live::queue_held`), and its result
+//! is sealed until an organiser reveals it (`live::reveal_pairing`). Every other pairing is queued as soon as
+//! its seats are known and revealed in the transaction that decides it. The bracket is always resolved over
+//! revealed results only, for scheduling and for every view, so a sealed result never shows through a later
+//! seat. A tournament game or series is public once its pairing is revealed (`VISIBLE_GAME`). A decision
+//! stands once revealed: a series that a quarantine reopens later can change a sealed result, never a
+//! revealed one. Views live in `view`.
 
 use super::jobs::{self, Enqueued};
-use super::league::slot_winner;
-use super::{current_patch, find_team, ratings, set_setting, setting};
+use super::{current_patch, find_team, ratings, set_setting, setting, TRUSTED_LABEL};
 use crate::config::{Config, Scenarios};
 use crate::error::{ApiError, ApiResult};
 use crate::model::{BotRef, Class, JobSpec, MapRef};
-use crate::rating::{Outcome, RatingHook};
+use crate::rating::RatingHook;
 use crate::util::random_hex;
-use ibc_rating::bracket::{self, BracketMatch, Format, MatchState, PairingGame, Seat, Side};
+use ibc_rating::bracket::{self, BracketMatch, Format, MatchState, Seat, Side};
 use ibc_rating::rng::mix64;
-use ibc_rating::Winner;
 use rusqlite::{params, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
+mod closed;
+mod live;
 mod view;
-pub use view::{hidden_maps, list, view};
+pub use closed::on_series_closed;
+pub use live::{queue_held, reveal_pairing, set_live_rounds};
+pub use view::{list, view, Audience};
 
 /// Settings key: ranked matchmaking is paused until this time (ms since the epoch).
 const RANKED_PAUSED_UNTIL: &str = "ranked_paused_until";
 
-/// The error a job gets when a patch change dead-letters it (`db::set_current_patch`).
-const PATCH_SUPERSEDED: &str = "patch superseded";
+/// Live rounds a tournament may hold: more than any bracket has rounds.
+pub const MAX_LIVE_ROUNDS: u32 = 64;
 
-/// SQL condition, over a games row `g`, that the game is not part of a tournament whose maps are hidden.
-pub const VISIBLE_GAME: &str = "NOT EXISTS (SELECT 1 FROM tournament_series ts JOIN tournaments t
-    ON t.id = ts.tournament_id WHERE ts.series_id = g.series_id AND t.revealed_at IS NULL)";
+/// SQL condition, over a games row `g`, that the game is public: not part of a tournament pairing that is
+/// not revealed yet (sealed).
+pub const VISIBLE_GAME: &str =
+    "NOT EXISTS (SELECT 1 FROM tournament_series ts JOIN tournament_matches tm
+    ON tm.tournament_id = ts.tournament_id AND tm.idx = ts.idx
+    WHERE ts.series_id = g.series_id AND tm.revealed_at IS NULL)";
 
-/// SQL condition, over a series row `s`, that the series is not part of a tournament whose maps are hidden.
-pub const VISIBLE_SERIES: &str = "NOT EXISTS (SELECT 1 FROM tournament_series ts JOIN tournaments t
-    ON t.id = ts.tournament_id WHERE ts.series_id = s.id AND t.revealed_at IS NULL)";
+/// SQL condition, over a series row `s`, that the series is public (as `VISIBLE_GAME`).
+pub const VISIBLE_SERIES: &str =
+    "NOT EXISTS (SELECT 1 FROM tournament_series ts JOIN tournament_matches tm
+    ON tm.tournament_id = ts.tournament_id AND tm.idx = ts.idx
+    WHERE ts.series_id = s.id AND tm.revealed_at IS NULL)";
 
 /// Who may enter, resolved to a team list at lock.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +76,8 @@ pub struct NewTournament {
     pub maps: Vec<String>,
     /// Games per pairing, as asked for (`pairing_games`).
     pub games: Option<i64>,
+    /// Rounds held for a live final, counted back from the end (`live_rounds`).
+    pub live_rounds: i64,
 }
 
 fn format_name(f: Format) -> &'static str {
@@ -90,10 +106,14 @@ struct Tournament {
     map_shas: Option<Vec<String>>,
     /// Games per pairing: one per map, or all of them without one when `maps` is empty.
     games: u32,
+    /// Rounds held for a live final, counted back from the end: a pairing is held when its
+    /// `bracket::rounds_from_end` is below this.
+    live_rounds: u32,
     status: String,
     excluded: Value,
     winner: Option<String>,
-    times: [Option<i64>; 5],
+    /// Created, locked, started, finished.
+    times: [Option<i64>; 4],
 }
 
 fn from_json<T: serde::de::DeserializeOwned>(text: &str) -> ApiResult<T> {
@@ -105,7 +125,7 @@ fn load(tx: &Transaction, id: &str) -> ApiResult<Tournament> {
     let mut text: [Option<String>; 5] = Default::default();
     let mut t = tx
         .query_row(
-            "SELECT id, name, status, winner, created_at, locked_at, started_at, finished_at, revealed_at,
+            "SELECT id, name, status, winner, created_at, locked_at, started_at, finished_at, live_rounds,
                     format, field, maps, map_shas, excluded, games
              FROM tournaments WHERE id = ?1",
             [id],
@@ -121,10 +141,11 @@ fn load(tx: &Transaction, id: &str) -> ApiResult<Tournament> {
                     maps: Vec::new(),
                     map_shas: None,
                     games: r.get(14)?,
+                    live_rounds: r.get(8)?,
                     status: r.get(2)?,
                     excluded: json!([]),
                     winner: r.get(3)?,
-                    times: [r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?],
+                    times: [r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?],
                 })
             },
         )
@@ -153,14 +174,15 @@ fn wrong_status(t: &Tournament, wanted: &str) -> ApiError {
 
 // ---- organiser actions ----
 
-/// Store a draft. Every map must exist (upload hidden maps with `?in_pool=false`), games per pairing must
-/// be odd (`pairing_games`), and a team list is resolved to ids now.
+/// Store a draft. Every map must exist (upload a map ranked play should not use with `?in_pool=false`),
+/// games per pairing must be odd (`pairing_games`), and a team list is resolved to ids now.
 pub fn create(tx: &Transaction, cfg: &Config, req: NewTournament, now: i64) -> ApiResult<String> {
     let name = req.name.trim();
     if name.is_empty() || name.chars().count() > 80 {
         return Err(ApiError::bad_request("name must be 1..=80 characters"));
     }
     let games = pairing_games(&req.maps, req.games, cfg)?;
+    let live_rounds = live_rounds(req.live_rounds)?;
     let mut seen = BTreeSet::new();
     for map in &req.maps {
         if !seen.insert(map) {
@@ -193,8 +215,8 @@ pub fn create(tx: &Transaction, cfg: &Config, req: NewTournament, now: i64) -> A
     };
     let id = format!("tn{}", random_hex(8));
     tx.execute(
-        "INSERT INTO tournaments(id, name, format, field, maps, games, status, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'draft', ?7)",
+        "INSERT INTO tournaments(id, name, format, field, maps, games, live_rounds, status, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'draft', ?8)",
         params![
             id,
             name,
@@ -202,10 +224,19 @@ pub fn create(tx: &Transaction, cfg: &Config, req: NewTournament, now: i64) -> A
             serde_json::to_string(&field).map_err(ApiError::internal)?,
             serde_json::to_string(&req.maps).map_err(ApiError::internal)?,
             games,
+            live_rounds,
             now
         ],
     )?;
     Ok(id)
+}
+
+/// Live rounds as asked for: 0 (nothing held) to `MAX_LIVE_ROUNDS`.
+fn live_rounds(n: i64) -> ApiResult<u32> {
+    u32::try_from(n)
+        .ok()
+        .filter(|&n| n <= MAX_LIVE_ROUNDS)
+        .ok_or_else(|| ApiError::bad_request(format!("live_rounds must be 0..={MAX_LIVE_ROUNDS}")))
 }
 
 /// Games per pairing, odd so that a pairing cannot split them evenly. Where games are played on maps, one
@@ -388,26 +419,6 @@ pub fn start(tx: &Transaction, id: &str, now: i64) -> ApiResult<()> {
     advance(tx, &t, now)
 }
 
-/// Make the maps and games public on the tournament and add the maps to the ranked pool (a tournament
-/// played without maps has none to add).
-pub fn reveal(tx: &Transaction, id: &str, now: i64) -> ApiResult<()> {
-    let t = load(tx, id)?;
-    if t.times[4].is_some() {
-        return Err(ApiError::conflict(
-            "already_revealed",
-            format!("the maps of tournament {id:?} are already public"),
-        ));
-    }
-    for map in &t.maps {
-        tx.execute("UPDATE maps SET in_pool = 1 WHERE name = ?1", [map])?;
-    }
-    tx.execute(
-        "UPDATE tournaments SET revealed_at = ?2 WHERE id = ?1",
-        params![id, now],
-    )?;
-    Ok(())
-}
-
 /// Lift the ranked pause at once.
 pub fn resume_ranked(tx: &Transaction) -> ApiResult<()> {
     tx.execute("DELETE FROM settings WHERE key = ?1", [RANKED_PAUSED_UNTIL])?;
@@ -449,7 +460,7 @@ fn load_entrants(tx: &Transaction, id: &str) -> ApiResult<Vec<Entrant>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The stored state of one bracket match.
+/// The stored state of one bracket match. `winner` is set once it is decided, sealed or not.
 #[derive(Default)]
 struct MatchRow {
     series_id: Option<String>,
@@ -457,12 +468,24 @@ struct MatchRow {
     score: Option<[u32; 2]>,
     winner: Option<Side>,
     decided_by: Option<String>,
+    revealed: bool,
+    /// Its series is closed. A quarantine can reopen a decided pairing's series to re-run its games.
+    closed: bool,
+}
+
+impl MatchRow {
+    /// Decided, and its games are all in: ready to watch and reveal.
+    fn decided(&self) -> bool {
+        self.winner.is_some() && self.closed
+    }
 }
 
 fn load_matches(tx: &Transaction, id: &str) -> ApiResult<Vec<MatchRow>> {
     let mut st = tx.prepare_cached(
-        "SELECT series_id, game_halves_a, game_halves_b, score_a, score_b, winner_side, decided_by
-         FROM tournament_matches WHERE tournament_id = ?1 ORDER BY idx",
+        "SELECT m.series_id, m.game_halves_a, m.game_halves_b, m.score_a, m.score_b, m.winner_side,
+                m.decided_by, m.revealed_at IS NOT NULL, COALESCE(s.state != 'running', 0)
+         FROM tournament_matches m LEFT JOIN series s ON s.id = m.series_id
+         WHERE m.tournament_id = ?1 ORDER BY m.idx",
     )?;
     let rows = st.query_map([id], |r| {
         let pair = |i: usize| -> rusqlite::Result<Option<[u32; 2]>> {
@@ -481,59 +504,100 @@ fn load_matches(tx: &Transaction, id: &str) -> ApiResult<Vec<MatchRow>> {
                 .get::<_, Option<i64>>(5)?
                 .map(|s| if s == 0 { Side::A } else { Side::B }),
             decided_by: r.get(6)?,
+            revealed: r.get(7)?,
+            closed: r.get(8)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The bracket with the results so far.
-fn bracket_state(
-    t: &Tournament,
-    entrants: usize,
-    rows: &[MatchRow],
-) -> (Vec<BracketMatch>, Vec<MatchState>) {
-    let shape = bracket::build(t.format, entrants as u32);
-    let results: Vec<Option<Side>> = rows.iter().map(|r| r.winner).collect();
-    let states = bracket::resolve(&shape, &results);
-    (shape, states)
+/// The bracket resolved over the revealed results (a sealed result counts as not decided yet), and how
+/// far each match is from the end.
+struct Bracket {
+    states: Vec<MatchState>,
+    from_end: Vec<u32>,
+    shape: Vec<BracketMatch>,
 }
 
-/// Queue every pairing whose two seats are known and that has no series yet (the bracket reset only once
-/// the losers champion has won the grand final); close the tournament once its champion is decided.
+impl Bracket {
+    fn new(t: &Tournament, entrants: usize, rows: &[MatchRow]) -> Bracket {
+        let shape = bracket::build(t.format, entrants as u32);
+        let results: Vec<Option<Side>> = rows
+            .iter()
+            .map(|r| r.winner.filter(|_| r.revealed))
+            .collect();
+        Bracket {
+            states: bracket::resolve(&shape, &results),
+            from_end: bracket::rounds_from_end(&shape),
+            shape,
+        }
+    }
+
+    /// Held for the live final: queued and revealed by an organiser.
+    fn held(&self, t: &Tournament, idx: usize) -> bool {
+        self.from_end[idx] < t.live_rounds
+    }
+}
+
+/// Queue every pairing that is not held, whose two seats are known and that has no series yet (the bracket
+/// reset only once the losers champion's grand final win is revealed); close the tournament once its
+/// champion is revealed.
 fn advance(tx: &Transaction, t: &Tournament, now: i64) -> ApiResult<()> {
     let entrants = load_entrants(tx, &t.id)?;
     let rows = load_matches(tx, &t.id)?;
-    let (_, states) = bracket_state(t, entrants.len(), &rows);
-    for (idx, (state, row)) in states.iter().zip(&rows).enumerate() {
-        if !state.playable() || row.series_id.is_some() {
+    let b = Bracket::new(t, entrants.len(), &rows);
+    for (idx, (state, row)) in b.states.iter().zip(&rows).enumerate() {
+        if !state.playable() || row.series_id.is_some() || b.held(t, idx) {
             continue;
         }
-        let [Seat::Team(a), Seat::Team(b)] = state.seats else {
-            continue;
-        };
-        let pairing = Pairing {
-            a: (
-                &entrants[a as usize].team_id,
-                &entrants[a as usize].submission_id,
-            ),
-            b: (
-                &entrants[b as usize].team_id,
-                &entrants[b as usize].submission_id,
-            ),
-        };
-        let series = queue_pairing(tx, t, idx as i64, &pairing, now)?;
-        tx.execute(
-            "UPDATE tournament_matches SET series_id = ?3 WHERE tournament_id = ?1 AND idx = ?2",
-            params![t.id, idx as i64, series],
-        )?;
+        queue_seats(tx, t, idx, state, &entrants, now)?;
     }
-    if let Seat::Team(champion) = bracket::champion(&states) {
+    if let Seat::Team(champion) = bracket::champion(&b.states) {
         tx.execute(
-            "UPDATE tournaments SET status = 'finished', finished_at = ?2, winner = ?3 WHERE id = ?1",
+            "UPDATE tournaments SET status = 'finished', finished_at = ?2, winner = ?3
+             WHERE id = ?1 AND status = 'running'",
             params![t.id, now, entrants[champion as usize].team_id],
         )?;
     }
     Ok(())
+}
+
+/// Queue bracket match `idx`, whose seats are both teams, with the entrants' locked submissions.
+fn queue_seats(
+    tx: &Transaction,
+    t: &Tournament,
+    idx: usize,
+    state: &MatchState,
+    entrants: &[Entrant],
+    now: i64,
+) -> ApiResult<()> {
+    let [Seat::Team(a), Seat::Team(b)] = state.seats else {
+        return Err(ApiError::internal("queued a pairing without two teams"));
+    };
+    let (a, b) = (&entrants[a as usize], &entrants[b as usize]);
+    let pairing = Pairing {
+        a: (&a.team_id, &a.submission_id),
+        b: (&b.team_id, &b.submission_id),
+    };
+    let series = queue_pairing(tx, t, idx as i64, &pairing, now)?;
+    tx.execute(
+        "UPDATE tournament_matches SET series_id = ?3 WHERE tournament_id = ?1 AND idx = ?2",
+        params![t.id, idx as i64, series],
+    )?;
+    Ok(())
+}
+
+/// Whether bracket match `idx` is held, from the number of entrants alone.
+fn is_held(tx: &Transaction, t: &Tournament, idx: i64) -> ApiResult<bool> {
+    let entrants: u32 = tx.query_row(
+        "SELECT COUNT(*) FROM tournament_entrants WHERE tournament_id = ?1",
+        [&t.id],
+        |r| r.get(0),
+    )?;
+    let from_end = bracket::rounds_from_end(&bracket::build(t.format, entrants));
+    Ok(from_end
+        .get(idx as usize)
+        .is_some_and(|&e| e < t.live_rounds))
 }
 
 /// Two seats of a pairing: (team id, locked submission id).
@@ -554,6 +618,7 @@ fn queue_pairing(
 ) -> ApiResult<String> {
     let patch = current_patch(tx)?
         .ok_or_else(|| ApiError::conflict("no_patch", "no current patch is set"))?;
+    let held = is_held(tx, t, idx)?;
     let shas = t
         .map_shas
         .as_ref()
@@ -601,6 +666,13 @@ fn queue_pairing(
         .normalize()
         .map_err(ApiError::internal)?;
         let Enqueued { job_id, .. } = jobs::enqueue(tx, Class::Tournament, &spec, now)?;
+        if held {
+            // A sealed game is played by a trusted worker only: whoever plays it sees who won.
+            tx.execute(
+                "UPDATE jobs SET require_label = ?2 WHERE id = ?1 AND state = 'queued'",
+                params![job_id, TRUSTED_LABEL],
+            )?;
+        }
         tx.execute(
             "INSERT INTO games(id, series_id, idx, job_id, map_name, seed, swapped, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
@@ -617,155 +689,4 @@ fn queue_pairing(
         )?;
     }
     Ok(id)
-}
-
-/// Series one pairing may use before it is decided on the games that finished, when games keep failing to
-/// run (dead-lettered: timeouts on two machines, missing blobs). Patch changes do not count against it.
-const MAX_PAIRING_SERIES: i64 = 3;
-
-/// Called with the series `league::finalize_ready` just closed: decide the bracket matches they belong to
-/// and queue what follows. A pairing that lost games to a patch change is played again, whole, on the
-/// current patch (tournament series are never voided by a patch); one with games that could not be run is
-/// played again, whole, until it has used `MAX_PAIRING_SERIES` series.
-pub fn on_series_closed(tx: &Transaction, series: &[String], now: i64) -> ApiResult<()> {
-    for series_id in series {
-        let found: Option<(String, i64)> = tx
-            .query_row(
-                "SELECT tournament_id, idx FROM tournament_matches WHERE series_id = ?1 AND winner_side IS NULL",
-                [series_id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?;
-        let Some((tournament_id, idx)) = found else {
-            continue;
-        };
-        let t = load(tx, &tournament_id)?;
-        let games = series_games(tx, series_id)?;
-        let (team_a, team_b, sub_a, sub_b): (String, String, String, String) = tx.query_row(
-            "SELECT team_a, team_b, sub_a, sub_b FROM series WHERE id = ?1",
-            [series_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-        )?;
-        if needs_replay(tx, &tournament_id, idx, &games)? {
-            let pairing = Pairing {
-                a: (&team_a, &sub_a),
-                b: (&team_b, &sub_b),
-            };
-            let replay = queue_pairing(tx, &t, idx, &pairing, now)?;
-            tx.execute(
-                "UPDATE tournament_matches SET series_id = ?3 WHERE tournament_id = ?1 AND idx = ?2",
-                params![tournament_id, idx, replay],
-            )?;
-            continue;
-        }
-        let seed = |team: &str| -> ApiResult<u32> {
-            Ok(tx.query_row(
-                "SELECT seed FROM tournament_entrants WHERE tournament_id = ?1 AND team_id = ?2",
-                params![tournament_id, team],
-                |r| r.get(0),
-            )?)
-        };
-        let results: Vec<PairingGame> = games.iter().filter_map(|g| g.result).collect();
-        let r = bracket::decide(&results, [seed(&team_a)?, seed(&team_b)?]);
-        tx.execute(
-            "UPDATE tournament_matches SET game_halves_a = ?3, game_halves_b = ?4, score_a = ?5, score_b = ?6,
-               winner_side = ?7, decided_by = ?8 WHERE tournament_id = ?1 AND idx = ?2",
-            params![
-                tournament_id,
-                idx,
-                r.game_halves[0],
-                r.game_halves[1],
-                r.score[0],
-                r.score[1],
-                i64::from(r.winner == Side::B),
-                r.decided_by.name()
-            ],
-        )?;
-        advance(tx, &t, now)?;
-    }
-    Ok(())
-}
-
-/// Whether a closed pairing series is played again instead of decided.
-fn needs_replay(
-    tx: &Transaction,
-    tournament_id: &str,
-    idx: i64,
-    games: &[SeriesGame],
-) -> ApiResult<bool> {
-    if games.iter().any(|g| g.superseded) {
-        return Ok(true);
-    }
-    if !games.iter().any(|g| g.dead) {
-        return Ok(false);
-    }
-    let used: i64 = tx.query_row(
-        "SELECT COUNT(*) FROM tournament_series WHERE tournament_id = ?1 AND idx = ?2",
-        params![tournament_id, idx],
-        |r| r.get(0),
-    )?;
-    Ok(used < MAX_PAIRING_SERIES)
-}
-
-struct SeriesGame {
-    /// From the series' team A; `None` if the game was not played.
-    result: Option<PairingGame>,
-    /// Dead-lettered: it could not be run.
-    dead: bool,
-    /// Dead-lettered by a patch change.
-    superseded: bool,
-}
-
-fn series_games(tx: &Transaction, series_id: &str) -> ApiResult<Vec<SeriesGame>> {
-    let mut st = tx.prepare_cached(
-        "SELECT g.swapped, j.state, j.result, j.error FROM games g JOIN jobs j ON j.id = g.job_id
-         WHERE g.series_id = ?1 ORDER BY g.idx",
-    )?;
-    let rows = st.query_map([series_id], |r| {
-        Ok((
-            r.get::<_, bool>(0)?,
-            r.get::<_, String>(1)?,
-            r.get::<_, Option<String>>(2)?,
-            r.get::<_, Option<String>>(3)?,
-        ))
-    })?;
-    let mut out = Vec::new();
-    for row in rows {
-        let (swapped, state, result, error) = row?;
-        let result = (state == "done")
-            .then(|| result.and_then(|s| serde_json::from_str::<Value>(&s).ok()))
-            .flatten();
-        out.push(SeriesGame {
-            result: result.map(|v| game_result(&v, swapped)),
-            dead: state == "dead",
-            superseded: state == "dead" && error.as_deref() == Some(PATCH_SUPERSEDED),
-        });
-    }
-    Ok(out)
-}
-
-/// One finished game from the series' team A (`swapped`: team A played in engine slot B). The result's
-/// `score` is by engine slot; an unfinished game keeps its score but has no outcome.
-fn game_result(result: &Value, swapped: bool) -> PairingGame {
-    let score = |i: usize| {
-        result
-            .get("score")
-            .and_then(|s| s.get(i))
-            .and_then(Value::as_u64)
-            .map_or(0, |n| u32::try_from(n).unwrap_or(u32::MAX))
-    };
-    let (slot_a, slot_b) = (score(0), score(1));
-    let outcome = slot_winner(result).map(|w| match (w, swapped) {
-        (Winner::Draw, _) => Outcome::Draw,
-        (Winner::SlotA, false) | (Winner::SlotB, true) => Outcome::AWins,
-        (Winner::SlotA, true) | (Winner::SlotB, false) => Outcome::BWins,
-    });
-    PairingGame {
-        outcome,
-        score: if swapped {
-            [slot_b, slot_a]
-        } else {
-            [slot_a, slot_b]
-        },
-    }
 }

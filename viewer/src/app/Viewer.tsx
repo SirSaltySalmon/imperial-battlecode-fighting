@@ -1,6 +1,7 @@
-// One loaded match: derives the timeline once, runs playback, and lays out the stage and the panels.
+// One loaded match: derives the timeline once, runs playback, and lays out the stage and the panels. In live
+// mode the panels show only what has been watched, and `onEnded` fires once when the frontier reaches the end.
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { Replay } from "../data/replay";
 import { BotLog } from "../panels/BotLog";
 import { Controls } from "../panels/Controls";
@@ -10,7 +11,7 @@ import { DEFAULT_AVATARS } from "../stage/avatars";
 import { Stage } from "../stage/Stage";
 import { classify } from "../timeline/classify";
 import { stageView } from "../timeline/pose";
-import { buildTimeline, locate, turnAt } from "../timeline/timeline";
+import { buildTimeline, locate, scrubberSpan, settledTurns, turnAt } from "../timeline/timeline";
 import { TIMING } from "../timeline/timing";
 import { usePlayback, type Playback } from "./usePlayback";
 
@@ -59,24 +60,37 @@ function useKeys(playback: Playback, turn: number, turns: number) {
   }, [playback, turn, turns]);
 }
 
-export function Viewer({ replay }: { replay: Replay }) {
+interface Props {
+  replay: Replay;
+  live: boolean;
+  onEnded?(): void;
+}
+
+export function Viewer({ replay, live, onEnded }: Props) {
   const classes = useMemo(() => replay.turns.map((t) => classify(t, replay.codes)), [replay]);
   const tl = useMemo(() => buildTimeline(classes, TIMING), [classes]);
-  const playback = usePlayback(tl, true);
+  const playback = usePlayback(tl, true, live);
   const cursor = locate(tl, playback.time);
   const view = stageView(replay, classes, cursor);
   const turn = turnAt(tl, playback.time);
+  const shown = settledTurns(tl, playback.frontier);
   useKeys(playback, turn, tl.turns.length);
+  const told = useRef(false);
+  useEffect(() => {
+    if (!live || !playback.ended || told.current) return;
+    told.current = true;
+    onEnded?.();
+  }, [live, playback.ended, onEnded]);
   return (
     <div className="viewer">
       <div className="main-col">
         <Stage replay={replay} view={view} avatars={DEFAULT_AVATARS} />
-        <Controls tl={tl} playback={playback} turn={turn} />
+        <Controls tl={tl} playback={playback} turn={turn} span={scrubberSpan(tl, replay.rules.max_turns, live)} live={live} />
         <BotLog replay={replay} turn={Math.min(turn, replay.turns.length - 1)} />
       </div>
       <div className="side-col">
-        <StatsPanel replay={replay} />
-        <TurnLog replay={replay} classes={classes} turn={turn} onPick={playback.seekTurn} />
+        <StatsPanel replay={replay} revealed={playback.ended} />
+        <TurnLog replay={replay} classes={classes} turn={turn} shown={shown} onPick={playback.seekTurn} />
       </div>
     </div>
   );

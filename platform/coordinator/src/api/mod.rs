@@ -8,10 +8,10 @@ mod distribution;
 mod manage;
 mod moderation;
 mod public;
-mod teams;
 mod scrims;
-mod tournaments;
 mod static_files;
+mod teams;
+mod tournaments;
 mod worker;
 
 use crate::db::{self, TeamRow, WorkerRow};
@@ -80,8 +80,16 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/v1/admin/ranked-batch", post(manage::ranked_batch))
         .route("/v1/admin/tournaments", post(tournaments::create))
         .route(
+            "/v1/admin/tournaments/{id}/live-rounds",
+            post(tournaments::live_rounds),
+        )
+        .route(
             "/v1/admin/tournaments/{id}/{action}",
             post(tournaments::action),
+        )
+        .route(
+            "/v1/admin/tournaments/{id}/pairings/{idx}/{action}",
+            post(tournaments::pairing_action),
         )
         .route("/v1/admin/jobs", post(manage::enqueue_job))
         .route("/v1/admin/jobs/{job_id}", get(manage::get_job))
@@ -161,6 +169,42 @@ pub(crate) fn auth_admin(app: &App, headers: &HeaderMap) -> ApiResult<()> {
         auth::Identity::User(u) if u.is_admin => Ok(()),
         _ => Err(ApiError::unauthorized()),
     }
+}
+
+/// Who is reading a public route: their team, if any, and whether they are an organiser (the admin token,
+/// or a user with `is_admin` by any credential, in a team or not). No credential, or one that is not
+/// accepted (a stale session on a public page), reads as the public. Other failures are errors.
+pub(crate) struct Reader {
+    /// A credential was accepted.
+    pub known: bool,
+    pub team: Option<TeamRow>,
+    pub organiser: bool,
+}
+
+impl Reader {
+    pub const PUBLIC: Reader = Reader {
+        known: false,
+        team: None,
+        organiser: false,
+    };
+}
+
+pub(crate) fn reader(app: &App, headers: &HeaderMap) -> ApiResult<Reader> {
+    let (team, organiser) = match auth::identify(app, headers) {
+        Ok(auth::Identity::Admin) => (None, true),
+        Ok(auth::Identity::Team(team)) => (Some(team), false),
+        Ok(auth::Identity::User(user)) => (
+            app.db.tx(|tx| db::users::team_of_user(tx, &user.id))?,
+            user.is_admin,
+        ),
+        Err(e) if e.status == axum::http::StatusCode::UNAUTHORIZED => return Ok(Reader::PUBLIC),
+        Err(e) => return Err(e),
+    };
+    Ok(Reader {
+        known: true,
+        team,
+        organiser,
+    })
 }
 
 /// The worker behind the bearer token; also records that it is alive.

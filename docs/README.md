@@ -32,6 +32,7 @@ Start with the glossary: every page uses its words in exactly its sense.
 | Page | What it is |
 |---|---|
 | [FORKING.md](FORKING.md) | Putting another game on this platform: what to delete, what to implement, how to check |
+| [DESIGN.md](DESIGN.md) | The website's design: tokens, structure, type, colour, motion, voice, components, review checklist |
 | [parallel.md](parallel.md) | Several agents on one machine: what each should build and run, and what is done once |
 | [TODO.md](TODO.md) | What is left to do |
 

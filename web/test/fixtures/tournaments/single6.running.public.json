@@ -1,0 +1,229 @@
+{
+  "GET /v1/tournaments/tn0000000000000002": {
+    "status": 200,
+    "body": {
+      "id": "tn0000000000000002",
+      "name": "Top six cup",
+      "format": "single",
+      "status": "running",
+      "field": {
+        "kind": "top",
+        "n": 6
+      },
+      "winner": null,
+      "games": 3,
+      "live_rounds": 0,
+      "created_at": "2026-12-02T19:00:00Z",
+      "locked_at": "2026-12-03T02:40:00Z",
+      "started_at": "2026-12-03T02:50:00Z",
+      "finished_at": null,
+      "view": "public",
+      "maps": [],
+      "map_count": 0,
+      "entrants": [
+        {
+          "seed": 1,
+          "team_id": "tb11cac007703",
+          "name": "ram",
+          "rating": 1981,
+          "provisional": false
+        },
+        {
+          "seed": 2,
+          "team_id": "td896dd84dd35",
+          "name": "siphon",
+          "rating": 1922,
+          "provisional": false
+        },
+        {
+          "seed": 3,
+          "team_id": "ta33a1e504f4b",
+          "name": "Quorum",
+          "rating": 1790,
+          "provisional": false
+        },
+        {
+          "seed": 4,
+          "team_id": "tbd007e1fff5d",
+          "name": "gyro",
+          "rating": 1640,
+          "provisional": false
+        },
+        {
+          "seed": 5,
+          "team_id": "tfcc7b13cc27d",
+          "name": "cortex",
+          "rating": 1563,
+          "provisional": false
+        },
+        {
+          "seed": 6,
+          "team_id": "t9216964d0a47",
+          "name": "piston",
+          "rating": 1380,
+          "provisional": false
+        }
+      ],
+      "excluded": [],
+      "rounds": [
+        {
+          "name": "Quarter-finals",
+          "stage": "winners",
+          "round": 1,
+          "from_end": 2,
+          "pairings": [
+            {
+              "idx": 0,
+              "held": false,
+              "revealed": false,
+              "state": "bye",
+              "a": "tb11cac007703",
+              "b": null,
+              "a_name": "ram",
+              "b_name": null,
+              "seed_a": 1,
+              "seed_b": null,
+              "winner": "tb11cac007703",
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": null,
+              "decided": null
+            },
+            {
+              "idx": 1,
+              "held": false,
+              "revealed": false,
+              "state": "running",
+              "a": "tbd007e1fff5d",
+              "b": "tfcc7b13cc27d",
+              "a_name": "gyro",
+              "b_name": "cortex",
+              "seed_a": 4,
+              "seed_b": 5,
+              "winner": null,
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": null,
+              "decided": null
+            },
+            {
+              "idx": 2,
+              "held": false,
+              "revealed": false,
+              "state": "bye",
+              "a": "td896dd84dd35",
+              "b": null,
+              "a_name": "siphon",
+              "b_name": null,
+              "seed_a": 2,
+              "seed_b": null,
+              "winner": "td896dd84dd35",
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": null,
+              "decided": null
+            },
+            {
+              "idx": 3,
+              "held": false,
+              "revealed": true,
+              "state": "done",
+              "a": "ta33a1e504f4b",
+              "b": "t9216964d0a47",
+              "a_name": "Quorum",
+              "b_name": "piston",
+              "seed_a": 3,
+              "seed_b": 6,
+              "winner": "ta33a1e504f4b",
+              "games_won": [
+                2.5,
+                0.5
+              ],
+              "score": [
+                190,
+                30
+              ],
+              "decided_by": "games",
+              "series_id": "s00000000000000d3",
+              "decided": null
+            }
+          ]
+        },
+        {
+          "name": "Semi-finals",
+          "stage": "winners",
+          "round": 2,
+          "from_end": 1,
+          "pairings": [
+            {
+              "idx": 4,
+              "held": false,
+              "revealed": false,
+              "state": "waiting",
+              "a": "tb11cac007703",
+              "b": null,
+              "a_name": "ram",
+              "b_name": null,
+              "seed_a": 1,
+              "seed_b": null,
+              "winner": null,
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": null,
+              "decided": null
+            },
+            {
+              "idx": 5,
+              "held": false,
+              "revealed": false,
+              "state": "running",
+              "a": "td896dd84dd35",
+              "b": "ta33a1e504f4b",
+              "a_name": "siphon",
+              "b_name": "Quorum",
+              "seed_a": 2,
+              "seed_b": 3,
+              "winner": null,
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": null,
+              "decided": null
+            }
+          ]
+        },
+        {
+          "name": "Final",
+          "stage": "winners",
+          "round": 3,
+          "from_end": 0,
+          "pairings": [
+            {
+              "idx": 6,
+              "held": false,
+              "revealed": false,
+              "state": "waiting",
+              "a": null,
+              "b": null,
+              "a_name": null,
+              "b_name": null,
+              "seed_a": null,
+              "seed_b": null,
+              "winner": null,
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": null,
+              "decided": null
+            }
+          ]
+        }
+      ],
+      "ranked_paused_until": "2026-12-03T04:00:00Z"
+    }
+  }
+}

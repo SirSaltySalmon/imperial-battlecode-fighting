@@ -1,0 +1,23 @@
+{
+  "GET /v1/me": {
+    "status": 200,
+    "body": {
+      "user": { "id": "ufce631dd32fe", "email": "captain@example.test", "display_name": "Cass Captain", "is_admin": false },
+      "team": {
+        "id": "tfull00000001",
+        "name": "Departmental_Robotics_Society-2026.west",
+        "join_code": "HWPLKMRTXZ",
+        "members": [
+          { "user_id": "u0000000000a1", "display_name": "Ottoline Abernathy-Featherstonehaugh", "role": "owner" },
+          { "user_id": "ufce631dd32fe", "display_name": "Cass Captain", "role": "member" },
+          { "user_id": "u0000000000a3", "display_name": "Mo Teammate", "role": "member" },
+          { "user_id": "u0000000000a4", "display_name": "Priya", "role": "member" }
+        ]
+      }
+    }
+  },
+  "GET /v1/team": {
+    "status": 200,
+    "body": { "team_id": "tfull00000001", "name": "Departmental_Robotics_Society-2026.west", "live_submission": null, "live_status": null, "invalid_reason": null, "invalid_since": null, "grace_until": null }
+  }
+}

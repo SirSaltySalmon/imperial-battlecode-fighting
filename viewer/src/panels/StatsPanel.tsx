@@ -1,8 +1,10 @@
-// End-of-match statistics from the engine's summary, side by side.
+// End-of-match statistics from the engine's summary, side by side. In live mode they wait, hatched, until
+// the match has been watched to its end: until then the panel names the bots and the replay only.
 
 import type { Replay } from "../data/replay";
 import type { RobotSummary } from "../data/types";
 import { resultText } from "../text";
+import { SideName } from "./SideName";
 
 const COUNTS: [keyof RobotSummary, string][] = [
   ["landed", "landed (did damage)"],
@@ -22,25 +24,50 @@ const COUNTS: [keyof RobotSummary, string][] = [
   ["damage_taken", "damage taken"],
 ];
 
-export function StatsPanel({ replay }: { replay: Replay }) {
-  const { summary, names, rules, header } = replay;
+function Provenance({ replay }: { replay: Replay }) {
+  const { header } = replay;
+  return (
+    <p className="muted provenance">
+      seed <code>{header.seed}</code> · engine <code>{header.engine_version}</code> · rules{" "}
+      <code title={header.ruleset_hash}>{header.ruleset_hash.slice(0, 8)}</code>
+    </p>
+  );
+}
+
+/** `revealed` is false in live mode until the match has been watched to its end. */
+export function StatsPanel({ replay, revealed }: { replay: Replay; revealed: boolean }) {
+  const { summary, names, rules } = replay;
+  if (!revealed) {
+    return (
+      <section className="panel stats">
+        <h2>Match</h2>
+        <p className="sides">
+          <SideName name={names[0]} side={0} /> <span className="muted">vs</span> <SideName name={names[1]} side={1} />
+        </p>
+        <div className="sealed">The result and the match statistics appear when the match ends.</div>
+        <Provenance replay={replay} />
+      </section>
+    );
+  }
   const winner = replay.frames[replay.frames.length - 1].winner;
   return (
     <section className="panel stats">
       <h2>Match</h2>
-      <p>
+      <p className="result">
         <strong>{resultText(names, winner, summary.end)}</strong> after {summary.turns} turns. Final HP{" "}
         {summary.hp[0]} to {summary.hp[1]}.
       </p>
-      <p className="muted">
-        seed {header.seed} · engine {header.engine_version} · rules {header.ruleset_hash}
-      </p>
+      <Provenance replay={replay} />
       <table>
         <thead>
           <tr>
             <th />
-            <th>{names[0]}</th>
-            <th>{names[1]}</th>
+            <th>
+              <SideName name={names[0]} side={0} />
+            </th>
+            <th>
+              <SideName name={names[1]} side={1} />
+            </th>
           </tr>
         </thead>
         <tbody>

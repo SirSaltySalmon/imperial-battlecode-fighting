@@ -3,15 +3,18 @@
 import { memo } from "react";
 import type { Replay } from "../data/replay";
 import { upTo, type RobotRecords } from "../data/records";
+import { SideName } from "./SideName";
 
 const LOG_LINES = 60;
 const FUEL_TURNS = 40;
 
-function Side({ name, side, records, turn, budget }: { name: string; side: number; records: RobotRecords; turn: number; budget: number }) {
+function Side({ name, side, records, turn, budget }: { name: string; side: 0 | 1; records: RobotRecords; turn: number; budget: number }) {
   if (!records.present) {
     return (
       <div className="botlog-side">
-        <h3>{name} (robot {side})</h3>
+        <h3>
+          <SideName name={name} side={side} />
+        </h3>
         <p className="muted">This replay has no logs or fuel for this side (redacted).</p>
       </div>
     );
@@ -23,7 +26,7 @@ function Side({ name, side, records, turn, budget }: { name: string; side: numbe
   return (
     <div className="botlog-side">
       <h3>
-        {name} (robot {side})
+        <SideName name={name} side={side} />
       </h3>
       <div className="fuel-now">
         {now

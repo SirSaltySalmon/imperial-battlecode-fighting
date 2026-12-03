@@ -1,0 +1,16 @@
+{
+ "GET /v1/matches": {
+  "status": 503,
+  "body": {
+   "error": "unavailable",
+   "message": "the database is busy, try again in a moment"
+  }
+ },
+ "GET /v1/series/smockgone00001": {
+  "status": 404,
+  "body": {
+   "error": "not_found",
+   "message": "no series \"smockgone00001\""
+  }
+ }
+}

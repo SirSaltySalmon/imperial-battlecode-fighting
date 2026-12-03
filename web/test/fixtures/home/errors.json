@@ -1,0 +1,23 @@
+{
+  "GET /v1/ladder": {
+    "status": 500,
+    "body": {
+      "error": "internal",
+      "message": "database is locked"
+    }
+  },
+  "GET /v1/matches": {
+    "status": 503,
+    "body": {
+      "error": "unavailable",
+      "message": "the coordinator is restarting"
+    }
+  },
+  "GET /v1/distribution": {
+    "status": 500,
+    "body": {
+      "error": "internal",
+      "message": "distribution.json is not valid JSON"
+    }
+  }
+}

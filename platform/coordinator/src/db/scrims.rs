@@ -73,8 +73,8 @@ pub fn past_opponent_submission(
     submission(tx, &pinned)?.ok_or_else(not_found)
 }
 
-/// A map of the pool by name, as `(name, sha256)`. Maps outside the pool (retired, or held back for a
-/// tournament) are not served and cannot be played in a scrim.
+/// A map of the pool by name, as `(name, sha256)`. Maps outside the pool (retired, or kept out of ranked
+/// play) are not served and cannot be played in a scrim.
 pub fn pool_map(tx: &Transaction, name: &str) -> ApiResult<(String, String)> {
     let map: Option<(String, String)> = tx
         .query_row(
@@ -84,8 +84,8 @@ pub fn pool_map(tx: &Transaction, name: &str) -> ApiResult<(String, String)> {
         )
         .optional()?;
     match map {
-        Some(map) if super::league::map_is_public(tx, name)? => Ok(map),
-        _ => Err(ApiError::not_found(format!("no map {name:?} in the pool"))),
+        Some(map) => Ok(map),
+        None => Err(ApiError::not_found(format!("no map {name:?} in the pool"))),
     }
 }
 

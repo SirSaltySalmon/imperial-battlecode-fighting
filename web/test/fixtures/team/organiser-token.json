@@ -1,0 +1,4 @@
+{
+  "GET /v1/me": { "status": 401, "body": { "error": "unauthorized", "message": "missing or invalid credentials" } },
+  "GET /v1/team": { "status": 200, "body": { "admin": true } }
+}

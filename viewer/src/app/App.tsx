@@ -1,9 +1,11 @@
 // The page: where a replay comes from (`?replay=<url>`, a dropped or picked file, the `ibc view --replays`
-// library), its loading and errors, and the viewer once it is open.
+// library), its loading and errors, and the viewer once it is open. With `?live=1` the framing page chooses
+// the replay and hears `ready`, `ended` and `error` from here (`live.ts`).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { currentIndex, entryLabel, entryUrl, fetchLibrary, type LibraryEntry } from "../data/library";
 import { fetchReplayBytes, openReplay, type Replay } from "../data/replay";
+import { liveMessage, postToParent, readOptions, type LiveEvent } from "./live";
 import { TopBar } from "./TopBar";
 import { useFileDrop } from "./useFileDrop";
 import { Viewer } from "./Viewer";
@@ -16,8 +18,15 @@ type State =
 
 const base = () => document.baseURI;
 
-function replayParam(): string | null {
-  return new URLSearchParams(location.search).get("replay");
+/** Read once: the replay a live viewer shows never changes, and `?live=` and `?theme=` stay as loaded. */
+const OPTIONS = readOptions(location.search);
+
+/** A page that frames the viewer with a replay chose it: no menu of other replays, no file picker. */
+const FIXED = OPTIONS.live || (window.parent !== window && OPTIONS.replay !== null);
+
+/** Tell the framing page, in live mode only. */
+function tell(type: LiveEvent, message?: string) {
+  if (OPTIONS.live) postToParent(liveMessage(type, OPTIONS.replay, message));
 }
 
 /** Point `?replay=` at a URL (or remove it for a local file) without reloading. */
@@ -32,19 +41,27 @@ function setReplayParam(url: string | null) {
 export function App() {
   const [state, setState] = useState<State>({ kind: "empty" });
   const [library, setLibrary] = useState<LibraryEntry[]>([]);
-  const [param, setParam] = useState(replayParam);
+  const [param, setParam] = useState(OPTIONS.replay);
   const loads = useRef(0);
+  const noReplayTold = useRef(false);
 
   const open = useCallback(async (what: string, bytes: () => Promise<Uint8Array>) => {
     // Only the latest request may show its result.
     const id = ++loads.current;
     setState({ kind: "loading", what });
+    let replay: Replay;
     try {
-      const replay = await openReplay(await bytes(), base());
-      if (id === loads.current) setState({ kind: "ready", what, replay, id });
+      replay = await openReplay(await bytes(), base());
     } catch (e) {
-      if (id === loads.current) setState({ kind: "error", what, message: (e as Error).message || String(e) });
+      if (id !== loads.current) return;
+      const message = (e as Error).message || String(e);
+      setState({ kind: "error", what, message });
+      tell("error", message);
+      return;
     }
+    if (id !== loads.current) return;
+    setState({ kind: "ready", what, replay, id });
+    tell("ready");
   }, []);
 
   const openUrl = useCallback(
@@ -66,12 +83,21 @@ export function App() {
   );
 
   useEffect(() => {
-    const url = replayParam();
-    if (url) openUrl(url);
-    fetchLibrary(base()).then(setLibrary);
+    if (OPTIONS.replay) openUrl(OPTIONS.replay);
+    if (OPTIONS.live) {
+      if (!OPTIONS.replay && !noReplayTold.current) {
+        noReplayTold.current = true;
+        const message = "no replay given: open the viewer with ?replay=<url>&live=1";
+        setState({ kind: "error", what: "the live viewer", message });
+        tell("error", message);
+      }
+    } else if (!FIXED) {
+      fetchLibrary(base()).then(setLibrary);
+    }
   }, [openUrl]);
 
-  const dragging = useFileDrop(openFile);
+  const onEnded = useCallback(() => tell("ended"), []);
+  const dragging = useFileDrop(openFile, !FIXED);
   const ready = state.kind === "ready" ? state : null;
   const title = ready ? `${ready.replay.names[0]} vs ${ready.replay.names[1]}` : "Duel replay viewer";
   useEffect(() => {
@@ -87,6 +113,8 @@ export function App() {
         current={currentIndex(library, param)}
         onPick={(e) => openUrl(entryUrl(e))}
         onFile={openFile}
+        live={OPTIONS.live}
+        fixed={FIXED}
       />
       {state.kind === "loading" && <div className="notice">Loading {state.what}...</div>}
       {state.kind === "error" && (
@@ -96,9 +124,9 @@ export function App() {
         </div>
       )}
       {ready ? (
-        <Viewer key={ready.id} replay={ready.replay} />
+        <Viewer key={ready.id} replay={ready.replay} live={OPTIONS.live} onEnded={onEnded} />
       ) : (
-        state.kind !== "loading" && <Empty library={library} onPick={(e) => openUrl(entryUrl(e))} />
+        state.kind !== "loading" && !FIXED && <Empty library={library} onPick={(e) => openUrl(entryUrl(e))} />
       )}
       {dragging && <div className="drop">Drop an .ibcr replay to open it</div>}
     </div>

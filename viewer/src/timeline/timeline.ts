@@ -111,3 +111,49 @@ export function timeOfTurn(tl: MatchTimeline, turn: number): number {
   if (turn >= tl.turns.length) return tl.duration;
   return tl.turns[Math.max(0, turn)].settled;
 }
+
+// Live mode: the viewer of a streamed final must not show how a match ends before playback gets there. The
+// frontier is the furthest time watched; nothing past it may be shown or reached by seeking.
+
+/** How many turns are fully watched by `time`: turns 0 to n - 1 have reached their settled time. */
+export function settledTurns(tl: MatchTimeline, time: number): number {
+  let lo = 0;
+  let hi = tl.turns.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (tl.turns[mid].settled <= time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Whether the frontier has reached the last turn's outcome, so the result may be shown. */
+export function watchedToEnd(tl: MatchTimeline, frontier: number): boolean {
+  return settledTurns(tl, frontier) >= tl.turns.length;
+}
+
+/** A seek target held between the start and `limit` (the frontier in live mode, else the end). */
+export function clampTime(tl: MatchTimeline, limit: number, time: number): number {
+  return Math.max(0, Math.min(tl.duration, limit, time));
+}
+
+/** The turns the scrubber spans: in live mode the ruleset's turn limit, so the bar does not tell when the
+ * match ends; otherwise the match's own length. */
+export function scrubberSpan(tl: MatchTimeline, maxTurns: number, live: boolean): number {
+  return live ? Math.max(maxTurns, tl.turns.length) : tl.turns.length;
+}
+
+export interface Watch {
+  time: number;
+  /** The furthest time watched. */
+  frontier: number;
+}
+
+/** Move the playhead to `target`. A seek (`advance` false) is held to the frontier; playing and stepping
+ * forward (`advance` true) may pass it and carry it along. Once the match has been watched to its end, nothing
+ * is left to hide and a seek may reach the end frame too. */
+export function moveTo(tl: MatchTimeline, at: Watch, target: number, advance: boolean): Watch {
+  const free = advance || watchedToEnd(tl, at.frontier);
+  const time = clampTime(tl, free ? tl.duration : at.frontier, target);
+  return { time, frontier: Math.max(at.frontier, time) };
+}

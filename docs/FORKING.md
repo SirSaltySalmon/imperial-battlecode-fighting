@@ -89,8 +89,8 @@ names the game".
 - CI (`.github/workflows/`): the wasm job of `ci.yml`, `docs.yml`, `viewer.yml`, `determinism.yml`, and the
   engine and viewer builds of `release.yml`. `deploy/Dockerfile` builds the game's engine for the viewer it
   serves at `/viewer/`.
-- The web front (`web/`): the home page text (`web/src/pages/home.ts`) says what the game is, the page title
-  is in `web/index.html`, and match pages link replays to the viewer at `/viewer/` (`web/src/format.ts`).
+- The web front (`web/`): the home page text (`web/src/routes/home/`) says what the game is, the page title
+  is in `web/index.html`, and match pages link replays to the viewer at `/viewer/` (`web/src/lib/format.ts`).
   The rest of it (teams, submissions, ladder, scrims, tournaments, maps or none) is the platform's API.
 
 ## The test game

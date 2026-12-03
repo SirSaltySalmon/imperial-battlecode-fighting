@@ -1,0 +1,9 @@
+{
+  "GET /v1/submissions": {
+    "status": 500,
+    "body": {
+      "error": "internal",
+      "message": "database is locked"
+    }
+  }
+}

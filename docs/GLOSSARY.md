@@ -233,6 +233,24 @@ set time, seeded from the ladder. Without maps, each pairing plays an odd number
 larger score summed over its matches: for Duel, the HP left), or `seed` (both level, the higher seed
 advanced; flagged for the organisers). `null` while unfinished.
 
+**Live round.** One of the last rounds of a bracket, counted back from the end, that a tournament holds for
+a streamed final (`live_rounds`, 0 by default). Rounds from the end are counted per pairing: 0 for the one
+that decides the champion (a grand final and its reset share 0), otherwise one more than the furthest
+pairing it feeds. In single elimination 1 holds the final, 2 the semi-finals too; in double elimination 1
+holds the grand final, 2 adds the losers final, 3 the top 4.
+
+**Held pairing.** A pairing of a live round. Nothing queues it on its own: an organiser does, when both its
+teams are known, and its result stays **sealed** until the organiser reveals it. Every other pairing is
+queued as soon as its teams are known and is public as soon as it is decided.
+
+**Sealed.** A held pairing that was queued and is not revealed yet: playing, or decided with nobody but the
+organisers able to watch. Its series, matches and replays are for the organisers only (404 to everyone
+else, the two teams included), and its result shows nowhere, not even through the next pairing's seats.
+
+**Reveal.** The organiser's step that makes a sealed pairing public: its result, series and matches. The
+bracket only moves on revealed results, so a reveal is what fills the next seat; revealing the champion's
+pairing finishes the tournament. A revealed result stands.
+
 **Worker.** A machine process (`ibc-worker`) that leases match jobs from the coordinator and plays them with
 `ibc` ([JOBS.md](JOBS.md)). **Trusted** workers give final results and spot-check untrusted ones.
 

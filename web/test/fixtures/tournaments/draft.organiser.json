@@ -1,0 +1,28 @@
+{
+  "GET /v1/tournaments/tn0000000000000004": {
+    "status": 200,
+    "body": {
+      "id": "tn0000000000000004",
+      "name": "Spring open",
+      "format": "single",
+      "status": "draft",
+      "field": {
+        "kind": "all"
+      },
+      "winner": null,
+      "games": 3,
+      "live_rounds": 2,
+      "created_at": "2026-12-03T01:00:00Z",
+      "locked_at": null,
+      "started_at": null,
+      "finished_at": null,
+      "view": "organiser",
+      "maps": [],
+      "map_count": 0,
+      "entrants": [],
+      "excluded": [],
+      "rounds": [],
+      "ranked_paused_until": "2026-12-03T04:00:00Z"
+    }
+  }
+}

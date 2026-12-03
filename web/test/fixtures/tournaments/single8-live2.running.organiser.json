@@ -1,0 +1,384 @@
+{
+  "GET /v1/tournaments/tn0000000000000001": {
+    "status": 200,
+    "body": {
+      "id": "tn0000000000000001",
+      "name": "Live Finals",
+      "format": "single",
+      "status": "running",
+      "field": {
+        "kind": "top",
+        "n": 8
+      },
+      "winner": null,
+      "games": 3,
+      "live_rounds": 2,
+      "created_at": "2026-12-02T18:00:00Z",
+      "locked_at": "2026-12-03T02:30:00Z",
+      "started_at": "2026-12-03T02:45:00Z",
+      "finished_at": null,
+      "view": "organiser",
+      "maps": [],
+      "map_count": 0,
+      "entrants": [
+        {
+          "seed": 1,
+          "team_id": "tb11cac007703",
+          "name": "ram",
+          "rating": 1981,
+          "provisional": false,
+          "submission_id": "sub000000000a06"
+        },
+        {
+          "seed": 2,
+          "team_id": "td896dd84dd35",
+          "name": "siphon",
+          "rating": 1922,
+          "provisional": false,
+          "submission_id": "sub000000000a08"
+        },
+        {
+          "seed": 3,
+          "team_id": "ta33a1e504f4b",
+          "name": "Quorum",
+          "rating": 1790,
+          "provisional": false,
+          "submission_id": "sub000000000a00"
+        },
+        {
+          "seed": 4,
+          "team_id": "tbd007e1fff5d",
+          "name": "gyro",
+          "rating": 1640,
+          "provisional": false,
+          "submission_id": "sub000000000a03"
+        },
+        {
+          "seed": 5,
+          "team_id": "tfcc7b13cc27d",
+          "name": "cortex",
+          "rating": 1563,
+          "provisional": false,
+          "submission_id": "sub000000000a02"
+        },
+        {
+          "seed": 6,
+          "team_id": "t9216964d0a47",
+          "name": "piston",
+          "rating": 1380,
+          "provisional": false,
+          "submission_id": "sub000000000a05"
+        },
+        {
+          "seed": 7,
+          "team_id": "tb57e78dfc0d1",
+          "name": "bulwark",
+          "rating": 1308,
+          "provisional": false,
+          "submission_id": "sub000000000a01"
+        },
+        {
+          "seed": 8,
+          "team_id": "ta12022de0a13",
+          "name": "random",
+          "rating": 1147,
+          "provisional": false,
+          "submission_id": "sub000000000a07"
+        }
+      ],
+      "excluded": [],
+      "rounds": [
+        {
+          "name": "Quarter-finals",
+          "stage": "winners",
+          "round": 1,
+          "from_end": 2,
+          "pairings": [
+            {
+              "idx": 0,
+              "held": false,
+              "revealed": true,
+              "state": "done",
+              "a": "tb11cac007703",
+              "b": "ta12022de0a13",
+              "a_name": "ram",
+              "b_name": "random",
+              "seed_a": 1,
+              "seed_b": 8,
+              "winner": "tb11cac007703",
+              "games_won": [
+                3,
+                0
+              ],
+              "score": [
+                210,
+                40
+              ],
+              "decided_by": "games",
+              "series_id": "s00000000000000c0",
+              "decided": true
+            },
+            {
+              "idx": 1,
+              "held": false,
+              "revealed": true,
+              "state": "done",
+              "a": "tbd007e1fff5d",
+              "b": "tfcc7b13cc27d",
+              "a_name": "gyro",
+              "b_name": "cortex",
+              "seed_a": 4,
+              "seed_b": 5,
+              "winner": "tbd007e1fff5d",
+              "games_won": [
+                1.5,
+                1.5
+              ],
+              "score": [
+                118,
+                96
+              ],
+              "decided_by": "score",
+              "series_id": "s00000000000000c1",
+              "decided": true
+            },
+            {
+              "idx": 2,
+              "held": false,
+              "revealed": true,
+              "state": "done",
+              "a": "td896dd84dd35",
+              "b": "tb57e78dfc0d1",
+              "a_name": "siphon",
+              "b_name": "bulwark",
+              "seed_a": 2,
+              "seed_b": 7,
+              "winner": "td896dd84dd35",
+              "games_won": [
+                1.5,
+                1.5
+              ],
+              "score": [
+                120,
+                120
+              ],
+              "decided_by": "seed",
+              "series_id": "s00000000000000c2",
+              "decided": true
+            },
+            {
+              "idx": 3,
+              "held": false,
+              "revealed": true,
+              "state": "done",
+              "a": "ta33a1e504f4b",
+              "b": "t9216964d0a47",
+              "a_name": "Quorum",
+              "b_name": "piston",
+              "seed_a": 3,
+              "seed_b": 6,
+              "winner": "ta33a1e504f4b",
+              "games_won": [
+                2,
+                1
+              ],
+              "score": [
+                150,
+                90
+              ],
+              "decided_by": "games",
+              "series_id": "s00000000000000c3",
+              "decided": true
+            }
+          ]
+        },
+        {
+          "name": "Semi-finals",
+          "stage": "winners",
+          "round": 2,
+          "from_end": 1,
+          "pairings": [
+            {
+              "idx": 4,
+              "held": true,
+              "revealed": false,
+              "state": "sealed",
+              "a": "tb11cac007703",
+              "b": "tbd007e1fff5d",
+              "a_name": "ram",
+              "b_name": "gyro",
+              "seed_a": 1,
+              "seed_b": 4,
+              "winner": null,
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": "s00000000000000a1",
+              "decided": true
+            },
+            {
+              "idx": 5,
+              "held": true,
+              "revealed": false,
+              "state": "ready",
+              "a": "td896dd84dd35",
+              "b": "ta33a1e504f4b",
+              "a_name": "siphon",
+              "b_name": "Quorum",
+              "seed_a": 2,
+              "seed_b": 3,
+              "winner": null,
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": null,
+              "decided": false
+            }
+          ]
+        },
+        {
+          "name": "Final",
+          "stage": "winners",
+          "round": 3,
+          "from_end": 0,
+          "pairings": [
+            {
+              "idx": 6,
+              "held": true,
+              "revealed": false,
+              "state": "waiting",
+              "a": null,
+              "b": null,
+              "a_name": null,
+              "b_name": null,
+              "seed_a": null,
+              "seed_b": null,
+              "winner": null,
+              "games_won": null,
+              "score": null,
+              "decided_by": null,
+              "series_id": null,
+              "decided": false
+            }
+          ]
+        }
+      ],
+      "ranked_paused_until": "2026-12-03T04:00:00Z"
+    }
+  },
+  "GET /v1/series/s00000000000000a1": {
+    "status": 200,
+    "body": {
+      "series_id": "s00000000000000a1",
+      "kind": "tournament",
+      "team_a": {
+        "team_id": "tb11cac007703",
+        "name": "ram"
+      },
+      "team_b": {
+        "team_id": "tbd007e1fff5d",
+        "name": "gyro"
+      },
+      "games": 3,
+      "state": "done",
+      "wins_a": 3,
+      "wins_b": 0,
+      "draws": 0,
+      "note": null,
+      "created_at": "2026-12-03T02:53:17Z",
+      "finished_at": "2026-12-03T02:53:17Z",
+      "matches": [
+        {
+          "bot_a": {
+            "name": "gyro",
+            "team_id": "tbd007e1fff5d"
+          },
+          "bot_b": {
+            "name": "ram",
+            "team_id": "tb11cac007703"
+          },
+          "created_at": "2026-12-03T02:53:17Z",
+          "finished_at": "2026-12-03T02:53:17Z",
+          "index": 0,
+          "kind": "tournament",
+          "map": null,
+          "match_id": "s21819b5a320dd46c-0",
+          "outcome": "b",
+          "replay_sha256": "c464e695246085eade2924bb672a056163693bc35c1ad611af9373033d5e2dcf",
+          "replay_url": "/v1/matches/s21819b5a320dd46c-0/replay",
+          "score": [
+            0,
+            14
+          ],
+          "seed": 17014617133091249850,
+          "series_id": "s00000000000000a1",
+          "state": "done",
+          "ticks": 94,
+          "verified": true,
+          "winner": 1,
+          "winner_team": "tb11cac007703"
+        },
+        {
+          "bot_a": {
+            "name": "ram",
+            "team_id": "tb11cac007703"
+          },
+          "bot_b": {
+            "name": "gyro",
+            "team_id": "tbd007e1fff5d"
+          },
+          "created_at": "2026-12-03T02:53:17Z",
+          "finished_at": "2026-12-03T02:53:17Z",
+          "index": 1,
+          "kind": "tournament",
+          "map": null,
+          "match_id": "s21819b5a320dd46c-1",
+          "outcome": "a",
+          "replay_sha256": "22a3e80f14e6a5002300de54feab2e4550de732b38e07cbd0d32a75cd8487780",
+          "replay_url": "/v1/matches/s21819b5a320dd46c-1/replay",
+          "score": [
+            16,
+            0
+          ],
+          "seed": 7206568956688575188,
+          "series_id": "s00000000000000a1",
+          "state": "done",
+          "ticks": 96,
+          "verified": true,
+          "winner": 0,
+          "winner_team": "tb11cac007703"
+        },
+        {
+          "bot_a": {
+            "name": "gyro",
+            "team_id": "tbd007e1fff5d"
+          },
+          "bot_b": {
+            "name": "ram",
+            "team_id": "tb11cac007703"
+          },
+          "created_at": "2026-12-03T02:53:17Z",
+          "finished_at": "2026-12-03T02:53:17Z",
+          "index": 2,
+          "kind": "tournament",
+          "map": null,
+          "match_id": "s21819b5a320dd46c-2",
+          "outcome": "b",
+          "replay_sha256": "048f0d76a821388c2e88a50abf7634c0707befa80ff7986c6677c20ce43503d8",
+          "replay_url": "/v1/matches/s21819b5a320dd46c-2/replay",
+          "score": [
+            0,
+            82
+          ],
+          "seed": 8573617476568746376,
+          "series_id": "s00000000000000a1",
+          "state": "done",
+          "ticks": 55,
+          "verified": true,
+          "winner": 1,
+          "winner_team": "tb11cac007703"
+        }
+      ]
+    }
+  }
+}
