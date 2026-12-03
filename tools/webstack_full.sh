@@ -55,10 +55,12 @@ start_coordinator "$BIN" IBC_ADMIN_EMAILS=admin@example.test IBC_REGISTRATION_TO
   IBC_TRUSTED_REGISTRATION_TOKEN=local-trusted IBC_RANKED_INTERVAL_SECS="$INTERVAL" "${SITES[@]}"
 load_patch "$IBC"
 seed_teams
+seed_people
 start_workers "$BIN" "$IBC" local-trusted "$WORKERS"
 
 echo
-echo "[stack] ready: open $URL/   (sign up as admin@example.test for the organisers' pages)"
+echo "[stack] ready: open $URL/   sign in with password $PEOPLE_PASSWORD as admin@example.test (organiser),"
+echo "[stack]   captain@example.test (owns Quorum), mate@example.test (in Quorum) or solo@example.test (no team)"
 echo "[stack] placement series start at once, then ranked rounds every ${INTERVAL}s; logs in $OUT/; Ctrl+C to stop"
 while :; do
   sleep 30

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Api, ApiError, buildUrl, parseRetryAfter, toApiError } from "../src/api";
-import { loadSession } from "../src/session";
+import { Api, ApiError, buildUrl, parseRetryAfter, toApiError } from "../src/lib/api";
+import { loadSession } from "../src/lib/session";
 
 interface Call {
   url: string;

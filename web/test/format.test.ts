@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, type Match, type Pairing } from "../src/api";
+import { ApiError, type Match, type Pairing } from "../src/lib/api";
 import {
   cellText,
   checkTournamentGames,
@@ -11,7 +11,12 @@ import {
   groupSeries,
   isFlagged,
   objectColumns,
+  formatAgo,
+  liveRoundsText,
   pairingSide,
+  pairingStateText,
+  shortId,
+  viewerUrl,
   resultFor,
   safeUrl,
   scoreText,
@@ -22,7 +27,7 @@ import {
   tournamentFacts,
   viewerHref,
   replayPath,
-} from "../src/format";
+} from "../src/lib/format";
 
 const match = (over: Partial<Match> = {}): Match => ({
   match_id: "m1",
@@ -47,6 +52,11 @@ const match = (over: Partial<Match> = {}): Match => ({
 });
 
 const pairing = (over: Partial<Pairing> = {}): Pairing => ({
+  idx: 0,
+  held: false,
+  revealed: true,
+  series_id: "s1",
+  decided: null,
   a: "t1",
   b: "t2",
   a_name: "Alpha",
@@ -92,7 +102,15 @@ describe("labels", () => {
 
 describe("matches", () => {
   it("links the embedded viewer to the same-origin replay", () => {
-    expect(viewerHref("m 1")).toBe("/viewer/?replay=/v1/matches/m%201/replay");
+    const href = viewerHref("m 1");
+    expect(href).toBe("/viewer/?replay=%2Fv1%2Fmatches%2Fm%25201%2Freplay");
+    expect(new URL(href, "http://x").searchParams.get("replay")).toBe("/v1/matches/m%201/replay");
+  });
+  it("opens a sealed game in the viewer's live mode", () => {
+    const url = new URL(viewerUrl("/v1/matches/m1/replay", { live: true }), "http://x");
+    expect(url.searchParams.get("replay")).toBe("/v1/matches/m1/replay");
+    expect(url.searchParams.get("live")).toBe("1");
+    expect(new URL(viewerUrl("/v1/matches/m1/replay"), "http://x").searchParams.has("live")).toBe(false);
   });
   it("asks for the team view of a match the signed-in team played", () => {
     expect(replayPath("m1", "team")).toBe("/v1/matches/m1/replay?view=team");
@@ -149,8 +167,16 @@ describe("brackets", () => {
   it("names sides", () => {
     expect(pairingSide(pairing(), "a")).toBe("Alpha");
     expect(pairingSide(pairing(), "b")).toBe("Beta");
-    expect(pairingSide(pairing({ b: null, b_name: null, state: "bye" }), "b")).toBe("bye");
-    expect(pairingSide(pairing({ b: null, b_name: null, state: "waiting" }), "b")).toBe("to be decided");
+    expect(pairingSide(pairing({ b: null, b_name: null, state: "bye" }), "b")).toBe("Bye");
+    expect(pairingSide(pairing({ b: null, b_name: null, state: "waiting" }), "b")).toBe("To be decided");
+  });
+  it("names every state and the live rounds", () => {
+    const states = ["empty", "bye", "waiting", "running", "ready", "sealed", "done"] as const;
+    expect(new Set(states.map(pairingStateText)).size).toBe(states.length);
+    expect(pairingStateText("sealed")).toBe("Sealed");
+    expect(liveRoundsText(0)).toBe("");
+    expect(liveRoundsText(1)).toBe("The final");
+    expect(liveRoundsText(3)).toBe("The last 3 rounds");
   });
   it("wants an odd map count", () => {
     expect(checkTournamentMaps([])).not.toBeNull();
@@ -166,11 +192,28 @@ describe("brackets", () => {
     expect(checkTournamentGames(2.5)).not.toBeNull();
     expect(checkTournamentGames(Number(""))).not.toBeNull();
   });
-  it("describes a tournament, with a maps part only when there are maps to show", () => {
-    const t = { format: "single" as const, status: "running", games: 3, maps: ["a", "b", "c"] };
-    expect(tournamentFacts(t)).toBe("single elimination · running · 3 games per pairing · maps: a, b, c");
-    expect(tournamentFacts({ ...t, maps: [] })).toBe("single elimination · running · 3 games per pairing");
-    expect(tournamentFacts({ ...t, maps: null, games: 1 })).toBe("single elimination · running · 1 game per pairing");
+  it("describes a tournament, with a maps part only when there are maps", () => {
+    const t = { format: "single" as const, games: 3, maps: ["a", "b", "c"] };
+    expect(tournamentFacts(t)).toEqual(["Single elimination", "3 games per pairing", "maps: a, b, c"]);
+    expect(tournamentFacts({ format: "double", games: 1, maps: [] })).toEqual(["Double elimination", "1 game per pairing"]);
+  });
+});
+
+describe("times and ids", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  it("says how long ago, then the date", () => {
+    expect(formatAgo("2026-12-03T11:59:40Z", now)).toBe("just now");
+    expect(formatAgo("2026-12-03T11:57:00Z", now)).toBe("3 min ago");
+    expect(formatAgo("2026-12-03T09:00:00Z", now)).toBe("3 h ago");
+    expect(formatAgo("2026-12-02T10:00:00Z", now)).toBe("yesterday");
+    expect(formatAgo("2026-11-30T12:00:00Z", now)).toBe("3 days ago");
+    expect(formatAgo("2026-11-01T12:00:00Z", now)).toMatch(/^2026-11-01$/);
+    expect(formatAgo(null, now)).toBe("—");
+    expect(formatAgo("soon", now)).toBe("soon");
+  });
+  it("shortens ids", () => {
+    expect(shortId("sub4ea33d7ada66")).toBe("sub4ea33");
+    expect(shortId("abc")).toBe("abc");
   });
 });
 

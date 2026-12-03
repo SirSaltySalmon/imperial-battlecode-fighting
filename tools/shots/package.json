@@ -1,0 +1,12 @@
+{
+  "name": "ibc-shots",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Screenshots of the website's pages, for agents and people checking UI work",
+  "type": "module",
+  "bin": { "ibc-shots": "shots.mjs" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}

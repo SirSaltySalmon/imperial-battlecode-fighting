@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Local platform for trying the website: builds everything, then runs a coordinator (Duel, no maps) that
 # serves the web app at http://127.0.0.1:18101/ and, when the checkout has a viewer, the viewer at /viewer/,
-# plus one worker that plays the matches. Seeds a sparring team "random-ref" with the random bot live.
-# Data is wiped on every start.
+# plus one worker that plays the matches. Seeds a sparring team "random-ref" with the random bot live, and the
+# accounts of seed_people in tools/lib/stack.sh (password local-dev-pass). Data is wiped on every start.
 #
 #   tools/webstack.sh [--no-build] [--debug]
 #   --no-build    skip the build step on later runs (binaries, viewer and web app already built)
@@ -49,10 +49,13 @@ load_patch "$IBC"
 TEAM="$(api POST /v1/admin/teams -H 'Content-Type: application/json' -d '{"name":"random-ref"}')"
 curl -fsS -X POST -H "Authorization: Bearer $(str token "$TEAM")" --data-binary @bots/random/.ibc/bot.wasm \
   "$URL/v1/submissions?language=rust&live=true" >/dev/null
+BOTS=(random)
+seed_people
 
 start_workers "$BIN" "$IBC" local-trusted 1
 
 echo
-echo "[stack] ready: open $URL/   (sign up as admin@example.test for the organisers' pages)"
+echo "[stack] ready: open $URL/   sign in with password $PEOPLE_PASSWORD as admin@example.test (organiser),"
+echo "[stack]   captain@example.test (owns Quorum), mate@example.test (in Quorum) or solo@example.test (no team)"
 echo "[stack] logs in $OUT/; Ctrl+C to stop"
 wait

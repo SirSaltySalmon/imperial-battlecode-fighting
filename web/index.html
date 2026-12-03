@@ -1,20 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
     <title>Imperial Battlecode</title>
-    <link rel="stylesheet" href="/src/style.css" />
+    <script>
+      // The theme, before first paint: the stored choice, else the system's. src/app/theme.ts owns the key.
+      (function () {
+        var stored = null;
+        try {
+          stored = localStorage.getItem("ibc-theme");
+        } catch (e) {}
+        var dark = stored === "dark" || (stored !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
   </head>
   <body>
-    <header id="top">
-      <a class="brand" href="#/">Imperial Battlecode</a>
-      <nav id="nav"></nav>
-      <div class="spacer"></div>
-      <div id="account"></div>
-    </header>
-    <main id="page"></main>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

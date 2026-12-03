@@ -130,6 +130,41 @@ seed_teams() {
   stack_log "${#BOTS[@]} teams with live submissions: ${BOTS[*]}"
 }
 
+# The password of every account seed_people makes.
+PEOPLE_PASSWORD=local-dev-pass
+
+# EMAIL "DISPLAY NAME": register an account with PEOPLE_PASSWORD and print its session token.
+register_person() {
+  local reply
+  reply="$(curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-IBC-CSRF: 1' \
+    -d "{\"email\":\"$1\",\"password\":\"$PEOPLE_PASSWORD\",\"display_name\":\"$2\"}" "$URL/v1/auth/register")"
+  str session_token "$reply"
+}
+
+# Accounts for trying the website as each kind of person: an organiser (admin@example.test, which the stack
+# lists in IBC_ADMIN_EMAILS), the captain of team "Quorum" with the first Rust bot of BOTS as its live
+# submission, a teammate in Quorum, and someone with no team. All use PEOPLE_PASSWORD.
+seed_people() {
+  local bot="" b captain mate team code
+  for b in "${BOTS[@]}"; do
+    if [ "$(bot_language "$b")" = rust ]; then bot="$b"; break; fi
+  done
+  [ -n "$bot" ] || { stack_log "seed_people: no Rust bot in BOTS"; return 1; }
+  register_person admin@example.test "Ada Organiser" >/dev/null
+  captain="$(register_person captain@example.test "Cass Captain")"
+  mate="$(register_person mate@example.test "Mo Teammate")"
+  register_person solo@example.test "Sol Newcomer" >/dev/null
+  team="$(curl -fsS -X POST -H "Authorization: Bearer $captain" -H 'Content-Type: application/json' \
+    -d '{"name":"Quorum"}' "$URL/v1/teams")"
+  code="$(str join_code "$team")"
+  curl -fsS -X POST -H "Authorization: Bearer $captain" --data-binary "@bots/$bot/.ibc/bot.wasm" \
+    "$URL/v1/submissions?language=rust&live=true&note=first+upload" >/dev/null
+  curl -fsS -X POST -H "Authorization: Bearer $mate" -H 'Content-Type: application/json' \
+    -d "{\"join_code\":\"$code\"}" "$URL/v1/teams/join" >/dev/null
+  stack_log "accounts (password $PEOPLE_PASSWORD): admin@example.test (organiser), captain@example.test" \
+    "(owner of Quorum, live bot $bot), mate@example.test (in Quorum), solo@example.test (no team)"
+}
+
 # Start N workers on the trusted registration token TOKEN, two matches each, logging to OUT/worker-*.log.
 # Appends their pids to PIDS.
 start_workers() {

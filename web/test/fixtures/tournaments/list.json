@@ -1,0 +1,80 @@
+{
+  "GET /v1/tournaments": {
+    "status": 200,
+    "body": {
+      "tournaments": [
+        {
+          "id": "tn0000000000000004",
+          "name": "Spring open",
+          "format": "single",
+          "status": "draft",
+          "field": {
+            "kind": "all"
+          },
+          "winner": null,
+          "games": 3,
+          "live_rounds": 2,
+          "entrants": 0,
+          "created_at": "2026-12-03T01:00:00Z",
+          "locked_at": null,
+          "started_at": null,
+          "finished_at": null
+        },
+        {
+          "id": "tn0000000000000005",
+          "name": "Night bracket",
+          "format": "double",
+          "status": "locked",
+          "field": {
+            "kind": "all"
+          },
+          "winner": null,
+          "games": 3,
+          "live_rounds": 1,
+          "entrants": 8,
+          "created_at": "2026-12-02T21:00:00Z",
+          "locked_at": "2026-12-03T03:00:00Z",
+          "started_at": null,
+          "finished_at": null
+        },
+        {
+          "id": "tn0000000000000001",
+          "name": "Live Finals",
+          "format": "single",
+          "status": "running",
+          "field": {
+            "kind": "top",
+            "n": 8
+          },
+          "winner": null,
+          "games": 3,
+          "live_rounds": 2,
+          "entrants": 8,
+          "created_at": "2026-12-02T18:00:00Z",
+          "locked_at": "2026-12-03T02:30:00Z",
+          "started_at": "2026-12-03T02:45:00Z",
+          "finished_at": null
+        },
+        {
+          "id": "tn0000000000000006",
+          "name": "Practice cup",
+          "format": "single",
+          "status": "finished",
+          "field": {
+            "kind": "top",
+            "n": 4
+          },
+          "winner": "td896dd84dd35",
+          "games": 1,
+          "live_rounds": 0,
+          "entrants": 4,
+          "created_at": "2026-12-01T10:00:00Z",
+          "locked_at": "2026-12-01T11:00:00Z",
+          "started_at": "2026-12-01T11:05:00Z",
+          "finished_at": "2026-12-01T11:40:00Z"
+        }
+      ],
+      "ranked_paused_until": "2026-12-03T04:00:00Z"
+    }
+  }
+}

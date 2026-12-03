@@ -1,0 +1,353 @@
+/*
+ * The site's design tokens and base styles. docs/DESIGN.md says what each token is for and why it has the
+ * value it has; this file is where the values live. Change both in one commit. test/tokens.test.ts reads
+ * this file and fails if a text colour loses contrast against the surfaces it is used on.
+ */
+@import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans/wght.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+/* `dark:` follows the data-theme attribute that index.html sets before first paint. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---- colour roles: light ---- */
+:root {
+  /* surfaces, lowest to highest */
+  --sunken: oklch(0.955 0.005 255);
+  --canvas: oklch(0.975 0.004 255);
+  --surface: oklch(0.995 0.002 255);
+  --raised: oklch(1 0 0);
+  /* a quiet fill over canvas or surface: hover, a neutral tag, a skeleton */
+  --wash: oklch(0.94 0.006 255);
+  /* lines */
+  --line: oklch(0.905 0.006 255);
+  --line-strong: oklch(0.62 0.012 255);
+  /* text, strongest to faintest */
+  --ink: oklch(0.21 0.014 255);
+  --ink-2: oklch(0.38 0.014 255);
+  --ink-3: oklch(0.5 0.014 255);
+  --ink-4: oklch(0.66 0.012 255);
+  /* the one accent: actions, focus, selection, links */
+  --accent: oklch(0.5 0.19 262);
+  --accent-hover: oklch(0.45 0.19 262);
+  --accent-ink: oklch(0.99 0.005 262);
+  --accent-text: oklch(0.46 0.19 262);
+  --accent-soft: oklch(0.94 0.03 262);
+  --accent-line: oklch(0.78 0.09 262);
+  /* the two sides of a match: data, never decoration */
+  --ember: oklch(0.52 0.16 45);
+  --ember-soft: oklch(0.95 0.03 55);
+  --tide: oklch(0.47 0.09 205);
+  --tide-soft: oklch(0.95 0.025 205);
+  /* status: always with a word or a glyph */
+  --ok: oklch(0.46 0.12 152);
+  --ok-soft: oklch(0.95 0.035 152);
+  --warn: oklch(0.48 0.1 75);
+  --warn-soft: oklch(0.955 0.045 90);
+  --bad: oklch(0.5 0.19 27);
+  --bad-soft: oklch(0.955 0.025 27);
+  --bad-fill: oklch(0.5 0.19 27);
+  --scrim: oklch(0.21 0.014 255 / 0.4);
+  --overlay-shadow: 0 0 0 1px oklch(0.21 0.014 255 / 0.08), 0 4px 12px -2px oklch(0.21 0.014 255 / 0.1),
+    0 16px 32px -8px oklch(0.21 0.014 255 / 0.12);
+  color-scheme: light;
+}
+
+/* ---- colour roles: dark ---- */
+[data-theme="dark"] {
+  --sunken: oklch(0.15 0.008 255);
+  --canvas: oklch(0.175 0.008 255);
+  --surface: oklch(0.205 0.009 255);
+  --raised: oklch(0.24 0.01 255);
+  --wash: oklch(0.255 0.011 255);
+  --line: oklch(0.285 0.01 255);
+  --line-strong: oklch(0.53 0.014 255);
+  --ink: oklch(0.94 0.005 255);
+  --ink-2: oklch(0.79 0.01 255);
+  --ink-3: oklch(0.67 0.012 255);
+  --ink-4: oklch(0.53 0.012 255);
+  --accent: oklch(0.5 0.18 262);
+  --accent-hover: oklch(0.545 0.18 262);
+  --accent-ink: oklch(0.99 0.005 262);
+  --accent-text: oklch(0.76 0.12 262);
+  --accent-soft: oklch(0.29 0.06 262);
+  --accent-line: oklch(0.45 0.12 262);
+  --ember: oklch(0.76 0.14 55);
+  --ember-soft: oklch(0.29 0.045 55);
+  --tide: oklch(0.78 0.1 200);
+  --tide-soft: oklch(0.29 0.035 205);
+  --ok: oklch(0.78 0.14 152);
+  --ok-soft: oklch(0.28 0.045 152);
+  --warn: oklch(0.82 0.12 85);
+  --warn-soft: oklch(0.29 0.045 85);
+  --bad: oklch(0.74 0.15 25);
+  --bad-soft: oklch(0.28 0.05 25);
+  --bad-fill: oklch(0.52 0.18 27);
+  --scrim: oklch(0.1 0.008 255 / 0.6);
+  --overlay-shadow: 0 0 0 1px oklch(1 0 0 / 0.08), 0 16px 32px -8px oklch(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* Only these colours exist as utilities: no bg-red-500, no text-gray-400. */
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+  --color-sunken: var(--sunken);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-wash: var(--wash);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-ember: var(--ember);
+  --color-ember-soft: var(--ember-soft);
+  --color-tide: var(--tide);
+  --color-tide-soft: var(--tide-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-fill: var(--bad-fill);
+  --color-scrim: var(--scrim);
+
+  --shadow-*: initial;
+  --shadow-overlay: var(--overlay-shadow);
+}
+
+@theme {
+  --font-*: initial;
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Seven sizes, under Tailwind's usual names. text-base (14px) is the interface; text-lg (16px) is prose. */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.125rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.25rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.875rem;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.375rem;
+  --text-3xl--letter-spacing: -0.02em;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* 4 controls and tags, 6 panels, 8 overlays. `full` is for dots and avatars only. */
+  --radius-*: initial;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 9999px;
+
+  /* One curve for things arriving and leaving, one for things moving across the screen. */
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  /* Overlays arrive in 180ms and leave in 120ms; the drawer takes 260ms because it travels further. */
+  --animate-*: initial;
+  --animate-overlay-in: overlay-in 180ms var(--ease-out);
+  --animate-overlay-out: overlay-out 120ms var(--ease-out) forwards;
+  --animate-fade-in: fade-in 180ms var(--ease-out);
+  --animate-fade-out: fade-out 120ms var(--ease-out) forwards;
+  --animate-drawer-in: drawer-in 260ms var(--ease-out);
+  --animate-drawer-out: drawer-out 180ms var(--ease-out) forwards;
+  --animate-spin: spin 700ms linear infinite;
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
+
+  --container-prose: 68ch;
+  --container-form: 28rem;
+  --container-page: 70rem;
+}
+
+/* Durations are the numeric utilities duration-120 (feedback), duration-180 (state), duration-260 (overlays). */
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scrollbar-color: var(--line-strong) transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    min-height: 100dvh;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  /* One focus ring everywhere. Components do not restyle it. */
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+    font-size: 0.9286em;
+  }
+
+  button,
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+/* Diagonal hatching: "there is something here you cannot see yet" (a sealed pairing, an undecided seat). */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 7px);
+}
+
+/* Numbers that change or line up in columns. */
+@utility nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Extends a small control's pointer target to 40px without changing its box. */
+@utility hit {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 2.5rem);
+    height: max(100%, 2.5rem);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* How far overlays travel. Reduced motion keeps the fade and drops the movement. */
+:root {
+  --enter-scale: 0.97;
+  --enter-shift: 4px;
+  --drawer-shift: -100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --enter-scale: 1;
+    --enter-shift: 0px;
+    --drawer-shift: 0%;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--enter-shift)) scale(var(--enter-scale));
+  }
+}
+
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+    transform: scale(var(--enter-scale));
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--drawer-shift));
+  }
+}
+
+@keyframes drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--drawer-shift));
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes skeleton {
+  50% {
+    opacity: 0.55;
+  }
+}
