@@ -10,14 +10,15 @@ You need git. Nothing else has to be installed:
 
 ```
 git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
-./ibc run bots/py-starter bots/rust-starter
+./ibc run bots/py-starter bots/py-starter
 ./ibc view
 ```
 
 `./ibc` is the compiled `ibc` for your machine, already in this repository. `./ibc run` plays one match
 and prints the result; `./ibc view` opens that match in your browser. On Windows, type `ibc` in cmd or
-`.\ibc` in PowerShell instead of `./ibc`. Python bots need no compiler and no network; the Rust starter
-needs Rust, which `ibc` installs on its first build if you have none ([Compilers](#compilers)).
+`.\ibc` in PowerShell instead of `./ibc`. This match downloads nothing, because Python bots need no
+compiler. Running a Rust or C++ bot (for example `./ibc run bots/rust-starter bots/py-starter`) installs
+that language's compiler the first time; [Compilers](#compilers) says what gets installed, and when.
 
 To keep your work in a GitHub repository of your own, press "Use this template" on the template's GitHub
 page and clone the copy it makes instead; only the URL and the directory name change.

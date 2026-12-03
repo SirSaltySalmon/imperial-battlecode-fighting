@@ -20,14 +20,16 @@ needs nothing installed but git:
 
 ```
 git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
-./ibc run bots/py-starter bots/rust-starter
+./ibc run bots/py-starter bots/py-starter
 ./ibc view
 ./setup.sh                                   # optional, once: ibc on PATH, and the compilers
 ```
 
-`./ibc` (`ibc` or `.\ibc` on Windows) runs the `ibc` for the machine. Python bots need no compiler; for a
-Rust or C++ bot, `ibc` installs one on the first build (Rust through rustup, C++'s wasi-sdk into its
-cache). The template is what `ibc init` writes into an empty directory. [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md)
+`./ibc` (`ibc` or `.\ibc` on Windows) runs the `ibc` for the machine. That first match downloads nothing,
+because Python bots need no compiler. Running a Rust or C++ bot (for example
+`./ibc run bots/rust-starter bots/py-starter`) installs that language's compiler the first time (Rust
+through rustup, C++'s wasi-sdk into ibc's cache); [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md#what-gets-installed-and-when)
+says what gets installed, and when. The template is what `ibc init` writes into an empty directory. [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md)
 is the guide: the loop, reading a match, strategy, comparing bots fairly and submitting.
 
 | Page | What it is |

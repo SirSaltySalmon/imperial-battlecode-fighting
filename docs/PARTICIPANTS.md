@@ -16,7 +16,7 @@ You need git; nothing else has to be installed first. Get the template repositor
 
 ```
 git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
-./ibc run bots/py-starter bots/rust-starter
+./ibc run bots/py-starter bots/py-starter
 ./ibc view
 ```
 
@@ -25,8 +25,10 @@ clone the copy it makes instead.
 
 `./ibc` is a small launcher that runs the compiled `ibc` for your machine; the template carries one for
 each of macOS, Linux and Windows, on x86_64 and arm64. On Windows, type `ibc` in cmd or `.\ibc` in
-PowerShell instead of `./ibc`. Nothing is downloaded for a Python bot; the Rust starter needs Rust, which
-`ibc` installs on its first build if you have none (below).
+PowerShell instead of `./ibc`. This match downloads nothing, because Python bots need no compiler.
+Running a Rust or C++ bot (for example `./ibc run bots/rust-starter bots/py-starter`) installs that
+language's compiler the first time; [What gets installed, and when](#what-gets-installed-and-when) has the
+details.
 
 Once, and optionally, run the setup script:
 
@@ -270,8 +272,9 @@ A simple bot uses a few hundred fuel a turn, a small part of the budget. A bot t
 paused and resumes next turn; its robot idles that turn unless it had already chosen an action.
 `summary.json` reports how many turns that happened (`teams[i].fuel.out_of_fuel_turns`). A bot that crashes
 idles for the rest of the match. The budgets are scaled per language, since interpreted code costs more
-fuel for the same work; `ibc rules` prints them. A Python bot still spends about its first 17 turns out of
-fuel while its interpreter starts ([sdk/python/README.md](../sdk/python/README.md), "Fuel and memory").
+fuel for the same work; `ibc rules` prints them. So a Python bot gets more fuel per turn than a compiled
+one, because interpreted code is slower. A Python bot's top-level code runs at the start of the match, within
+the first turn's budget ([sdk/python/README.md](../sdk/python/README.md), "Fuel and memory").
 
 Build with `ibc build` (optimised) for anything you measure. `ibc build --debug` is for finding a crash: an
 arithmetic overflow panics with its file and line in your log, but the build costs more fuel and can play a
