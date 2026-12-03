@@ -1,29 +1,35 @@
-//! `ibc view [replay.ibcr] [--replays DIR] [--port N] [--viewer-dir DIR]`: serve the built replay viewer on
-//! localhost, with one replay to open and optionally a folder of replays to pick from, and print the URL.
-//! The game adds its own options and routes (`game::ViewArgs`, `game::ViewRoutes`), and may name a page to
-//! open instead of the viewer.
+//! `ibc view [replay.ibcr] [--replays DIR] [--port N] [--viewer-dir DIR] [--no-open]`: serve the built replay
+//! viewer on localhost, with one replay to open and optionally a folder of replays to pick from, print the
+//! URL and open it in the default browser (`launch`). Without a replay or `--replays` it opens the last
+//! match: the replay `ibc run` writes by default (`job::DEFAULT_OUT_DIR`). The game adds its own options and
+//! routes (`game::ViewArgs`, `game::ViewRoutes`), and may name a page to open instead of the viewer; then
+//! the last match is offered when there is one and not required.
+//!
+//! The browser is left alone with `--no-open`, and when stdout is not a terminal (scripts, tests). The port
+//! is `launch::DEFAULT_PORT`, or any free one when that is taken; a `--port` that is taken is an error.
 //!
 //! The viewer is a static site built with Node (`viewer/`, `npm run build`). It is deliberately not embedded
-//! in this binary, so building `ibc` never needs Node: the files are served from a directory instead, found
-//! through `--viewer-dir`, the viewer bundled with a release archive or pip install, `IBC_VIEWER_DIR`, or a
-//! `viewer/dist` next to the working directory or the binary.
+//! in this binary, so building `ibc` never needs Node: the files are served from a directory instead, the
+//! first of `--viewer-dir`, the `viewer` folder beside the binary (where `setup.sh` installs it from a
+//! release archive), `IBC_VIEWER_DIR`, or a `viewer/dist` above the working directory or the binary.
 //!
 //! The server is std-only, binds to 127.0.0.1, answers GET and HEAD, and serves nothing outside the viewer
 //! directory except the one replay at `/replay.ibcr` and the `.ibcr` files of the `--replays` folder
 //! (`view_library`), and what the game's routes answer, POSTs included.
 
+mod launch;
+
 use crate::game;
 use crate::view_library as library;
 use anyhow::{anyhow, bail, Context, Result};
 use clap::Parser;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 const REPLAY_ROUTE: &str = "/replay.ibcr";
-const VIEWER_DIR_ENV: &str = "IBC_VIEWER_DIR";
 /// The largest request body read (a POST to the game's routes); a larger one is answered with a 413.
 pub(crate) const MAX_BODY: usize = 64 * 1024;
 /// How much of a too-large request body is read and dropped before the 413.
@@ -32,20 +38,24 @@ const DRAIN_LIMIT: usize = 4 * 1024 * 1024;
 #[derive(Parser, Debug)]
 #[command(
     name = "ibc view",
-    about = "Serve the replay viewer on localhost and print its URL"
+    about = "Open the last match, or a replay, in the replay viewer in your browser"
 )]
 struct Args {
-    /// Replay to open (without one the viewer starts empty: drop a file onto the page)
+    /// Replay to open (default: the last match, out/run/replay.ibcr, unless --replays is given)
     replay: Option<PathBuf>,
     /// Folder of replays to offer in the viewer's menu (searched a few levels deep)
     #[arg(long)]
     replays: Option<PathBuf>,
-    /// Port to listen on (default: any free port)
-    #[arg(long, default_value_t = 0)]
-    port: u16,
-    /// Directory with the built viewer (`viewer/dist`); also read from IBC_VIEWER_DIR
+    /// Port to listen on; it must be free (default: 8778, or any free port when that is taken; 0: any)
+    #[arg(long)]
+    port: Option<u16>,
+    /// Directory with the built viewer (default: the `viewer` folder beside ibc, IBC_VIEWER_DIR, or the
+    /// repository's `viewer/dist`)
     #[arg(long)]
     viewer_dir: Option<PathBuf>,
+    /// Only print the URL; do not open a browser (also the case when stdout is not a terminal)
+    #[arg(long)]
+    no_open: bool,
     #[command(flatten)]
     game: game::ViewArgs,
 }
@@ -115,12 +125,9 @@ impl Response {
 
 pub fn run(args: Vec<String>) -> Result<()> {
     let args = Args::parse_from(std::iter::once("ibc view".to_string()).chain(args));
-    let root = find_viewer_dir(args.viewer_dir.as_deref())?;
-    if let Some(replay) = &args.replay {
-        let bytes =
-            std::fs::read(replay).with_context(|| format!("reading {}", replay.display()))?;
-        ibc_replay::Replay::decode(&bytes).map_err(|e| anyhow!("{}: {e}", replay.display()))?;
-    }
+    let root = launch::find_viewer_dir(args.viewer_dir.as_deref())?;
+    let routes = game::ViewRoutes::new(&args.game, &root)?;
+    let replay = replay_to_serve(args.replay, args.replays.is_some(), routes.page().is_some())?;
     let library = match &args.replays {
         Some(dir) => Some(
             dir.canonicalize()
@@ -128,16 +135,21 @@ pub fn run(args: Vec<String>) -> Result<()> {
         ),
         None => None,
     };
-    let routes = game::ViewRoutes::new(&args.game, &root)?;
-    let listener = TcpListener::bind(("127.0.0.1", args.port))
-        .with_context(|| format!("listening on 127.0.0.1:{}", args.port))?;
+    let listener = launch::bind(args.port)?;
     let port = listener.local_addr()?.port();
-    let page = match (routes.page(), &args.replay) {
+    let page = match (routes.page(), &replay) {
         (Some(page), _) => page.to_string(),
         (None, Some(_)) => format!("?replay={REPLAY_ROUTE}"),
         (None, None) => String::new(),
     };
-    println!("http://127.0.0.1:{port}/{page}");
+    let url = format!("http://127.0.0.1:{port}/{page}");
+    println!("{url}");
+    if let Some(replay) = &replay {
+        eprintln!(
+            "showing {} (reload the page to see it again after it changes)",
+            replay.display()
+        );
+    }
     eprintln!("serving {} (Ctrl-C to stop)", root.display());
     if let Some(dir) = &library {
         eprintln!("offering the replays under {}", dir.display());
@@ -145,11 +157,15 @@ pub fn run(args: Vec<String>) -> Result<()> {
     for note in routes.notes() {
         eprintln!("{note}");
     }
+    // The listener is bound, so the browser's first request waits in its queue until `serve` takes it.
+    if !args.no_open && std::io::stdout().is_terminal() {
+        launch::open_browser(&url);
+    }
     serve(
         listener,
         Arc::new(Site {
             root,
-            replay: args.replay,
+            replay,
             library,
             game: routes,
         }),
@@ -157,65 +173,63 @@ pub fn run(args: Vec<String>) -> Result<()> {
     Ok(())
 }
 
-/// Where the pip wheel installs the viewer, maps and docs, relative to the environment's prefix.
-const PIP_SHARE: &str = "share/imperial-battlecode";
-
-/// Where a pip install of `exe` keeps its data: `<prefix>/share/imperial-battlecode`, with the binary in
-/// `<prefix>/bin` (or `Scripts`); and for a Windows `--user` install, whose scripts are one level deeper
-/// (`%APPDATA%\Python\Python3XX\Scripts`), `%APPDATA%\Python\share\imperial-battlecode`.
-pub fn pip_share_dirs(exe: &Path) -> Vec<PathBuf> {
-    exe.ancestors()
-        .skip(2)
-        .take(2)
-        .map(|prefix| prefix.join(PIP_SHARE))
-        .collect()
-}
-
-/// The viewer shipped with this binary: `<exe dir>/viewer` in a release archive, or the pip data dir.
-fn bundled_viewer() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let mut candidates = vec![exe.parent()?.join("viewer")];
-    candidates.extend(pip_share_dirs(&exe).into_iter().map(|d| d.join("viewer")));
-    candidates
-        .into_iter()
-        .find(|dir| dir.join("index.html").is_file())
-}
-
-/// The directory to serve: `--viewer-dir`, the bundled viewer, `IBC_VIEWER_DIR`, then a checkout's
-/// `viewer/dist`; the first that holds an `index.html`.
-pub(crate) fn find_viewer_dir(flag: Option<&Path>) -> Result<PathBuf> {
-    let explicit = flag
-        .map(Path::to_path_buf)
-        .or_else(bundled_viewer)
-        .or_else(|| std::env::var_os(VIEWER_DIR_ENV).map(PathBuf::from));
-    if let Some(dir) = explicit {
-        if !dir.join("index.html").is_file() {
-            bail!(
-                "{} has no index.html: build the viewer with `npm run build` in viewer/",
-                dir.display()
-            );
+/// The replay to serve (`choose_replay`), checked to decode. A last match that does not is an error, or is
+/// left out when the game opens a page of its own.
+fn replay_to_serve(
+    named: Option<PathBuf>,
+    folder: bool,
+    game_page: bool,
+) -> Result<Option<PathBuf>> {
+    let automatic = named.is_none();
+    let replay = choose_replay(named, folder, game_page, &last_match())?;
+    let Some(Err(e)) = replay.as_deref().map(check_replay) else {
+        return Ok(replay);
+    };
+    match (automatic, game_page) {
+        (false, _) => Err(e),
+        (true, true) => {
+            eprintln!("not offering the last match: {e:#}");
+            Ok(None)
         }
-        return dir
-            .canonicalize()
-            .with_context(|| format!("resolving {}", dir.display()));
+        (true, false) => {
+            bail!("{e:#}\n(play the match again with `ibc run`, or name another replay)")
+        }
     }
-    // A checkout: `viewer/dist` beside the working directory or beside the binary (target/release/ibc).
-    let mut starts = Vec::new();
-    starts.extend(std::env::current_dir().ok());
-    starts.extend(std::env::current_exe().ok());
-    for start in &starts {
-        for dir in start.ancestors() {
-            let candidate = dir.join("viewer").join("dist");
-            if candidate.join("index.html").is_file() {
-                return candidate
-                    .canonicalize()
-                    .with_context(|| format!("resolving {}", candidate.display()));
-            }
-        }
+}
+
+fn check_replay(path: &Path) -> Result<()> {
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    ibc_replay::Replay::decode(&bytes).map_err(|e| anyhow!("{}: {e}", path.display()))?;
+    Ok(())
+}
+
+/// The replay `ibc run` writes when not told where: the last match played here.
+fn last_match() -> PathBuf {
+    Path::new(crate::job::DEFAULT_OUT_DIR).join(crate::job::REPLAY_FILE)
+}
+
+/// The replay to serve: the one named; none with a replay folder; else `last`, the last match, which must
+/// exist unless the game opens a page of its own.
+fn choose_replay(
+    named: Option<PathBuf>,
+    folder: bool,
+    game_page: bool,
+    last: &Path,
+) -> Result<Option<PathBuf>> {
+    if named.is_some() || folder {
+        return Ok(named);
+    }
+    if last.is_file() {
+        return Ok(Some(last.to_path_buf()));
+    }
+    if game_page {
+        return Ok(None);
     }
     bail!(
-        "the built viewer was not found. Build it (`cd viewer && npm install && npm run build`) and run \
-         `ibc view` from the repository, or point --viewer-dir / {VIEWER_DIR_ENV} at a built `viewer/dist`"
+        "no match to show: {} does not exist. Play one first, then open it:\n  \
+         ibc run bots/<yours> bots/<opponent>\n  ibc view\n\
+         (or name a replay, `ibc view FILE.ibcr`, or a folder of them, `ibc view --replays DIR`)",
+        last.display()
     )
 }
 
@@ -309,6 +323,10 @@ fn dispatch(site: &Site, request: &Request) -> Response {
             Response::text("403 Forbidden", "not a local host name")
         }
         "GET" | "HEAD" => respond(site, &request.target),
+        // The port is predictable, so a page on another site could post to the game's routes blind.
+        "POST" if !request.header("origin").is_none_or(is_local_origin) => {
+            Response::text("403 Forbidden", "not a local origin")
+        }
         "POST" => site.game.post(request).unwrap_or_else(not_allowed),
         _ => not_allowed(),
     }
@@ -329,6 +347,11 @@ pub(crate) fn is_local_host(host: &str) -> bool {
         name.to_ascii_lowercase().as_str(),
         "127.0.0.1" | "localhost" | "::1"
     )
+}
+
+/// The `Origin` a browser sends with a request from a page this server served.
+fn is_local_origin(origin: &str) -> bool {
+    origin.strip_prefix("http://").is_some_and(is_local_host)
 }
 
 fn respond(site: &Site, target: &str) -> Response {
@@ -539,6 +562,19 @@ mod tests {
             "{head}"
         );
         assert!(request("POST / HTTP/1.1\r\n\r\n").starts_with("HTTP/1.1 405 "));
+        let own = format!(
+            "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://127.0.0.1:{}\r\n\r\n",
+            addr.port()
+        );
+        assert!(request(&own).starts_with("HTTP/1.1 405 "));
+        for origin in [
+            "https://evil.example",
+            "null",
+            "http://localhost.evil.example",
+        ] {
+            let foreign = format!("POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: {origin}\r\n\r\n");
+            assert!(request(&foreign).starts_with("HTTP/1.1 403 "), "{origin}");
+        }
         let rebound = request("GET /replay.ibcr HTTP/1.1\r\nhost: evil.example:8080\r\n\r\n");
         assert!(
             rebound.starts_with("HTTP/1.1 403 ") && !rebound.contains("IBCRdata"),
@@ -653,11 +689,58 @@ mod tests {
     fn finds_an_explicit_viewer_dir_or_explains() {
         let (base, site) = site("find", false);
         assert_eq!(
-            find_viewer_dir(Some(&base.join("dist"))).unwrap(),
+            launch::find_viewer_dir(Some(&base.join("dist"))).unwrap(),
             site.root
         );
-        let err = find_viewer_dir(Some(&base)).unwrap_err().to_string();
-        assert!(err.contains("npm run build"), "{err}");
+        let err = launch::find_viewer_dir(Some(&base))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("has no index.html"), "{err}");
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn opens_the_last_match_unless_told_otherwise() {
+        let base =
+            std::env::temp_dir().join(format!("ibc-view-test-{}-choose", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let last = base.join("out").join("run").join("replay.ibcr");
+        let named = base.join("named.ibcr");
+        let named_arg = || Some(named.clone());
+
+        // No match played yet: say how to play one.
+        let err = choose_replay(None, false, false, &last)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("ibc run") && err.contains("ibc view"), "{err}");
+        // A game page needs no replay; a folder of replays brings none; a named one is used as it is.
+        assert_eq!(choose_replay(None, false, true, &last).unwrap(), None);
+        assert_eq!(choose_replay(None, true, false, &last).unwrap(), None);
+        assert_eq!(
+            choose_replay(named_arg(), false, false, &last).unwrap(),
+            named_arg()
+        );
+
+        std::fs::create_dir_all(last.parent().unwrap()).unwrap();
+        std::fs::write(&last, b"IBCR").unwrap();
+        assert_eq!(
+            choose_replay(None, false, false, &last).unwrap(),
+            Some(last.clone())
+        );
+        assert_eq!(
+            choose_replay(None, false, true, &last).unwrap(),
+            Some(last.clone())
+        );
+        assert_eq!(
+            choose_replay(named_arg(), true, false, &last).unwrap(),
+            named_arg()
+        );
+        assert_eq!(choose_replay(None, true, false, &last).unwrap(), None);
+        assert_eq!(
+            last_match(),
+            Path::new("out").join("run").join("replay.ibcr")
+        );
         std::fs::remove_dir_all(base).unwrap();
     }
 }

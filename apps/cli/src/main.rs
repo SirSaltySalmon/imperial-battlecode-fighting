@@ -59,7 +59,7 @@ enum Command {
         #[arg(long, default_value_t = 0)]
         seed: u64,
         /// Output directory for replay.ibcr, summary.json and the team logs
-        #[arg(short, long, default_value = "out/run")]
+        #[arg(short, long, default_value = job::DEFAULT_OUT_DIR)]
         out: PathBuf,
         /// Also write frames.jsonl (full state of every tick)
         #[arg(long)]
@@ -101,7 +101,8 @@ enum Command {
         #[command(subcommand)]
         command: ToolchainCommand,
     },
-    /// Serve the replay viewer on localhost: ibc view [replay.ibcr] [--port N] [--viewer-dir DIR]
+    /// Open the last match (or a replay) in the browser: ibc view [replay.ibcr] [--replays DIR] [--no-open]
+    #[command(disable_help_flag = true)]
     View {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
