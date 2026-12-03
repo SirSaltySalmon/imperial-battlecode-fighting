@@ -12,8 +12,11 @@ Start with the glossary: every page uses its words in exactly its sense.
 | [PARTICIPANTS.md](PARTICIPANTS.md) | Writing a bot: set up, the loop, reading a match, strategy, comparing bots, submitting |
 | [REPLAY.md](REPLAY.md) | The replay format, and the frame, summary and rules JSON that tools and the viewer read |
 
-`ibc init` copies RULES.md, ABI.md and PARTICIPANTS.md into every participant workspace, with the SDK pages
-(`sdk/rust/README.md` as `SDK-RUST.md`, `sdk/cpp/README.md` as `SDK-CPP.md`).
+Participants read these in the template repository
+([SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template)), which is
+what `ibc init` writes into an empty directory: RULES.md, ABI.md and PARTICIPANTS.md with the ruleset in
+`sdk/docs/`, and each SDK's README in its own directory (`sdk/rust/README.md`, `sdk/cpp/README.md`,
+`sdk/python/README.md`). The template's own README is [apps/cli/templates/workspace/README.md](../apps/cli/templates/workspace/README.md).
 
 ## Running the platform and a contest
 

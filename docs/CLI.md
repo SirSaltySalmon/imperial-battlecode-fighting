@@ -45,18 +45,36 @@ server (CI, several accounts).
 | `ibc replay download MATCH_ID [-o FILE] [--view public\|team]` | Saves the replay (default `out/replays/<MATCH_ID>.ibcr`) and reads its header. Then `ibc replay verify FILE` or `ibc view FILE`. |
 | `ibc maps pull [--dir maps] [--all]` | For games with maps: writes the platform's map pool into `<dir>`, checking each file's sha256 against the list. Duel has no maps, so its pool is empty. |
 
+## Getting `ibc`
+
+Participants do not install `ibc`: the template repository
+([SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template)) carries
+it compiled for six platforms (macOS, Linux and Windows, on x86_64 and arm64) under `sdk/bin/`, with a
+launcher at its root (`./ibc`; `ibc.cmd` for cmd and PowerShell) that runs the right one.
+
+| Command | What it does |
+|---|---|
+| `./setup.sh [update] [python] [rust] [cpp]` | Optional. Copies `ibc` and the viewer to `~/.ibc/bin` (`%USERPROFILE%\.ibc\bin`) and adds it to PATH in the shell's profile, then installs the compilers of the languages named, all three when none is. `setup.cmd` is the same for Windows without bash. |
+| `./setup.sh update` | Downloads the current template and replaces `ibc`, `ibc.cmd`, `setup.sh`, `setup.cmd` and `sdk/` with its copies; never touches `bots/`. In a clone, `git pull` does the same. `ibc update` prints this command. |
+| `ibc toolchain install [rust] [cpp]` | Installs a compiler now instead of on a bot's first build. Rust: the `wasm32-wasip1` target through rustup, or Rust itself with the official rustup installer when there is no `cargo`. C++: the pinned wasi-sdk, into ibc's cache. |
+| `ibc toolchain status` | What is installed, and where. |
+| `ibc init DIR` | Writes the template into an empty directory; `ibc init .` rewrites `sdk/` and never touches `bots/`. |
+
+[PARTICIPANTS.md](PARTICIPANTS.md) walks a participant through it.
+
 ## Local matches
 
-`ibc run BOT_A [BOT_B]` plays one match on this machine; `ibc run-batch` plays many (docs/JOBS.md, part A).
-Duel has no maps, so neither takes one: a manifest line of `run-batch` is `botA botB seed outdir`, and a
-`--jsonl` job leaves out `"map"`. Given a map anyway (`--map`, or `[run] map` in `ibc.toml`), Duel refuses
-the match with `Duel has no maps: run it without a scenario`; `run-batch` reports that as the job's failure
-(`FAILED`, or the `failed` event of `--jsonl`), like any match that cannot run.
+`ibc run BOT_A BOT_B` plays one match on this machine; `ibc run-batch` plays many ([JOBS.md](JOBS.md),
+part A). `ibc view` opens the last match (`out/run/replay.ibcr`) in the default browser. Duel has no maps,
+so neither `run` nor `run-batch` takes one: a manifest line of `run-batch` is `botA botB seed outdir`, and a
+`--jsonl` job leaves out `"map"`. Given a map anyway (`--map`), Duel refuses the match with
+`Duel has no maps: run it without a scenario`; `run-batch` reports that as the job's failure (`FAILED`, or
+the `failed` event of `--jsonl`), like any match that cannot run.
 
 The commands and files that belong to Duel rather than to the platform (`ibc rules`, the SDKs, docs and
 rules that `ibc init` writes, the templates of `ibc new`, the game's lines of `ibc version`) all come from
 one directory, `game/cli/`, through its `mod.rs`: the CLI's game module, which `apps/cli` compiles in
-(`docs/FORKING.md` lists what it provides).
+([FORKING.md](FORKING.md) lists what it provides).
 
 ## Debug builds and bot output
 

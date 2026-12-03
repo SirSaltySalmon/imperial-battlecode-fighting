@@ -279,8 +279,11 @@ line `the-game` in the root `Cargo.toml`.
 **Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
 platform's own tests play so that they need no real game. It is never played on a ladder.
 
-**Workspace.** A participant's directory made by `ibc init`: the SDK, these docs and the rules under
-`sdk/` (with `sdk/VERSION`, which marks the workspace), and bots under `bots/`.
+**Workspace.** A participant's directory: a clone of the template repository
+(`SirSaltySalmon/ibc-fighting-template`), which is what `ibc init` writes into an empty directory. It holds
+the launchers (`ibc`, `ibc.cmd`), the setup scripts, bots under `bots/`, and `sdk/`, which belongs to `ibc`:
+the compiled `ibc` for each platform, the replay viewer, the SDKs, these docs and the rules (`sdk/docs/`).
+The file `sdk/VERSION` marks a directory as a workspace and names the `ibc` that wrote `sdk/`.
 
 ## Versions
 

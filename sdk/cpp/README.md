@@ -1,24 +1,23 @@
 # C++ SDK for Duel
 
-One header, `ibc.h` (C++20). `ibc init` writes it to `.ibc/include`, and `ibc build` compiles every
-`src/**/*.cpp` of a bot with it on the include path, using wasi-sdk's clang. It has the same calls as the
+One header, `ibc.h` (C++20). In the template repository it is `sdk/cpp/ibc.h`, and `ibc build` compiles
+every `src/**/*.cpp` of a bot with it on the include path, using wasi-sdk's clang. It has the same calls as the
 Rust SDK; where Rust has a method on `Action` (`from_id`, `name`, `cost`), C++ has a free function
 (`ibc::action_from_id`, `ibc::name`, `ibc::cost`).
 
 ## Setup
 
+The compiler is wasi-sdk, pinned to one release. `ibc` downloads it into its cache the first time it builds
+a C++ bot (173 MB on macOS arm64), never onto your PATH; `./setup.sh cpp` or `ibc toolchain install cpp`
+does it ahead of time.
+
 ```
-ibc toolchain install        # once: downloads the pinned wasi-sdk
-ibc toolchain status         # says where it is and whether it works
-ibc init ws --lang cpp       # a workspace whose starter bot is C++
-cd ws
-ibc new mybot --lang cpp     # bots/mybot/src/main.cpp, a small bot to grow from
-ibc build bots/mybot
-ibc run bots/mybot bots/starter --seed 1
+ibc toolchain status                              # whether wasi-sdk is installed, and where
+ibc build bots/cpp-starter                        # the C++ starter, which uses every call below
+ibc run bots/cpp-starter bots/py-starter --seed 1
+ibc new mybot --lang cpp                          # bots/mybot, a copy of the starter
 ```
 
-`ibc new mybot --lang cpp --template example` gives you a copy of the reference bot instead
-(`bots/cpp-starter` in the repo): it reads the history, predicts the opponent and keeps its energy above 0.
 `compile_flags.txt` in the bot directory lets clangd find the header, so an editor sees what the build sees.
 
 ## A bot
@@ -116,4 +115,5 @@ exceptions = true
 Headers in the bot's `include/` directory are on the include path too. The standard library is there, but
 avoid `<iostream>` and `printf`: they make a bot large for nothing, and `ibc::log` does the job.
 
-The game is in [RULES.md](../../docs/RULES.md) and the calls and their fuel prices in [ABI.md](../../docs/ABI.md).
+The game is in [RULES.md](../../docs/RULES.md) and the calls and their fuel prices in
+[ABI.md](../../docs/ABI.md).

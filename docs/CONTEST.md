@@ -38,8 +38,12 @@ export IBC_COORDINATOR=$S IBC_ADMIN_TOKEN
 
 3. **Register the organisers' accounts** on the site before it is public. Emails are not verified, so an
    address in `IBC_ADMIN_EMAILS` that someone else registers first becomes theirs.
-4. **Publish the release** participants install ([DEPLOY.md](DEPLOY.md), "Publishing a release to
-   participants"), or hand out the archive or `pip install imperial-battlecode` line directly.
+4. **Bring the template repository up to date.** Participants start from
+   [SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template), which
+   carries the compiled `ibc` for six platforms under `sdk/bin/`, the SDKs and the starter bots; it is
+   what you hand them. In a fresh clone, `./ibc version --json` must give the same engine, ruleset hash
+   and wasmtime as the workers' `ibc` (the patch of step 2), so that local matches play like the
+   platform's. If it does not, publish the workers' release to the template before the contest.
 5. **Add sparring teams.** Make a team for each reference bot so that the first submissions have opponents:
 
    ```sh
@@ -50,17 +54,28 @@ export IBC_COORDINATOR=$S IBC_ADMIN_TOKEN
      "$S/v1/submissions?language=rust&live=true"
    ```
 
-6. **Test a submission end to end**, as a participant would: register on the site, make a team, then
-   `ibc login --server $S`, `ibc submit bots/starter --live`, wait for its placement series, `ibc ladder`,
-   `ibc matches --mine`, `ibc replay download MATCH_ID`, `ibc replay verify` on the file. Then
-   `ibc admin overview` should show the jobs done and no dead letters.
+6. **Test a submission end to end**, as a participant would, from a fresh clone of the template:
+   `./ibc run bots/py-starter bots/rust-starter`, register on the site, make a team, then
+   `./ibc login --server $S`, `./ibc submit bots/py-starter --live`, wait for its placement series,
+   `./ibc ladder`, `./ibc matches --mine`, `./ibc replay download MATCH_ID`, `./ibc replay verify` on the
+   file. Then `ibc admin overview` should show the jobs done and no dead letters.
+7. **Check the first run on the venue's machines and network**, on macOS, Linux and Windows if you can:
+   - A first Python match needs no network after the clone: `./ibc run bots/py-starter bots/py-starter`.
+   - A Rust or C++ bot installs its compiler on its first build: Rust from `sh.rustup.rs` and
+     `static.rust-lang.org` (the official rustup installer, unless the machine already has `cargo`), C++'s wasi-sdk from `github.com`
+     (173 MB on macOS arm64). Either the venue network reaches both, or tell participants who will write
+     Rust or C++ to run `./setup.sh` before they come.
+   - Known frictions, not yet solved, to check on the day: macOS may quarantine the binaries when the
+     template is downloaded as a ZIP through a browser (the launcher clears the flag; a `git clone` is not
+     affected), and Windows may show a SmartScreen prompt for the unsigned `ibc.exe`.
 
 ## Before: the hour before
 
 - Check the workers are live and the queue is empty: `ibc admin overview` and `ibc admin workers`.
 - Take a backup (`ibc-coordinator backup DIR`), so a bad start can be rolled back.
-- Have the participants' page ready: the server URL, how to install `ibc`, and
-  [PARTICIPANTS.md](PARTICIPANTS.md) (every workspace also has it as `docs/PARTICIPANTS.md`).
+- Have the participants' page ready: the server URL and the template repository's URL. The template's
+  README has the first commands, and [PARTICIPANTS.md](PARTICIPANTS.md) is the full guide (the template has
+  it as `sdk/docs/PARTICIPANTS.md`).
 
 ## During
 
@@ -68,8 +83,8 @@ What participants do, ten minutes at a time, for a two-hour event (squeeze the m
 
 | Minutes | Participants | Organisers |
 |---|---|---|
-| 0 to 10 | Install, sign up, make or join a team (join code), `ibc init`, first local match | Help with installs; watch sign-ups |
-| 10 to 20 | Read RULES.md, change the starter, play it against the example bot | Announce the ladder and the deadline |
+| 0 to 10 | Clone the template, first local match, sign up, make or join a team (join code) | Help with first runs; watch sign-ups |
+| 10 to 20 | Read RULES.md, change the starter, play it against the other starters | Announce the ladder and the deadline |
 | 20 to 30 | First `ibc submit --live`; its placement series run within minutes | Watch `ibc admin overview`: queue, workers, dead letters |
 | 30 to 90 | Iterate: compare versions locally over many seeds, submit, read ranked matches, scrim teams near them | Watch `ibc admin flags` and dead letters; answer questions |
 | 90 to 110 | Final versions: last submission well before the deadline | Remind at 20 and 5 minutes |
