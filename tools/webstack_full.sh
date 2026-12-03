@@ -10,8 +10,8 @@
 #   --debug         use debug binaries instead of release ones
 #   --interval S    seconds between full ranked scheduler rounds (default 30)
 #   --workers N     workers to start, two matches each (default 2)
-# The terminal prints the ladder every 30 s. A C++ bot is skipped unless its toolchain is installed
-# (`ibc toolchain install`). Ctrl+C stops everything.
+# The terminal prints the ladder every 30 s. A C++ bot makes `ibc build` download wasi-sdk the first
+# time; it is skipped if that fails. Ctrl+C stops everything.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BUILD=1

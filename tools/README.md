@@ -17,7 +17,7 @@ seeding the patch and the teams, and reading the coordinator's JSON without jq.
 
 The stack scripts find the reference bots by listing `bots/`: a directory with a `Cargo.toml` is a Rust bot,
 one with `src/*.cpp` a C++ bot. A Rust bot that does not build stops the script; a C++ bot that does not build
-is skipped with a note (install its compiler with `ibc toolchain install`), and so is any other directory.
+is skipped with a note (`ibc build` installs a missing compiler itself), and so is any other directory.
 
 Both website stacks also seed four accounts, all with the password `local-dev-pass`: `admin@example.test`
 (Ada Organiser, an organiser through `IBC_ADMIN_EMAILS`), `captain@example.test` (Cass Captain, owner of team

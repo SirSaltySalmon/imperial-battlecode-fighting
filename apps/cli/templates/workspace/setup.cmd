@@ -207,7 +207,7 @@ function Main {
     if ($langs -contains 'cpp') { Write-Host "    cpp    $CacheDir  (remove: delete that directory)" }
     Say 'done. Try:'
     if ((Get-Location).Path -ne $Root) { Write-Host "`n    cd `"$Root`"" -NoNewline }
-    Write-Host "`n    ibc run bots/py-starter bots/rust-starter`n    ibc view`n"
+    Write-Host "`n    ibc run bots/py-starter bots/py-starter`n    ibc view`n"
 }
 
 # Started by a double-click (Explorer ran `cmd /c setup.cmd`): keep the window open so the output can be read.

@@ -293,9 +293,9 @@ fn the_starter_builds_warning_free_when_toolchain_present() {
     let Ok(sdk) = toolchain::locate() else {
         assert!(
             std::env::var_os("CI").is_none(),
-            "CI must have wasi-sdk: run `ibc toolchain install` before the tests"
+            "CI must have wasi-sdk: run `ibc toolchain install cpp` before the tests"
         );
-        eprintln!("skipped: no wasi-sdk (set IBC_WASI_SDK or run `ibc toolchain install`)");
+        eprintln!("skipped: no wasi-sdk (set IBC_WASI_SDK or run `ibc toolchain install cpp`)");
         return;
     };
     let scratch = std::env::temp_dir().join(format!("ibc-cpp-sdk-test-{}", std::process::id()));

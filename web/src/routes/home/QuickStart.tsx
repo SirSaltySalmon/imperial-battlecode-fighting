@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import { cn } from "@/lib/cn";
 import { CodeBlock, Panel, TextLink } from "@/ui";
 import { Install } from "./Install";
-import { initCommand, LANGUAGES, loginCommand, parseLanguage, toolchainCommand, type Language } from "./logic";
+import { LANGUAGES, loginCommand, parseLanguage, setupCommand, starterBot, type Language } from "./logic";
 
 /** Where the reader is: what the last step still needs differs. */
 export type Stage = "signed-out" | "no-team";
@@ -70,6 +70,13 @@ const UPLOAD_NEEDS: Record<Stage, ReactNode> = {
   ),
 };
 
+/** What the setup script fetches for each language beside `ibc`. */
+const COMPILER: Record<Language, string> = {
+  rust: "For Rust it installs Rust through rustup if you have none, and the WebAssembly target.",
+  cpp: "For C++ it downloads the compiler for WebAssembly (wasi-sdk).",
+  python: "Python needs nothing else: the interpreter runs inside the bot.",
+};
+
 export function QuickStart({ stage, className }: { stage: Stage; className?: string }) {
   const [params, setParams] = useSearchParams();
   const lang = parseLanguage(params.get("lang"));
@@ -82,36 +89,29 @@ export function QuickStart({ stage, className }: { stage: Stage; className?: str
       },
       { replace: true, preventScrollReset: true },
     );
-  const toolchain = toolchainCommand(lang);
+  const bot = starterBot(lang);
 
   return (
     <Panel title="Quick start" description="From nothing to a bot on the ladder." actions={<LanguagePicker value={lang} onChange={setLang} />} flush className={className}>
       <ol>
-        <Step n={1} title="Install ibc">
+        <Step n={1} title="Get the template">
           <Prose>
-            One binary builds your bot, plays matches on your machine and uploads to this server.
-            {toolchain ? " Your language also needs its compiler for WebAssembly." : " Python needs nothing else: the interpreter runs inside the bot."}
+            The template carries <C>ibc</C> for every platform, the SDK, the rules and the same starter bot in each language. Its setup script
+            puts <C>ibc</C> on your path. {COMPILER[lang]}
           </Prose>
-          <Install />
-          {toolchain && <CodeBlock>{toolchain}</CodeBlock>}
+          <Install setup={setupCommand(lang)} />
         </Step>
-        <Step n={2} title="Make a workspace">
-          <Prose>
-            Writes a starter bot in <C>bots/starter</C>, the SDK, the rules (<C>rules/duel.toml</C>) and the guides under <C>docs/</C>. Start
-            with <C>docs/PARTICIPANTS.md</C>.
-          </Prose>
-          <CodeBlock>{initCommand(lang)}</CodeBlock>
-        </Step>
-        <Step n={3} title="Play a match on your machine">
+        <Step n={2} title="Play a match on your machine">
           <Prose>
             A match is deterministic: the same bots and seed give the same result, so change the seed, the opponent or the side to learn
-            something. <C>ibc report</C> prints every turn of the last match.
+            something. <C>ibc view</C> opens the last match in your browser, and <C>ibc report</C> prints every turn of it. The guide is{" "}
+            <C>sdk/docs/PARTICIPANTS.md</C>.
           </Prose>
-          <CodeBlock>{"ibc build bots/starter\nibc run bots/starter bots/starter --seed 1"}</CodeBlock>
+          <CodeBlock>{`ibc run ${bot} ${bot} --seed 1\nibc view`}</CodeBlock>
         </Step>
-        <Step n={4} title="Sign in and upload">
+        <Step n={3} title="Sign in and upload">
           <Prose>{UPLOAD_NEEDS[stage]}</Prose>
-          <CodeBlock>{`${loginCommand(window.location.origin)}\nibc submit bots/starter --live`}</CodeBlock>
+          <CodeBlock>{`${loginCommand(window.location.origin)}\nibc submit ${bot} --live`}</CodeBlock>
         </Step>
       </ol>
     </Panel>

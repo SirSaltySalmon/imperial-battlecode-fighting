@@ -7,10 +7,6 @@ import { useApi } from "@/lib/app-context";
 import { safeUrl, shortId } from "@/lib/format";
 import { CodeBlock, CopyButton, ErrorNotice, Mono, Skeleton, TD, TH, TR, Table } from "@/ui";
 
-/** The template repository participants start from; its `setup.sh` puts `ibc` on PATH. */
-const TEMPLATE_URL = "https://github.com/SirSaltySalmon/ibc-fighting-template";
-const SETUP = `git clone ${TEMPLATE_URL}\ncd ibc-fighting-template\n./setup.sh        # Windows without bash: setup.cmd`;
-
 export const distributionKey = ["home", "distribution"] as const;
 
 /** The published release, or `null` when this server publishes none (a 404). */
@@ -30,15 +26,16 @@ function useDistribution() {
   });
 }
 
-export function Install() {
+/** `setup`: the commands that fetch the template and run its setup script. */
+export function Install({ setup }: { setup: string }) {
   const q = useDistribution();
   if (q.isPending) return <Skeleton className="h-11 w-full" />;
   if (q.isError) return <ErrorNotice error={q.error} retry={() => void q.refetch()} title="Could not load the downloads" />;
   const d = q.data;
-  if (!d || d.artifacts.length === 0) return <CodeBlock>{SETUP}</CodeBlock>;
+  if (!d || d.artifacts.length === 0) return <CodeBlock>{setup}</CodeBlock>;
   return (
     <div className="flex flex-col gap-2">
-      <CodeBlock>{SETUP}</CodeBlock>
+      <CodeBlock>{setup}</CodeBlock>
       <p className="text-sm text-ink-3">
         Or download version <Mono>{d.version}</Mono> for your platform and put <Mono>ibc</Mono> on your path:
       </p>

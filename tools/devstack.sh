@@ -17,8 +17,8 @@
 #   --release     build release binaries instead of debug ones
 #
 # Builds natively (honours CARGO_TARGET_DIR). Starts from an empty out/devstack/ every time; logs and the
-# data directory stay there afterwards. Needs bash, curl and the wasm32-wasip1 Rust target; a C++ bot is
-# skipped unless its toolchain is installed (`ibc toolchain install`).
+# data directory stay there afterwards. Needs bash and curl. `ibc build` installs a missing compiler itself
+# (the wasm32-wasip1 Rust target, wasi-sdk for a C++ bot), which is a download the first time.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

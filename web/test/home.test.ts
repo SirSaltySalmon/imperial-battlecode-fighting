@@ -5,13 +5,13 @@ import {
   attention,
   currentTournament,
   fieldText,
-  initCommand,
   kindLabel,
   parseLanguage,
   seriesResultText,
+  setupCommand,
   standing,
+  starterBot,
   stateWord,
-  toolchainCommand,
   untilText,
   winRateText,
 } from "../src/routes/home/logic";
@@ -168,18 +168,19 @@ describe("words", () => {
 });
 
 describe("quick start", () => {
-  it("defaults to Rust and passes --lang for the others", () => {
+  it("defaults to Rust", () => {
     expect(parseLanguage(null)).toBe("rust");
     expect(parseLanguage("go")).toBe("rust");
     expect(parseLanguage("cpp")).toBe("cpp");
-    expect(initCommand("rust")).toBe("ibc init my-workspace\ncd my-workspace");
-    expect(initCommand("python")).toBe("ibc init my-workspace --lang python\ncd my-workspace");
   });
 
-  it("names each language's toolchain", () => {
-    expect(toolchainCommand("rust")).toBe("rustup target add wasm32-wasip1");
-    expect(toolchainCommand("cpp")).toBe("ibc toolchain install");
-    expect(toolchainCommand("python")).toBeNull();
+  it("names each language's starter bot and passes the language to setup.sh", () => {
+    expect(starterBot("rust")).toBe("bots/rust-starter");
+    expect(starterBot("cpp")).toBe("bots/cpp-starter");
+    expect(starterBot("python")).toBe("bots/py-starter");
+    expect(setupCommand("python")).toContain("\n./setup.sh python ");
+    expect(setupCommand("cpp")).toContain("setup.cmd cpp");
+    expect(setupCommand("rust")).toMatch(/^git clone https:\/\/github\.com\/SirSaltySalmon\/ibc-fighting-template\n/);
   });
 });
 

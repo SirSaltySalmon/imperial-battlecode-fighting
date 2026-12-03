@@ -89,8 +89,9 @@ bot_language() {
 }
 
 # Build every reference bot in bots/ with IBC and set BOTS to the names of those built. A Rust bot that fails
-# to build stops the stack; a bot in another language is skipped when it does not build (its toolchain may
-# be missing: `ibc toolchain install` for C++ and Python), and so is a directory `ibc build` cannot build at all.
+# to build stops the stack; a bot in another language is skipped when it does not build (`ibc build`
+# installs a missing compiler itself, so this means the download or the bot failed), and so is a directory
+# `ibc build` cannot build at all.
 build_bots() {
   local ibc="$1" dir name lang
   BOTS=()

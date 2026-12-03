@@ -281,7 +281,7 @@ summary() {
     case " $LANGS " in *" cpp "*) echo "    cpp            $(cache_dir)  (remove: delete that directory)" ;; esac
     say "done. Try:"
     [ "$(pwd)" = "$SCRIPT_DIR" ] || printf '\n    cd "%s"' "$SCRIPT_DIR"
-    printf '\n    ibc run bots/py-starter bots/rust-starter\n    ibc view\n\n'
+    printf '\n    ibc run bots/py-starter bots/py-starter\n    ibc view\n\n'
     case "$(uname -s)" in
         MINGW* | MSYS* | CYGWIN*) say "to use ibc from PowerShell or cmd as well, run setup.cmd once" ;;
     esac

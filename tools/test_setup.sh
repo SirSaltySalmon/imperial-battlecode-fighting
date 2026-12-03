@@ -215,7 +215,7 @@ check "zshrc edited" test "$(count_line "$H/.zshrc")" = 1
 check "zshrc line" grep -qxF 'export PATH="$HOME/.ibc/bin:$PATH"  # added by ibc setup.sh' "$H/.zshrc"
 check "no staging left" no_staging_left "$H/.ibc"
 output_has 'export PATH="$HOME/.ibc/bin:$PATH"'
-output_has "ibc run bots/py-starter bots/rust-starter"
+output_has "ibc run bots/py-starter bots/py-starter"
 output_has "ibc view"
 output_has "wasi-sdk (173 MB)"
 log_has "self:$H/.ibc/bin/ibc"

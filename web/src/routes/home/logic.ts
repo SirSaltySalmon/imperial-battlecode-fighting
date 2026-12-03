@@ -12,26 +12,27 @@ export const LANGUAGES: { id: Language; label: string }[] = [
   { id: "python", label: "Python" },
 ];
 
-/** `?lang=` as a language; Rust (the CLI's default) for anything else. */
+/** `?lang=` as a language; Rust for anything else. */
 export function parseLanguage(v: string | null): Language {
   return v === "cpp" || v === "python" ? v : "rust";
 }
 
-/** The toolchain a language needs beside `ibc` (docs/PARTICIPANTS.md, "Set up"), or null for none. */
-export function toolchainCommand(lang: Language): string | null {
-  switch (lang) {
-    case "rust":
-      return "rustup target add wasm32-wasip1";
-    case "cpp":
-      return "ibc toolchain install";
-    case "python":
-      return null;
-  }
+/** The template repository participants start from: it carries `ibc` for every platform. */
+export const TEMPLATE_URL = "https://github.com/SirSaltySalmon/ibc-fighting-template";
+
+const STARTERS: Record<Language, string> = { rust: "rust-starter", cpp: "cpp-starter", python: "py-starter" };
+
+/** The starter bot of a language, as the template names it. The three are the same bot. */
+export function starterBot(lang: Language): string {
+  return `bots/${STARTERS[lang]}`;
 }
 
-/** `ibc init` for a language: Rust is the default and needs no flag. */
-export function initCommand(lang: Language): string {
-  return lang === "rust" ? "ibc init my-workspace\ncd my-workspace" : `ibc init my-workspace --lang ${lang}\ncd my-workspace`;
+/**
+ * Getting the template and running its setup for one language: `ibc` on PATH, and the language's compiler
+ * (none for Python). The language ids are the names `setup.sh` takes.
+ */
+export function setupCommand(lang: Language): string {
+  return `git clone ${TEMPLATE_URL}\ncd ibc-fighting-template\n./setup.sh ${lang}        # Windows without bash: setup.cmd ${lang}`;
 }
 
 /** The server part of `ibc login`, from the address the site is served on. */
