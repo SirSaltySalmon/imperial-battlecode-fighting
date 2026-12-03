@@ -306,6 +306,27 @@ pub fn champion(states: &[MatchState]) -> Seat {
         .unwrap_or(Seat::Pending)
 }
 
+/// How far each match of `bracket` is from the end: 0 for the match that decides the champion, otherwise one
+/// more than the furthest match it feeds. A grand final feeds its bracket reset with no step, so the two share
+/// 0. In single elimination the final is 0, the semi-finals 1, the quarter-finals 2; in double elimination
+/// the grand final (and its reset) 0, the losers final 1, and so on back through both brackets.
+pub fn rounds_from_end(bracket: &[BracketMatch]) -> Vec<u32> {
+    let mut from_end = vec![0u32; bracket.len()];
+    for i in (0..bracket.len()).rev() {
+        let here = from_end[i];
+        for source in bracket[i].sources {
+            let (feeder, step) = match source {
+                Source::Winner(j) | Source::Loser(j) => (j, 1),
+                Source::Reset(j, _) => (j, 0),
+                Source::Seed(_) | Source::Bye => continue,
+            };
+            let slot = &mut from_end[feeder as usize];
+            *slot = (*slot).max(here + step);
+        }
+    }
+    from_end
+}
+
 /// One game of a pairing, from the pairing's side A: the game's outcome (`None`: it has no result, e.g. it
 /// could not be run or ended unfinished) and each side's score in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -624,6 +645,69 @@ mod tests {
     fn two_entrants_double_is_one_match() {
         assert_eq!(build(Format::Double, 2), build(Format::Single, 2));
         assert_eq!(build(Format::Double, 2).len(), 1);
+    }
+
+    #[test]
+    fn rounds_from_end_single() {
+        assert_eq!(rounds_from_end(&build(Format::Single, 2)), vec![0]);
+        assert_eq!(rounds_from_end(&build(Format::Single, 4)), vec![1, 1, 0]);
+        assert_eq!(
+            rounds_from_end(&build(Format::Single, 8)),
+            vec![2, 2, 2, 2, 1, 1, 0]
+        );
+        // Six entrants pad to eight: the byes are still quarter-finals.
+        assert_eq!(
+            rounds_from_end(&build(Format::Single, 6)),
+            vec![2, 2, 2, 2, 1, 1, 0]
+        );
+        assert!(rounds_from_end(&[]).is_empty());
+    }
+
+    /// How many of `bracket`'s matches are held with `live` live rounds, by stage.
+    fn held(bracket: &[BracketMatch], live: u32) -> Vec<(Stage, u32)> {
+        bracket
+            .iter()
+            .zip(rounds_from_end(bracket))
+            .filter(|(_, e)| *e < live)
+            .map(|(m, _)| (m.stage, m.round))
+            .collect()
+    }
+
+    #[test]
+    fn rounds_from_end_double() {
+        use Stage::*;
+        let b = build(Format::Double, 4);
+        // W1 x2, winners final, L1, losers final, grand final, reset.
+        assert_eq!(rounds_from_end(&b), vec![3, 3, 2, 2, 1, 0, 0]);
+        assert_eq!(held(&b, 1), vec![(Final, 1), (Final, 2)]);
+        assert_eq!(held(&b, 2), vec![(Losers, 2), (Final, 1), (Final, 2)]);
+        // Top 4: the winners final and losers round 1, each between two of the last four teams.
+        assert_eq!(held(&b, 3).len(), 5);
+        let b = build(Format::Double, 8);
+        assert_eq!(
+            rounds_from_end(&b),
+            vec![5, 5, 5, 5, 4, 4, 2, 4, 4, 3, 3, 2, 1, 0, 0]
+        );
+        // Teams still in when the held matches begin: one per seat of a held match that a match played
+        // before them (or a seed) fills.
+        let e = rounds_from_end(&b);
+        let teams = |live: u32| -> usize {
+            b.iter()
+                .zip(&e)
+                .filter(|(_, &x)| x < live)
+                .flat_map(|(m, _)| m.sources)
+                .filter(|s| match *s {
+                    Source::Winner(j) | Source::Loser(j) => e[j as usize] >= live,
+                    Source::Seed(_) => true,
+                    Source::Bye | Source::Reset(..) => false,
+                })
+                .count()
+        };
+        assert_eq!(held(&b, 2), vec![(Losers, 4), (Final, 1), (Final, 2)]);
+        assert_eq!(teams(3), 4);
+        assert_eq!(teams(4), 6);
+        assert_eq!(teams(5), 8);
+        assert_eq!(held(&b, 6).len(), b.len());
     }
 
     fn game(outcome: Option<Outcome>, a: u32, b: u32) -> PairingGame {

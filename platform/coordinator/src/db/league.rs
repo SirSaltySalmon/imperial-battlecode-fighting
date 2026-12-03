@@ -108,12 +108,6 @@ pub struct SeriesSpec<'a> {
     pub requested_by: Option<&'a str>,
 }
 
-/// Whether a pool map may be played in ranked series and scrims and served by `GET /v1/maps/{name}`: not
-/// while a tournament holds it back until its reveal (`tournaments::hidden_maps`).
-pub fn map_is_public(tx: &Transaction, name: &str) -> ApiResult<bool> {
-    Ok(!super::tournaments::hidden_maps(tx)?.contains(name))
-}
-
 /// The team's live submission, or 409 `no_live_submission`.
 pub fn require_live(tx: &Transaction, team: &TeamRow) -> ApiResult<SubmissionRow> {
     live_submission(tx, &team.id)?.ok_or_else(|| {
@@ -135,12 +129,7 @@ fn series_pool(
         SeriesMaps::Without => return Ok((Vec::new(), Vec::new(), Vec::new())),
         SeriesMaps::Named(maps) => (maps.clone(), vec![0; maps.len()], Vec::new()),
         SeriesMaps::Pool => {
-            let mut pool = Vec::new();
-            for map in pool_maps(tx)? {
-                if map_is_public(tx, &map.0)? {
-                    pool.push(map);
-                }
-            }
+            let pool = pool_maps(tx)?;
             let usage = map_usage(tx, &pool)?;
             let (a, b) = (&spec.team_a.id, &spec.team_b.id);
             let pair = pair_map_usage(tx, &pool, a, b, now - 86_400_000)?;
@@ -639,6 +628,9 @@ pub struct MatchFilter {
     /// Only matches listed after this match id: the cursor for paging backwards in time.
     pub before: Option<String>,
     pub limit: i64,
+    /// Include the games of sealed tournament pairings (`tournaments::VISIBLE_GAME`). Only a series view
+    /// for the organisers sets it; the match list never does.
+    pub sealed: bool,
 }
 
 /// Most recent first.
@@ -648,25 +640,27 @@ pub fn list_matches(tx: &Transaction, f: &MatchFilter) -> ApiResult<Vec<Value>> 
            AND (?3 IS NULL OR (g.created_at, g.series_id, g.idx) <
                                (SELECT c.created_at, c.series_id, c.idx FROM games c WHERE c.id = ?3))
            AND (?5 IS NULL OR s.kind = ?5)
-           AND {}
+           AND (?6 OR {})
          ORDER BY g.created_at DESC, g.series_id DESC, g.idx DESC LIMIT ?4",
         super::tournaments::VISIBLE_GAME
     );
     let mut st = tx.prepare_cached(&sql)?;
-    let rows = st.query_map(params![f.team, f.series, f.before, f.limit, f.kind], |r| {
-        match_view(r, None)
-    })?;
+    let rows = st.query_map(
+        params![f.team, f.series, f.before, f.limit, f.kind, f.sealed],
+        |r| match_view(r, None),
+    )?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// One match. The organisers also see the games of sealed tournament pairings.
 pub fn get_match(tx: &Transaction, id: &str, viewer: &Viewer) -> ApiResult<Option<Value>> {
     Ok(tx
         .query_row(
             &format!(
-                "{MATCH_SQL} WHERE g.id = ?1 AND {}",
+                "{MATCH_SQL} WHERE g.id = ?1 AND (?2 OR {})",
                 super::tournaments::VISIBLE_GAME
             ),
-            [id],
+            params![id, *viewer == Viewer::Admin],
             |r| match_view(r, Some(viewer)),
         )
         .optional()?)
@@ -677,16 +671,18 @@ pub struct MatchReplay {
     pub sha256: String,
     pub team_ids: [String; 2],
     pub team_names: [String; 2],
+    /// A game of a sealed tournament pairing: only the organisers may read it.
+    pub sealed: bool,
 }
 
 pub fn match_replay(tx: &Transaction, id: &str) -> ApiResult<Option<MatchReplay>> {
     Ok(tx
         .query_row(
             &format!(
-                "SELECT j.replay_sha256, g.swapped, s.team_a, ta.name, s.team_b, tb.name
+                "SELECT j.replay_sha256, g.swapped, s.team_a, ta.name, s.team_b, tb.name, NOT {}
                  FROM games g JOIN jobs j ON j.id = g.job_id JOIN series s ON s.id = g.series_id
                  JOIN teams ta ON ta.id = s.team_a JOIN teams tb ON tb.id = s.team_b
-                 WHERE g.id = ?1 AND j.state = 'done' AND {}",
+                 WHERE g.id = ?1 AND j.state = 'done'",
                 super::tournaments::VISIBLE_GAME
             ),
             [id],
@@ -694,10 +690,12 @@ pub fn match_replay(tx: &Transaction, id: &str) -> ApiResult<Option<MatchReplay>
                 let a: (String, String) = (r.get(2)?, r.get(3)?);
                 let b: (String, String) = (r.get(4)?, r.get(5)?);
                 let (a, b) = if r.get::<_, bool>(1)? { (b, a) } else { (a, b) };
+                let sealed: bool = r.get(6)?;
                 Ok(r.get::<_, Option<String>>(0)?.map(|sha256| MatchReplay {
                     sha256,
                     team_ids: [a.0, b.0],
                     team_names: [a.1, b.1],
+                    sealed,
                 }))
             },
         )
@@ -706,16 +704,17 @@ pub fn match_replay(tx: &Transaction, id: &str) -> ApiResult<Option<MatchReplay>
 }
 
 /// A series and its games. Each side shows the submission it played (pinned at creation) only to a viewer
-/// who may see that team.
+/// who may see that team. The organisers also see a sealed tournament pairing's series.
 pub fn series_view(tx: &Transaction, id: &str, viewer: &Viewer) -> ApiResult<Option<Value>> {
     let head = tx
         .query_row(
             &format!("SELECT s.id, s.kind, s.team_a, ta.name, s.team_b, tb.name, s.sub_a, s.sub_b, s.games, s.state, s.rated,
                     s.wins_a, s.wins_b, s.draws, s.note, s.created_at, s.finished_at, sa.sha256, sb.sha256
              FROM series s JOIN teams ta ON ta.id = s.team_a JOIN teams tb ON tb.id = s.team_b
-             JOIN submissions sa ON sa.id = s.sub_a JOIN submissions sb ON sb.id = s.sub_b WHERE s.id = ?1 AND {}",
+             JOIN submissions sa ON sa.id = s.sub_a JOIN submissions sb ON sb.id = s.sub_b
+             WHERE s.id = ?1 AND (?2 OR {})",
             super::tournaments::VISIBLE_SERIES),
-            [id],
+            params![id, *viewer == Viewer::Admin],
             |r| {
                 let side = |team: usize, name: usize, sub: usize, sha: usize| -> rusqlite::Result<Value> {
                     let team_id: String = r.get(team)?;
@@ -745,6 +744,7 @@ pub fn series_view(tx: &Transaction, id: &str, viewer: &Viewer) -> ApiResult<Opt
         &MatchFilter {
             series: Some(id.to_string()),
             limit: 1000,
+            sealed: *viewer == Viewer::Admin,
             ..Default::default()
         },
     )?;
