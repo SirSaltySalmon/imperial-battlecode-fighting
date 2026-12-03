@@ -51,9 +51,8 @@ enum Command {
     /// Run one match between two bots (bot directories or .wasm files)
     Run {
         bot_a: PathBuf,
-        /// Default: `[run] opponent` of the workspace's ibc.toml
         bot_b: Option<PathBuf>,
-        /// Default: `[run] map` of the workspace's ibc.toml
+        /// The map, for a game played on maps
         #[arg(long)]
         map: Option<PathBuf>,
         #[arg(long, default_value_t = 0)]
@@ -111,9 +110,9 @@ enum Command {
     Admin(admin::AdminArgs),
     #[command(flatten)]
     Remote(remote::RemoteCommand),
-    /// Create a participant workspace (SDK, docs, a starter bot, maps if any), or refresh one after an update
+    /// Create a participant workspace (sdk/, a starter bot per language, maps if any), or refresh one after an update
     Init(init::InitArgs),
-    /// Create bots/NAME in the current workspace from a template
+    /// Create bots/NAME in the current workspace: the starter bot of its language
     New(new::NewArgs),
     /// Ask the server which ibc it runs and print the command that upgrades this one (never downloads)
     Update {
@@ -275,12 +274,10 @@ fn run(cli: Cli) -> Result<()> {
             fuel_mult_a,
             fuel_mult_b,
         } => {
-            let (bot_b, map) = workspace::run_defaults(bot_b, map)?;
+            let bot_b = bot_b.ok_or_else(|| job::one_bot(&bot_a))?;
             if map.is_none() {
                 // A game played on a map refuses the match before any bot is built.
-                TheGame::scenario_hash("").map_err(|e| {
-                    anyhow!("{e} (give --map, or set `[run] map` in the workspace's ibc.toml)")
-                })?;
+                TheGame::scenario_hash("").map_err(|e| anyhow!("{e} (give --map)"))?;
             }
             let mut a = job::resolve_bot(&bot_a)?;
             let mut b = job::resolve_bot(&bot_b)?;
@@ -303,6 +300,7 @@ fn run(cli: Cli) -> Result<()> {
                 r.replay_path.display(),
                 r.summary.replay_sha256
             );
+            println!("{}", job::next_step(&spec.out_dir, &r.replay_path));
         }
         Command::RunBatch {
             manifest,

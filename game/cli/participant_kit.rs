@@ -1,44 +1,27 @@
 //! Duel's participant kit, made from the files `participant_kit_files.rs` lists: what `ibc init` writes
-//! into a workspace (the SDK crates and headers under `.ibc/`, the docs and rules) and the bots `ibc new`
-//! renders.
+//! under a workspace's `sdk/` (the SDK crates, the C++ header, the Python module, the docs and the rules)
+//! and the bots `ibc new` renders.
 
 use crate::embedded::{file, under, KitFile};
 use crate::new::Lang;
-use clap::ValueEnum;
 
-/// Where the vendored SDK lives in a workspace.
-const SDK_DIR: &str = ".ibc/sdk";
-const INCLUDE_DIR: &str = ".ibc/include";
-/// The directories `sdk_files` writes into; `ibc init` leaves nothing else in them.
-pub const SDK_DIRS: [&str; 2] = [SDK_DIR, INCLUDE_DIR];
 /// The file extension the platform's map commands use. Duel has no maps.
 pub const MAP_EXT: &str = "ibcmap";
 /// The participant guide `ibc init` points to.
-pub const GUIDE: &str = "docs/PARTICIPANTS.md";
+pub const GUIDE: &str = "sdk/docs/PARTICIPANTS.md";
 /// The SDK's crate names (with `-` read as `_`): no bot may take one.
 pub const SDK_CRATES: &[&str] = &["ibc", "ibc_abi"];
 const TEMPLATES: &str = "game/cli/templates";
 
-/// Text replacements applied to a file on its way into a workspace. Each one must apply (a test checks),
-/// so a moved line in the source shows up as a failing test rather than a broken kit.
-const FIXUPS: &[(&str, &str, &str)] = &[
-    // The SDK crate depends on the ABI crate by path; in a workspace it sits next to it.
-    ("sdk/rust/Cargo.toml", "\"../../game/abi\"", "\"../abi\""),
-    // Written for the repo layout.
-    (
-        "docs/ABI.md",
-        "(../game/abi/src/lib.rs)",
-        "(../.ibc/sdk/abi/src/lib.rs)",
-    ),
-];
-
-fn fixed(src: &str) -> String {
-    FIXUPS
-        .iter()
-        .filter(|(p, _, _)| *p == src)
-        .fold(file(src).to_string(), |text, (_, from, to)| {
-            text.replace(from, to)
-        })
+/// The SDK crate's manifest. It depends on the ABI crate by path; in a workspace that sits next to it.
+fn sdk_manifest() -> String {
+    let (from, to) = ("\"../../game/abi\"", "\"../abi\"");
+    let text = file("sdk/rust/Cargo.toml");
+    assert!(
+        text.contains(from),
+        "sdk/rust/Cargo.toml no longer names {from}"
+    );
+    text.replace(from, to)
 }
 
 /// The ABI crate's manifest inherits from the repo workspace; a vendored copy states the values itself and
@@ -83,59 +66,62 @@ pub fn python_prelude() -> &'static str {
     file("sdk/python/runtime/ibc.py")
 }
 
-/// Everything `ibc init` writes under `.ibc/` except the marker: the Rust SDK and ABI crates, the C++ header.
-pub fn sdk_files() -> Vec<KitFile> {
-    let mut out = Vec::new();
-    for (rel, _) in under("sdk/rust").filter(|(r, _)| *r == "Cargo.toml" || r.starts_with("src/")) {
-        out.push(KitFile {
-            path: format!("{SDK_DIR}/rust/{rel}"),
-            content: fixed(&format!("sdk/rust/{rel}")),
-        });
+/// A kit file that is a copy of the repo file `source`.
+fn copy(path: String, source: &str) -> KitFile {
+    KitFile {
+        path,
+        content: file(source).to_string(),
+        source: Some(source.to_string()),
     }
-    for (rel, content) in under("game/abi").filter(|(r, _)| r.starts_with("src/")) {
-        out.push(KitFile {
-            path: format!("{SDK_DIR}/abi/{rel}"),
-            content: content.to_string(),
-        });
-    }
-    out.push(KitFile {
-        path: format!("{SDK_DIR}/abi/Cargo.toml"),
-        content: standalone_abi_manifest(),
-    });
-    for (rel, content) in cpp_headers() {
-        out.push(KitFile {
-            path: format!("{INCLUDE_DIR}/{rel}"),
-            content: content.to_string(),
-        });
-    }
-    out
 }
 
-/// The reference files `ibc init` refreshes: the participant docs under `docs/`, and the ruleset of this
-/// patch under `rules/` (the docs link to it; the engine uses its built-in copy, so editing it changes nothing).
-pub fn doc_files() -> Vec<KitFile> {
-    let mut out: Vec<KitFile> = under("docs")
-        .map(|(rel, _)| KitFile {
-            path: format!("docs/{rel}"),
-            content: fixed(&format!("docs/{rel}")),
-        })
-        .collect();
+/// Everything `ibc init` writes under `sdk/` except the marker, sorted by path: the Rust SDK and ABI
+/// crates, the C++ header, the Python module (for reading: `ibc build` embeds its own copy) and
+/// pocketpy's licence, each SDK's README, and under `sdk/docs/` the participant docs, the ruleset of this
+/// patch (the engine uses its built-in copy, so editing it changes nothing) and the brief for coding
+/// agents.
+pub fn sdk_files() -> Vec<KitFile> {
+    let mut out = Vec::new();
+    for (rel, _) in under("sdk/rust").filter(|(r, _)| r.starts_with("src/") || *r == "README.md") {
+        out.push(copy(format!("sdk/rust/{rel}"), &format!("sdk/rust/{rel}")));
+    }
     out.push(KitFile {
-        path: "docs/SDK-RUST.md".into(),
-        content: file("sdk/rust/README.md").to_string(),
+        path: "sdk/rust/Cargo.toml".into(),
+        content: sdk_manifest(),
+        source: Some("sdk/rust/Cargo.toml".into()),
     });
+    for (rel, _) in under("game/abi").filter(|(r, _)| r.starts_with("src/")) {
+        out.push(copy(format!("sdk/abi/{rel}"), &format!("game/abi/{rel}")));
+    }
     out.push(KitFile {
-        path: "docs/SDK-CPP.md".into(),
-        content: file("sdk/cpp/README.md").to_string(),
+        path: "sdk/abi/Cargo.toml".into(),
+        content: standalone_abi_manifest(),
+        source: Some("game/abi/Cargo.toml".into()),
     });
-    out.push(KitFile {
-        path: "docs/SDK-PYTHON.md".into(),
-        content: file("sdk/python/README.md").to_string(),
-    });
-    out.extend(under("rules").map(|(rel, content)| KitFile {
-        path: format!("rules/{rel}"),
-        content: content.to_string(),
-    }));
+    for (rel, _) in cpp_headers() {
+        out.push(copy(format!("sdk/cpp/{rel}"), &format!("sdk/cpp/{rel}")));
+    }
+    out.push(copy("sdk/cpp/README.md".into(), "sdk/cpp/README.md"));
+    out.push(copy(
+        "sdk/python/ibc.py".into(),
+        "sdk/python/runtime/ibc.py",
+    ));
+    out.push(copy("sdk/python/README.md".into(), "sdk/python/README.md"));
+    out.push(copy(
+        "sdk/python/pocketpy-LICENSE".into(),
+        "sdk/python/vendor/LICENSE",
+    ));
+    for (rel, _) in under("docs") {
+        out.push(copy(format!("sdk/docs/{rel}"), &format!("docs/{rel}")));
+    }
+    for (rel, _) in under("rules") {
+        out.push(copy(format!("sdk/docs/{rel}"), &format!("rules/{rel}")));
+    }
+    out.push(copy(
+        "sdk/docs/AGENTS.md".into(),
+        &format!("{TEMPLATES}/AGENTS.md"),
+    ));
+    out.sort_by(|a, b| a.path.cmp(&b.path));
     out
 }
 
@@ -144,26 +130,34 @@ pub fn maps() -> impl Iterator<Item = (&'static str, &'static str)> {
     std::iter::empty()
 }
 
-/// The map a new workspace's `ibc run` defaults to: none.
-pub fn default_map() -> Option<&'static str> {
-    None
-}
-
-/// Files a new workspace gets beside the platform's, written only when missing, as (path, content).
-pub fn starting_files() -> [(&'static str, &'static str); 1] {
-    [("AGENTS.md", file(&format!("{TEMPLATES}/AGENTS.md")))]
-}
-
-/// What `ibc new --template` makes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
-pub enum Template {
-    /// A small bot to grow from: walks into range and fights
-    #[default]
-    Starter,
-    /// A reference bot to learn from (bots/bulwark for Rust, bots/cpp-starter for C++, bots/py-starter for
-    /// Python)
-    Example,
-}
+/// The starter bot of each language, as (source file in the repo, path under `bots/NAME/`): what `ibc init`
+/// writes as `bots/<lang>-starter` and `ibc new NAME --lang L` as `bots/NAME`. `{{name}}` (the bot's
+/// name), `{{crate}}` (its Rust crate name) and `{{type}}` in a source are filled in; a Rust bot's
+/// `Cargo.toml` also gets the bot's name as its package name, and a `Cargo.lock` is made for it.
+const STARTERS: &[(Lang, &[(&str, &str)])] = &[
+    (
+        Lang::Rust,
+        &[
+            ("game/cli/templates/rust/Cargo.toml", "Cargo.toml"),
+            ("game/cli/templates/rust/starter.rs", "src/lib.rs"),
+            ("game/cli/templates/rust/main.rs", "src/main.rs"),
+        ],
+    ),
+    (
+        Lang::Cpp,
+        &[
+            (
+                "game/cli/templates/cpp/compile_flags.txt",
+                "compile_flags.txt",
+            ),
+            ("game/cli/templates/cpp/starter.cpp", "src/main.cpp"),
+        ],
+    ),
+    (
+        Lang::Python,
+        &[("game/cli/templates/python/starter.py", "src/main.py")],
+    ),
+];
 
 fn fill(text: &str, vars: &[(&str, &str)]) -> String {
     vars.iter().fold(text.to_string(), |t, (k, v)| {
@@ -171,49 +165,111 @@ fn fill(text: &str, vars: &[(&str, &str)]) -> String {
     })
 }
 
-/// The files of a new bot called `name`, as (path relative to the bot directory, content). `starter` is
-/// a small bot to grow from (`templates/`); `example` is a reference bot taken from the repo's own bots,
-/// so it never drifts from them.
-pub fn bot_files(name: &str, lang: Lang, template: Template) -> Vec<(String, String)> {
-    let krate = name.replace('-', "_");
-    let tpl = |path: &str| file(&format!("{TEMPLATES}/{path}"));
-    match lang {
-        Lang::Rust => {
-            let (lib, ty) = match template {
-                Template::Starter => (tpl("rust/starter.rs"), "Player"),
-                Template::Example => (file("bots/bulwark/src/lib.rs"), "Bulwark"),
-            };
-            let vars = [("name", name), ("crate", krate.as_str()), ("type", ty)];
-            vec![
-                ("Cargo.toml".into(), fill(tpl("rust/Cargo.toml"), &vars)),
-                ("src/lib.rs".into(), fill(lib, &vars)),
-                ("src/main.rs".into(), fill(tpl("rust/main.rs"), &vars)),
-            ]
+/// `manifest` with its `[package] name` set to `name`.
+fn renamed(manifest: &str, name: &str) -> String {
+    let mut section = "";
+    let mut out = String::with_capacity(manifest.len());
+    for line in manifest.split_inclusive('\n') {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            section = trimmed;
         }
-        Lang::Cpp => {
-            let main = match template {
-                Template::Starter => tpl("cpp/starter.cpp"),
-                Template::Example => file("bots/cpp-starter/src/main.cpp"),
-            };
-            vec![
-                (
-                    "src/main.cpp".into(),
-                    fill(main, &[("name", name), ("type", "Player")]),
-                ),
-                (
-                    "compile_flags.txt".into(),
-                    tpl("cpp/compile_flags.txt").to_string(),
-                ),
-            ]
-        }
-        Lang::Python => {
-            let main = match template {
-                Template::Starter => tpl("python/starter.py"),
-                Template::Example => file("bots/py-starter/src/main.py"),
-            };
-            vec![("src/main.py".into(), fill(main, &[("name", name)]))]
+        let is_name = section == "[package]"
+            && trimmed
+                .split_once('=')
+                .is_some_and(|(k, _)| k.trim() == "name");
+        match is_name {
+            true => out.push_str(&format!(
+                "name = \"{name}\"{}",
+                if line.ends_with('\n') { "\n" } else { "" }
+            )),
+            false => out.push_str(line),
         }
     }
+    out
+}
+
+/// A package of a manifest, as `Cargo.lock` lists it: (name, version, the names it depends on).
+fn package(manifest: &str) -> (String, String, Vec<String>) {
+    let t: toml::Table = toml::from_str(manifest).expect("a kit manifest parses");
+    let field = |key: &str| t["package"][key].as_str().expect(key).to_string();
+    // `[dependencies]` and every `[target.'cfg(..)'.dependencies]`.
+    let mut sections = vec![&t];
+    if let Some(targets) = t.get("target").and_then(|v| v.as_table()) {
+        sections.extend(targets.values().filter_map(|v| v.as_table()));
+    }
+    let mut deps: Vec<String> = sections
+        .iter()
+        .filter_map(|s| s.get("dependencies")?.as_table())
+        .flat_map(|deps| deps.keys().cloned())
+        .collect();
+    deps.sort();
+    deps.dedup();
+    (field("name"), field("version"), deps)
+}
+
+/// The `Cargo.lock` of a Rust bot with this manifest, as cargo writes it, so the first build leaves the
+/// bot's files as they were. A bot depends on the SDK crates only, all by path, so nothing is downloaded.
+fn lockfile(bot_manifest: &str) -> String {
+    let mut packages: Vec<_> = [
+        bot_manifest,
+        sdk_manifest().as_str(),
+        standalone_abi_manifest().as_str(),
+    ]
+    .map(package)
+    .into();
+    packages.sort();
+    let mut out = String::from(
+        "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n",
+    );
+    for (name, version, deps) in &packages {
+        out.push_str(&format!(
+            "\n[[package]]\nname = \"{name}\"\nversion = \"{version}\"\n"
+        ));
+        if !deps.is_empty() {
+            out.push_str("dependencies = [\n");
+            for dep in deps {
+                assert!(
+                    packages.iter().any(|(n, _, _)| n == dep),
+                    "{name} depends on {dep}, which a bot's Cargo.lock cannot list without a source"
+                );
+                out.push_str(&format!(" \"{dep}\",\n"));
+            }
+            out.push_str("]\n");
+        }
+    }
+    out
+}
+
+/// The files of a new bot called `name` in `lang`, as (path relative to the bot directory, content),
+/// sorted: the language's starter (`STARTERS`).
+pub fn bot_files(name: &str, lang: Lang) -> Vec<(String, String)> {
+    let vars = [
+        ("name", name),
+        ("crate", &name.replace('-', "_")),
+        ("type", "Player"),
+    ];
+    let (_, sources) = STARTERS
+        .iter()
+        .find(|(l, _)| *l == lang)
+        .expect("every language has a starter");
+    let mut out: Vec<(String, String)> = sources
+        .iter()
+        .map(|(src, dest)| {
+            let text = fill(file(src), &vars);
+            let text = match *dest == "Cargo.toml" {
+                true => renamed(&text, name),
+                false => text,
+            };
+            (dest.to_string(), text)
+        })
+        .collect();
+    if let Some((_, manifest)) = out.iter().find(|(dest, _)| dest == "Cargo.toml") {
+        let lock = lockfile(manifest);
+        out.push(("Cargo.lock".into(), lock));
+    }
+    out.sort();
+    out
 }
 
 #[cfg(test)]
@@ -221,23 +277,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_fixup_applies() {
-        for (src, from, to) in FIXUPS {
-            assert!(
-                file(src).contains(from),
-                "{src} no longer contains {from:?}: update FIXUPS"
-            );
-            assert!(!fixed(src).contains(from) && fixed(src).contains(to));
-        }
-    }
-
-    #[test]
     fn vendored_manifests_point_inside_the_kit() {
         let files = sdk_files();
         let manifest = |p: &str| &files.iter().find(|f| f.path == p).unwrap().content;
-        let sdk = manifest(".ibc/sdk/rust/Cargo.toml");
+        let sdk = manifest("sdk/rust/Cargo.toml");
         assert!(sdk.contains("path = \"../abi\"") && !sdk.contains("game/abi"));
-        let abi = manifest(".ibc/sdk/abi/Cargo.toml");
+        let abi = manifest("sdk/abi/Cargo.toml");
         let parsed: toml::Table = toml::from_str(abi).expect("vendored abi manifest parses");
         assert!(!abi.contains("workspace = true"), "{abi}");
         assert_eq!(parsed["package"]["name"].as_str(), Some("ibc-abi"));
@@ -247,15 +292,29 @@ mod tests {
         );
         assert!(parsed.contains_key("workspace"));
         for want in [
-            ".ibc/sdk/rust/src/lib.rs",
-            ".ibc/sdk/abi/src/lib.rs",
-            ".ibc/include/ibc.h",
+            "sdk/rust/src/lib.rs",
+            "sdk/rust/README.md",
+            "sdk/abi/src/lib.rs",
+            "sdk/cpp/ibc.h",
+            "sdk/cpp/README.md",
+            "sdk/python/ibc.py",
+            "sdk/python/README.md",
+            "sdk/python/pocketpy-LICENSE",
+            "sdk/docs/RULES.md",
+            "sdk/docs/ABI.md",
+            "sdk/docs/PARTICIPANTS.md",
+            "sdk/docs/duel.toml",
+            "sdk/docs/AGENTS.md",
+            GUIDE,
         ] {
             assert!(files.iter().any(|f| f.path == want), "{want} missing");
         }
-        assert!(files.iter().all(|f| SDK_DIRS
-            .iter()
-            .any(|d| f.path.starts_with(&format!("{d}/")))));
+        assert!(files.iter().all(|f| f.path.starts_with("sdk/")));
+        assert!(
+            files.windows(2).all(|w| w[0].path < w[1].path),
+            "sorted, unique"
+        );
+        assert_eq!(maps().count(), 0);
     }
 
     #[test]
@@ -269,111 +328,60 @@ mod tests {
     }
 
     #[test]
-    fn kit_has_docs_and_no_maps() {
-        assert_eq!(starting_files().map(|(path, _)| path), ["AGENTS.md"]);
-        assert_eq!(default_map(), None);
-        assert_eq!(maps().count(), 0);
-        let docs = doc_files();
-        for want in [
-            "docs/RULES.md",
-            "docs/ABI.md",
-            GUIDE,
-            "docs/SDK-RUST.md",
-            "docs/SDK-CPP.md",
-            "docs/SDK-PYTHON.md",
-            "rules/duel.toml",
-        ] {
-            assert!(
-                docs.iter().any(|d| d.path == want),
-                "{want} missing from the kit"
-            );
-        }
-    }
-
-    /// `to` as a path relative to the workspace, for a link in the file at `from`; `None` if it climbs out.
-    fn resolve(from: &str, to: &str) -> Option<String> {
-        let mut parts: Vec<&str> = from.split('/').collect();
-        parts.pop();
-        for p in to.split('/') {
-            match p {
-                "." | "" => {}
-                ".." => {
-                    parts.pop()?;
-                }
-                p => parts.push(p),
-            }
-        }
-        Some(parts.join("/"))
+    fn a_rust_bot_comes_locked_to_the_sdk() {
+        let files = bot_files("my-bot", Lang::Rust);
+        let lock: toml::Table = toml::from_str(&files[0].1).expect("Cargo.lock parses");
+        let names: Vec<_> = lock["package"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["ibc", "ibc-abi", "my-bot"]);
+        assert_eq!(lock["version"].as_integer(), Some(4));
+        assert_eq!(files[0].1, lockfile(&files[1].1));
     }
 
     #[test]
-    fn every_link_in_the_kit_docs_resolves_in_the_workspace() {
-        let starter = bot_files("starter", Lang::Rust, Template::Starter)
-            .into_iter()
-            .map(|(rel, _)| format!("bots/starter/{rel}"));
-        let docs: Vec<(String, String)> = doc_files()
-            .into_iter()
-            .map(|f| (f.path, f.content))
-            .chain(starting_files().map(|(p, c)| (p.to_string(), c.to_string())))
-            .collect();
-        let written: Vec<String> = sdk_files()
-            .into_iter()
-            .map(|f| f.path)
-            .chain(docs.iter().map(|(p, _)| p.clone()))
-            .chain(starter)
-            .collect();
-        let exists = |path: &str| {
-            written
-                .iter()
-                .any(|w| w == path || w.starts_with(&format!("{path}/")))
-        };
-        let (mut checked, mut broken) = (0, Vec::new());
-        for (path, text) in docs.iter().filter(|(p, _)| p.ends_with(".md")) {
-            for link in text.split("](").skip(1) {
-                let target = link.split(')').next().unwrap_or_default();
-                let target = target.split('#').next().unwrap_or_default();
-                if target.is_empty() || target.contains("://") || target.starts_with("mailto:") {
-                    continue;
-                }
-                if !resolve(path, target).as_deref().is_some_and(exists) {
-                    broken.push(format!("{path} -> {target}"));
-                }
-                checked += 1;
-            }
-        }
-        assert!(broken.is_empty(), "links out of the workspace: {broken:#?}");
-        assert!(checked > 5, "only {checked} links found");
+    fn renaming_touches_only_the_package_name() {
+        let manifest = "[package]\nname = \"rust-starter\" # x\nversion = \"0.1.0\"\n\n[dependencies]\nname = { path = \"n\" }\n";
+        assert_eq!(
+            renamed(manifest, "mine"),
+            manifest.replace("\"rust-starter\" # x", "\"mine\"")
+        );
     }
 
     #[test]
-    fn every_template_renders_completely() {
-        for lang in [Lang::Rust, Lang::Cpp, Lang::Python] {
-            for template in [Template::Starter, Template::Example] {
-                let files = bot_files("my-bot", lang, template);
-                for (path, content) in &files {
-                    assert!(
-                        !content.contains("{{"),
-                        "{lang:?}/{template:?} {path} has an unfilled placeholder"
-                    );
+    fn every_starter_renders_completely() {
+        for &(lang, sources) in STARTERS {
+            let files = bot_files("my-bot", lang);
+            assert!(files.len() >= sources.len());
+            for (path, content) in &files {
+                assert!(
+                    !content.contains("{{"),
+                    "{lang:?} {path} has an unfilled placeholder"
+                );
+            }
+            let names: Vec<_> = files.iter().map(|(p, _)| p.as_str()).collect();
+            match lang {
+                Lang::Rust => {
+                    assert_eq!(&names[..2], ["Cargo.lock", "Cargo.toml"]);
+                    assert!(names.contains(&"src/main.rs"), "{names:?}");
+                    let manifest: toml::Table = toml::from_str(&files[1].1).unwrap();
+                    assert_eq!(manifest["package"]["name"].as_str(), Some("my-bot"));
+                    let dep = manifest["dependencies"]["ibc"]["path"].as_str();
+                    assert_eq!(dep, Some("../../sdk/rust"));
+                    let main = &files.iter().find(|(p, _)| p == "src/main.rs").unwrap().1;
+                    assert!(main.contains("ibc::bot!("));
                 }
-                let names: Vec<_> = files.iter().map(|(p, _)| p.as_str()).collect();
-                match lang {
-                    Lang::Rust => {
-                        assert_eq!(names, ["Cargo.toml", "src/lib.rs", "src/main.rs"]);
-                        let manifest: toml::Table = toml::from_str(&files[0].1).unwrap();
-                        assert_eq!(manifest["package"]["name"].as_str(), Some("my-bot"));
-                        let dep = manifest["dependencies"]["ibc"]["path"].as_str();
-                        assert_eq!(dep, Some("../../.ibc/sdk/rust"));
-                        assert!(files[2].1.contains("ibc::bot!(my_bot::"));
-                    }
-                    Lang::Cpp => {
-                        assert!(names.contains(&"src/main.cpp"));
-                        assert!(files[0].1.contains("IBC_BOT("));
-                    }
-                    Lang::Python => {
-                        assert_eq!(names, ["src/main.py"]);
-                        assert!(files[0].1.contains("def turn(state)"));
-                    }
+                Lang::Cpp => {
+                    assert_eq!(names, ["compile_flags.txt", "src/main.cpp"]);
+                    assert!(files[0].1.contains("-I../../sdk/cpp"));
+                    assert!(files[1].1.contains("IBC_BOT("));
+                }
+                Lang::Python => {
+                    assert_eq!(names, ["src/main.py"]);
+                    assert!(files[0].1.contains("def turn(state)"));
                 }
             }
         }

@@ -35,4 +35,4 @@ impl Bot for Mine {
 | `ibc::log(text)`, `ibc::log!(...)` | a line in your robot's log |
 | `ibc::fuel_remaining()` | fuel left this turn |
 
-The game is in [RULES.md](RULES.md) and the calls and their fuel prices in [ABI.md](ABI.md).
+The game is in [RULES.md](../../docs/RULES.md) and the calls and their fuel prices in [ABI.md](../../docs/ABI.md).

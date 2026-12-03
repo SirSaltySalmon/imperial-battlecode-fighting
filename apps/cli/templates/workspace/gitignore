@@ -1,5 +1,8 @@
-# Written by `ibc init` and by builds; `ibc init` recreates .ibc/ from the ibc binary.
+# Written by `ibc init` and by builds; `ibc init` recreates sdk/ from the ibc binary.
 .ibc/
 target/
 out/
 *.wasm
+# Committed with the workspace: the prebuilt ibc and the replay viewer (whose engine is a .wasm).
+!/sdk/bin/**
+!/sdk/viewer/**

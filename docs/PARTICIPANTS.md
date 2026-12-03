@@ -17,8 +17,8 @@ in the order a short contest needs it.
 
    | Language | You need | Guide |
    |---|---|---|
-   | Rust | Rust with the wasm target: `rustup target add wasm32-wasip1` | [SDK-RUST.md](SDK-RUST.md) (`sdk/rust/README.md` in the repository) |
-   | C++ | wasi-sdk: `ibc toolchain install` downloads the pinned release | [SDK-CPP.md](SDK-CPP.md) (`sdk/cpp/README.md` in the repository) |
+   | Rust | Rust with the wasm target: `rustup target add wasm32-wasip1` | [SDK-RUST.md](../sdk/rust/README.md) (`sdk/rust/README.md` in the repository) |
+   | C++ | wasi-sdk: `ibc toolchain install` downloads the pinned release | [SDK-CPP.md](../sdk/cpp/README.md) (`sdk/cpp/README.md` in the repository) |
    | Python | nothing beyond `ibc`: the interpreter runs inside the bot | `SDK-PYTHON.md`, once Python support is in your `ibc` |
 
 2. Make a workspace and go into it:

@@ -53,10 +53,9 @@ names the game".
    | `pub enum Command` (`clap::Subcommand`) and `pub fn run(Command) -> anyhow::Result<()>` | the game's own subcommands, beside the platform's (Duel's are `ibc rules` and `ibc report`) |
    | `pub fn scenario_name(text: &str) -> String` | the name `ibc view`'s replay library lists for a scenario |
    | `pub struct ViewArgs` (`clap::Args`) and `pub struct ViewRoutes` (`Default`, `new(&ViewArgs, root: &Path) -> anyhow::Result<Self>`, `page() -> Option<&'static str>`, `notes() -> Vec<String>`, `get(&self, path: &str) -> Option<view::Response>`, `post(&self, &view::Request) -> Option<view::Response>`) | the options and routes the game adds to `ibc view` (Duel adds none) |
-   | `pub fn sdk_files() -> Vec<embedded::KitFile>`, `pub const SDK_DIRS`, `pub const SDK_CRATES` | what `ibc init` writes under `.ibc/`, and the crate names no bot may take |
-   | `pub fn doc_files() -> Vec<KitFile>`, `pub const GUIDE`, `pub fn starting_files()` | the docs `ibc init` refreshes, the guide it names, the files it writes once |
-   | `pub fn maps()`, `pub fn default_map()`, `pub const MAP_EXT` | the scenario pool `ibc init` writes (empty for a game without maps), the default for `ibc run`, the file extension `ibc maps pull` uses |
-   | `pub enum Template` (`clap::ValueEnum`, `Default`), `pub fn bot_files(name, Lang, Template) -> Vec<(String, String)>`, `pub fn cpp_headers()` | the bots `ibc new` writes, and the headers `ibc build` gives a C++ bot |
+   | `pub fn sdk_files() -> Vec<embedded::KitFile>`, `pub const GUIDE`, `pub const SDK_CRATES` | what `ibc init` writes under `sdk/` (SDKs, docs, rules; each file's `source` lets `ibc init` move its markdown links), the guide it names, and the crate names no bot may take |
+   | `pub fn maps()`, `pub const MAP_EXT` | the scenario pool `ibc init` writes (empty for a game without maps), the file extension `ibc maps pull` uses |
+   | `pub fn bot_files(name, Lang) -> Vec<(String, String)>`, `pub fn cpp_headers()` | the starter bot of each language, which `ibc init` and `ibc new` write, and the headers `ibc build` gives a C++ bot |
 
    `game/cli/participant_kit_files.rs` lists the repository files packed into `ibc` for these
    (`const GAME_KIT: &[(&str, &str)]`, read by `apps/cli/build.rs`). Duel's `game/cli/` shows each item at
