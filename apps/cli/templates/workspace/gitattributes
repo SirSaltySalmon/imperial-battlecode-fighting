@@ -1,0 +1,5 @@
+# Shell scripts need LF, also when Git on Windows checks them out for Git Bash; batch files need CRLF.
+/ibc text eol=lf
+*.sh text eol=lf
+*.cmd text eol=crlf
+sdk/bin/** binary

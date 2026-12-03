@@ -1,4 +1,7 @@
 * text=auto eol=lf
+# Batch files need CRLF: cmd misreads LF-only files. Each is embedded into ibc as checked out, so the
+# workspaces `ibc init` writes carry CRLF too.
+*.cmd text eol=crlf
 *.ibcr binary
 *.wasm binary
 docs/generated/** linguist-generated=true

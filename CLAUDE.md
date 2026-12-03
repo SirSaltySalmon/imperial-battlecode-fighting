@@ -99,5 +99,5 @@ migrations for older versions. If you find one, remove it.
 - Rust stable, `cargo fmt`, no new `unsafe` outside `game/abi`, `platform/runner`, `game/engine-wasm` (its C
 exports) and the SDK's import layer.
 - Keep files under about 800 lines and functions under about 80; split by the decision the code makes.
-- Text files are LF. Rules are hashed from their parsed content, not their bytes.
+- Text files are LF, except `.cmd` batch files, which are CRLF because cmd needs it (`.gitattributes`). Rules are hashed from their parsed content, not their bytes.
 - Match output goes under `out/` (ignored), never the repo root.

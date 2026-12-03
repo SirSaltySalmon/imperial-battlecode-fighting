@@ -1,0 +1,32 @@
+#!/bin/sh
+# Runs the ibc built for this machine, from sdk/bin/<target>/: `./ibc run ...`, `./ibc view`. Nothing to
+# install first. `./setup.sh` puts ibc on PATH (so plain `ibc` works) and installs the compilers.
+root=$(cd "$(dirname "$0")" && pwd) || exit 1
+os=$(uname -s)
+arch=$(uname -m)
+exe=ibc
+case "$os/$arch" in
+    Darwin/arm64 | Darwin/aarch64) target=aarch64-apple-darwin ;;
+    Darwin/x86_64) target=x86_64-apple-darwin ;;
+    Linux/x86_64 | Linux/amd64) target=x86_64-unknown-linux-musl ;;
+    Linux/aarch64 | Linux/arm64) target=aarch64-unknown-linux-musl ;;
+    MINGW*/x86_64 | MSYS*/x86_64 | CYGWIN*/x86_64) target=x86_64-pc-windows-msvc exe=ibc.exe ;;
+    MINGW*/aarch64 | MSYS*/aarch64 | CYGWIN*/aarch64) target=aarch64-pc-windows-msvc exe=ibc.exe ;;
+    *)
+        echo "ibc: no build for $os on $arch (builds exist for macOS and Linux on x86_64 and arm64, and Windows)" >&2
+        exit 1
+        ;;
+esac
+bin="$root/sdk/bin/$target/$exe"
+if [ ! -f "$bin" ]; then
+    echo "ibc: $bin is missing (detected $os on $arch); get sdk/ back with ./setup.sh update" >&2
+    exit 1
+fi
+# A zip tool may drop the mode, and a browser download marks the binary for Gatekeeper, which refuses it.
+[ -x "$bin" ] || chmod +x "$bin" || exit 1
+[ "$os" = Darwin ] && xattr -d com.apple.quarantine "$bin" 2>/dev/null
+if [ -z "${IBC_VIEWER_DIR:-}" ]; then
+    IBC_VIEWER_DIR="$root/sdk/viewer"
+    export IBC_VIEWER_DIR
+fi
+exec "$bin" "$@"
