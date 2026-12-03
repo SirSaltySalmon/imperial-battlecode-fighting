@@ -1,8 +1,5 @@
-// Stub: the unit that owns this folder replaces it. The paths are fixed (see web/README.md).
+// `/submissions`: the team's versions, the upload form and the choice of live version.
 
 import type { RouteObject } from "react-router";
-import { Stub } from "@/app/fallbacks";
 
-export const routes: RouteObject[] = [
-  { path: "submissions", element: <Stub title="Submissions" /> },
-];
+export const routes: RouteObject[] = [{ path: "submissions", lazy: () => import("./Submissions") }];

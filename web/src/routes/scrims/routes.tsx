@@ -1,8 +1,5 @@
-// Stub: the unit that owns this folder replaces it. The paths are fixed (see web/README.md).
+// `/scrims`: request an unranked series and follow the team's recent ones.
 
 import type { RouteObject } from "react-router";
-import { Stub } from "@/app/fallbacks";
 
-export const routes: RouteObject[] = [
-  { path: "scrims", element: <Stub title="Scrims" /> },
-];
+export const routes: RouteObject[] = [{ path: "scrims", lazy: () => import("./Scrims") }];

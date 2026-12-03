@@ -1,0 +1,13 @@
+{
+  "POST /v1/scrims": {
+    "status": 429,
+    "headers": {
+      "Retry-After": "5400"
+    },
+    "body": {
+      "error": "quota_exceeded",
+      "message": "99 of 100 unranked games used in the last 24 h; 3 more do not fit",
+      "retry_after": 5400
+    }
+  }
+}
