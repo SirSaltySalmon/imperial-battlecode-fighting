@@ -1,7 +1,8 @@
 //! Native backend: run bot code directly against an `ibc_abi::Host` (the engine), no wasm involved.
 //!
 //! ```ignore
-//! let mut rng = ibc::native::rng(seed, robot);
+//! // The initial stream state the wasm runner would give this robot (`ibc_game::unit_random_state`).
+//! let mut rng = initial_state;
 //! ibc::native::with_host(&mut game, robot, &mut rng, || bot.turn(&ibc::state()));
 //! ```
 use ibc_abi::Host;
@@ -20,14 +21,10 @@ impl Drop for Restore {
     }
 }
 
-/// The state of the random stream the wasm runner gives robot `robot` in a match with this seed, so a
-/// native match draws the numbers the same bots draw as wasm.
-pub fn rng(seed: u64, robot: u32) -> u64 {
-    seed ^ (robot as u64 + 1).wrapping_mul(0xd6e8feb86659fd93)
-}
-
 /// Run `f` with every SDK call on this thread dispatched to `host` as robot `robot`, drawing random
-/// numbers from `rng` (see `rng`), which is advanced.
+/// numbers from the splitmix64 stream state `rng`, which is advanced. The caller chooses the state: to draw
+/// the numbers the same bot draws as wasm, start it where the runner does (`ibc_game::unit_random_state`,
+/// which this crate does not depend on).
 pub fn with_host<H: Host + 'static, R>(
     host: &mut H,
     robot: u32,

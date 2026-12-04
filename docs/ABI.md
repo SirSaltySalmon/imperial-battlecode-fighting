@@ -109,5 +109,7 @@ A bot may import the usual `wasi_snapshot_preview1` functions a standard library
 
 - `fd_write` to stdout or stderr appends to the robot's log (100 fuel per buffer).
 - `random_get` returns seeded random bytes (50 fuel per 8 bytes): the same match seed gives the same bytes.
+  Each robot's stream is derived one-way from the seed and its side, so it reveals neither the seed nor the
+  opponent's bytes.
 - `clock_time_get` returns the turn number as milliseconds. There is no real clock.
 - There is no filesystem and no network.

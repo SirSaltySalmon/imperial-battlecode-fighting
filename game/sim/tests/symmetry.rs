@@ -23,7 +23,10 @@ fn a_mirrored_pair_plays_the_mirrored_match() {
     for (i, &a) in pool.iter().enumerate() {
         for &b in &pool[i + 1..] {
             for seed in 1..=3u64 {
-                let rng = [ibc::native::rng(seed, 0), ibc::native::rng(seed, 1)];
+                let rng = [
+                    ibc_game::unit_random_state(seed, 0),
+                    ibc_game::unit_random_state(seed, 1),
+                ];
                 let (frames, winner) = play([a, b], rng);
                 let (mirror, mirror_winner) = play([b, a], [rng[1], rng[0]]);
                 let flipped: Vec<_> = mirror.iter().map(|[l, r]| [*r, *l]).collect();

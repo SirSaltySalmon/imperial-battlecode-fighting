@@ -1012,6 +1012,9 @@ dependencies = [
 [[package]]
 name = "ibc-game"
 version = "0.1.0"
+dependencies = [
+ "sha2 0.11.2",
+]
 
 [[package]]
 name = "ibc-rating"
@@ -1070,6 +1073,7 @@ dependencies = [
  "gyro",
  "ibc",
  "ibc-engine",
+ "ibc-game",
  "idle",
  "piston",
  "ram",
