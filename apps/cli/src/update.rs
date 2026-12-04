@@ -292,6 +292,15 @@ mod tests {
         }
     }
 
+    /// What the coordinator serves (`platform/coordinator/src/api/distribution.rs`): its current patch.
+    #[test]
+    fn the_servers_answer_is_a_distribution() {
+        let served = r#"{"version":"0.2.0","patch":{"engine":"0.2.0","ruleset_hash":"bbbb","wasmtime":"30.0.0"}}"#;
+        let d: Distribution = serde_json::from_str(served).unwrap();
+        assert_eq!(d.version, "0.2.0");
+        assert_eq!(status(&installed("0.2.0"), &d), Status::OtherPatch);
+    }
+
     #[test]
     fn versions_compare_numerically() {
         assert_eq!(compare_versions("0.10.0", "0.9.9"), Ordering::Greater);
