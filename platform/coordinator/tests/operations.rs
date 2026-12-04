@@ -15,43 +15,26 @@ fn scratch(tag: &str) -> std::path::PathBuf {
 }
 
 #[tokio::test]
-async fn the_distribution_is_served_from_its_file_or_explained_when_missing() {
+async fn the_distribution_is_the_current_patch() {
     let h = Harness::new(|_| {});
     let (status, err) = h.call("GET", "/v1/distribution", None, Value::Null).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+    let message = err["message"].as_str().unwrap();
     assert!(
-        err["message"]
-            .as_str()
-            .unwrap()
-            .contains("IBC_DISTRIBUTION"),
+        message.contains("no current patch") && message.contains("/v1/admin/patch"),
         "{err}"
     );
 
-    // Configured before the first release is put there: a 404 that names the file, served once it exists.
-    let dir = scratch("dist");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("distribution.json");
-    let path = file.clone();
-    let h = Harness::new(move |c| c.distribution_file = Some(path));
-    let (status, err) = h.call("GET", "/v1/distribution", None, Value::Null).await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    let message = err["message"].as_str().unwrap();
-    assert!(message.contains(&file.display().to_string()), "{err}");
-    let doc = json!({"version": "0.2.0", "patch": {"engine": "0.2.0"}});
-    std::fs::write(&file, doc.to_string()).unwrap();
-    assert_eq!(
-        h.ok("GET", "/v1/distribution", None, Value::Null).await,
-        doc
-    );
-
-    // Publishing is replacing the file; a broken file is a server error, never a half-read answer.
-    std::fs::write(&file, "{\"version\": \"0.3.0\"").unwrap();
-    let (status, _) = h.call("GET", "/v1/distribution", None, Value::Null).await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    std::fs::write(&file, json!({"version": "0.3.0"}).to_string()).unwrap();
-    let now = h.ok("GET", "/v1/distribution", None, Value::Null).await;
-    assert_eq!(now["version"], "0.3.0");
-    std::fs::remove_dir_all(&dir).unwrap();
+    // Switching the patch is publishing the release: no file, no restart.
+    for engine in ["0.2.0", "0.3.0"] {
+        let patch =
+            json!({"engine": engine, "ruleset_hash": "00112233aabbccdd", "wasmtime": "51.0.0"});
+        h.admin("POST", "/v1/admin/patch", patch.clone()).await;
+        assert_eq!(
+            h.ok("GET", "/v1/distribution", None, Value::Null).await,
+            json!({"version": engine, "patch": patch})
+        );
+    }
 }
 
 /// One unranked and one ranked series of two games between alpha and beta, all played.

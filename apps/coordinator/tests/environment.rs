@@ -38,7 +38,7 @@ fn http(addr: &str, request: &str, body: &str) -> String {
 }
 
 /// `${VAR:-}` in a compose file sets a variable to the empty string. The real binary, with every variable
-/// its `--help` lists set that way, starts with each flag at its default: no distribution, and untrusted
+/// its `--help` lists set that way, starts with each flag at its default: no web pages, and untrusted
 /// workers register with the admin token.
 #[test]
 fn the_coordinator_starts_with_every_variable_set_empty() {
@@ -51,7 +51,7 @@ fn the_coordinator_starts_with_every_variable_set_empty() {
         .filter(|word| word.len() > 4 && word.starts_with("IBC_"))
         .collect();
     assert!(
-        vars.contains("IBC_DISTRIBUTION") && vars.contains("IBC_TRUST_PROXY"),
+        vars.contains("IBC_WEB_DIR") && vars.contains("IBC_TRUST_PROXY"),
         "{help}"
     );
     let data = scratch("empty-env");

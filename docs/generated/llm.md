@@ -320,8 +320,8 @@ with any balance change, not with comments or formatting.
 version (`ibc version --json`, [release.md](release.md)). Two binaries with the same patch play every match
 identically. Do not use "patch" for a code change in general.
 
-**ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). Grows only by
-addition.
+**ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). From the
+first release, grows only by addition.
 
 ## Keeping this file honest
 
@@ -447,8 +447,8 @@ A bot is a WebAssembly module (`wasm32-wasip1`). It exports `_start` and `memory
 match: `_start` is a loop that reads the state, chooses an action and ends its turn. The SDKs write that loop
 for you; this page is for people writing an SDK or reading one.
 
-The source of truth is the ABI crate, [`game/abi/src/lib.rs`](../game/abi/src/lib.rs). Changes to it are
-additive: new fields go at the end of a record and new ids after the last one.
+The source of truth is the ABI crate, [`game/abi/src/lib.rs`](../game/abi/src/lib.rs). From the first
+release, changes to it are additive: new fields go at the end of a record and new ids after the last one.
 
 ## Host calls
 
@@ -663,7 +663,8 @@ Records are `#[repr(C)]` structs of `i32` only, written little-endian into the b
 | `act(action) -> i32` | `FUEL_ACT` | choose this turn's action (`A_*`); the last accepted call of a turn counts |
 
 A record call writes at most `cap` bytes: a bot built against a shorter, older record reads the prefix it
-knows. Changes to this file are additive: new fields go at the end of a record, new ids after the last.
+knows. From the first release, changes to this file are additive: new fields go at the end of a record, new
+ids after the last. Before it there are no participants' bots to keep working, so it changes freely.
 
 ## Constants
 

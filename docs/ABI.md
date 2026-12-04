@@ -4,8 +4,8 @@ A bot is a WebAssembly module (`wasm32-wasip1`). It exports `_start` and `memory
 match: `_start` is a loop that reads the state, chooses an action and ends its turn. The SDKs write that loop
 for you; this page is for people writing an SDK or reading one.
 
-The source of truth is the ABI crate, [`game/abi/src/lib.rs`](../game/abi/src/lib.rs). Changes to it are
-additive: new fields go at the end of a record and new ids after the last one.
+The source of truth is the ABI crate, [`game/abi/src/lib.rs`](../game/abi/src/lib.rs). From the first
+release, changes to it are additive: new fields go at the end of a record and new ids after the last one.
 
 ## Host calls
 

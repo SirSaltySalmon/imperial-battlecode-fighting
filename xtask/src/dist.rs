@@ -1,17 +1,14 @@
 //! `cargo xtask dist --target <triple> [--builder cargo|zigbuild|cross] [--out dist] [--no-build]
 //!                   [--viewer DIR | --no-viewer] [--server]`
 //! `cargo xtask dist sums [dir]`
-//! `cargo xtask dist distribution [dir]`
 //!
 //! Builds the release binaries for one target, stripped, and packs the archives `dist_contents` describes
 //! into `dist/`: the participant archive `ibc-<version>-<target>.tar.gz` always, the server archive
-//! `ibc-server-<version>-<target>.tar.gz` for the Linux targets (or any target with `--server`). Then it
-//! rewrites `dist/distribution.json` (`distribution`). Every archive is a `.tar.gz`, Windows included
-//! (Windows 10 and later ship `tar.exe`). `sums` writes `SHA256SUMS` over everything in the directory, in
-//! the format `sha256sum -c` reads.
+//! `ibc-server-<version>-<target>.tar.gz` for the Linux targets (or any target with `--server`). Every
+//! archive is a `.tar.gz`, Windows included (Windows 10 and later ship `tar.exe`). `sums` writes
+//! `SHA256SUMS` over everything in the directory, in the format `sha256sum -c` reads.
 
 use crate::dist_contents::{self, Archive, Sources};
-use crate::distribution;
 use crate::patch_id;
 use crate::util::{self, Args, Result};
 use std::path::{Path, PathBuf};
@@ -171,7 +168,7 @@ fn sums(dir: &Path) -> Result<()> {
 
 const USAGE: &str =
     "usage: cargo xtask dist --target <triple> [--builder cargo|zigbuild|cross] [--out dir] \
-[--no-build] [--viewer DIR | --no-viewer] [--server] | dist sums [dir] | dist distribution [dir]";
+[--no-build] [--viewer DIR | --no-viewer] [--server] | dist sums [dir]";
 
 /// The built viewer to ship: `--viewer DIR`, else `viewer/dist`; `None` with `--no-viewer`.
 fn viewer(flag: Option<String>, skip: bool) -> Result<Option<PathBuf>> {
@@ -217,10 +214,6 @@ pub fn main(args: &[String]) -> Result<()> {
     match rest.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["sums"] => return sums(&out),
         ["sums", dir] => return sums(Path::new(dir)),
-        ["distribution"] | ["distribution", _] => {
-            let dir = rest.get(1).map_or_else(|| out.clone(), PathBuf::from);
-            return distribution::write(&dir, &version()?, &patch_id::source()?);
-        }
         [] => {}
         _ => return Err(USAGE.to_string()),
     }
@@ -274,7 +267,7 @@ pub fn main(args: &[String]) -> Result<()> {
         std::fs::remove_dir_all(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
         println!("{} ({} files)", packed.display(), entries.len());
     }
-    distribution::write(&out, &version, &patch)
+    Ok(())
 }
 
 #[cfg(test)]

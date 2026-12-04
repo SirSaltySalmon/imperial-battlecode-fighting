@@ -3,7 +3,7 @@ name: Release
 # On a tag v<engine version>: build `ibc` for six targets and pack one participant archive per target
 # (`ibc` + the viewer, what the template repository carries), plus a server archive for the two Linux targets
 # (`ibc`, `ibc-worker`, `ibc-coordinator`, the sites and the systemd units). Then open a DRAFT GitHub
-# Release with the archives, SHA256SUMS, distribution.json and the patch identity in its notes. A person
+# Release with the archives, SHA256SUMS and the patch identity in its notes. A person
 # publishes the draft after the checklist in docs/release.md. Started by hand (workflow_dispatch) it is a
 # dry run: everything is built and kept as workflow artifacts, and no release is created.
 on:
@@ -186,17 +186,6 @@ jobs:
         with:
           name: patch
           path: patch
-      - name: Install the pinned toolchain
-        run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: release-xtask
-      # What the coordinator serves at /v1/distribution (IBC_DISTRIBUTION) and `ibc update` reads: the
-      # version and patch identity. No download URLs: participants install from the template repository.
-      - name: distribution.json
-        run: |
-          cargo xtask dist distribution dist
-          cat dist/distribution.json
       - name: SHA256SUMS
         working-directory: dist
         run: |
