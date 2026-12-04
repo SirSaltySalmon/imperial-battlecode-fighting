@@ -40,10 +40,12 @@ export IBC_COORDINATOR=$S IBC_ADMIN_TOKEN
    address in `IBC_ADMIN_EMAILS` that someone else registers first becomes theirs.
 4. **Bring the template repository up to date.** Participants start from
    [SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template), which
-   carries the compiled `ibc` for six platforms under `sdk/bin/`, the SDKs and the starter bots; it is
-   what you hand them. In a fresh clone, `./ibc version --json` must give the same engine, ruleset hash
+   carries the SDKs and the starter bots, and whose release for each version carries the compiled `ibc`
+   for six platforms; it is what you hand them. In a fresh clone, after `./setup.sh python`,
+   `./ibc version --json` must give the same engine, ruleset hash
    and wasmtime as the workers' `ibc` (the patch of step 2), so that local matches play like the
-   platform's. If it does not, publish the workers' release to the template before the contest.
+   platform's. If it does not, publish the workers' release to the template before the contest
+   (`docs/release.md`, "What is in a release").
 5. **Add sparring teams.** Make a team for each reference bot so that the first submissions have opponents:
 
    ```sh
@@ -55,19 +57,19 @@ export IBC_COORDINATOR=$S IBC_ADMIN_TOKEN
    ```
 
 6. **Test a submission end to end**, as a participant would, from a fresh clone of the template:
-   `./ibc run bots/py-starter bots/rust-starter`, register on the site, make a team, then
+   `./setup.sh`, `./ibc run bots/py-starter bots/rust-starter`, register on the site, make a team, then
    `./ibc login --server $S`, `./ibc submit bots/py-starter --live`, wait for its placement series,
    `./ibc ladder`, `./ibc matches --mine`, `./ibc replay download MATCH_ID`, `./ibc replay verify` on the
    file. Then `ibc admin overview` should show the jobs done and no dead letters.
 7. **Check the first run on the venue's machines and network**, on macOS, Linux and Windows if you can:
-   - A first Python match needs no network after the clone: `./ibc run bots/py-starter bots/py-starter`.
+   - Setup downloads the `ibc` for the machine (about 6 MB) from the template's release on `github.com`;
+     after that, a first Python match needs no network: `./ibc run bots/py-starter bots/py-starter`.
    - A Rust or C++ bot installs its compiler on its first build: Rust from `sh.rustup.rs` and
      `static.rust-lang.org` (the official rustup installer, unless the machine already has `cargo`), C++'s wasi-sdk from `github.com`
      (173 MB on macOS arm64). Either the venue network reaches both, or tell participants who will write
      Rust or C++ to run `./setup.sh` before they come.
-   - Known frictions, not yet solved, to check on the day: macOS may quarantine the binaries when the
-     template is downloaded as a ZIP through a browser (the launcher clears the flag; a `git clone` is not
-     affected), and Windows may show a SmartScreen prompt for the unsigned `ibc.exe`.
+   - Setup downloads `ibc` with curl, so it gets no quarantine flag on macOS and no Mark of the Web on
+     Windows: Gatekeeper and SmartScreen do not stop it, even though it is unsigned.
 
 ## Before: the hour before
 
@@ -83,7 +85,7 @@ What participants do, ten minutes at a time, for a two-hour event (squeeze the m
 
 | Minutes | Participants | Organisers |
 |---|---|---|
-| 0 to 10 | Clone the template, first local match, sign up, make or join a team (join code) | Help with first runs; watch sign-ups |
+| 0 to 10 | Clone the template, run setup, first local match, sign up, make or join a team (join code) | Help with first runs; watch sign-ups |
 | 10 to 20 | Read RULES.md, change the starter, play it against the other starters | Announce the ladder and the deadline |
 | 20 to 30 | First `ibc submit --live`; its placement series run within minutes | Watch `ibc admin overview`: queue, workers, dead letters |
 | 30 to 90 | Iterate: compare versions locally over many seeds, submit, read ranked matches, scrim teams near them | Watch `ibc admin flags` and dead letters; answer questions |

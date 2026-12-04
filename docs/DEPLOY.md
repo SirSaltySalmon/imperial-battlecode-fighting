@@ -2,8 +2,8 @@
 
 The whole online side is two binaries: `ibc-coordinator` (API, job queue, ranked scheduler, ladder; one
 process, one data directory) and `ibc-worker` (leases matches and plays them with `ibc`). Participants use
-one more, `ibc`, which the template repository carries for every platform (its `setup.sh` puts it on
-PATH). This page is the operator's guide: try it locally, put it on a server, publish releases to
+one more, `ibc`, which the template repository's releases carry for every platform (its `setup.sh`
+downloads the one for the machine and puts it on PATH). This page is the operator's guide: try it locally, put it on a server, publish releases to
 participants, back it up.
 
 Worker details (spot instances, the security model, measured throughput) are in `deploy/README.md`; the

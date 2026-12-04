@@ -282,8 +282,10 @@ platform's own tests play so that they need no real game. It is never played on 
 **Workspace.** A participant's directory: a clone of the template repository
 (`SirSaltySalmon/ibc-fighting-template`), which is what `ibc init` writes into an empty directory. It holds
 the launchers (`ibc`, `ibc.cmd`), the setup scripts, bots under `bots/`, and `sdk/`, which belongs to `ibc`:
-the compiled `ibc` for each platform, the replay viewer, the SDKs, these docs and the rules (`sdk/docs/`).
-The file `sdk/VERSION` marks a directory as a workspace and names the `ibc` that wrote `sdk/`.
+the replay viewer, the SDKs, these docs and the rules (`sdk/docs/`), and `sdk/SHA256SUMS`, the checksums of
+the `ibc` archives in the template's release. It carries no binaries: `setup.sh` downloads the `ibc` for the
+machine into `sdk/bin/`, which git ignores. The file `sdk/VERSION` marks a directory as a workspace and
+names the `ibc` that wrote `sdk/`, the one setup downloads.
 
 ## Versions
 

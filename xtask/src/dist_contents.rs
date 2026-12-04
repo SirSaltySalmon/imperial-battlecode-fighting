@@ -1,8 +1,8 @@
 //! What goes into each release archive.
 //!
-//! - The **participant archive** `ibc-<version>-<target>.tar.gz` is what the template repository is
-//!   filled from (its `setup.sh` copies `ibc` out of the template, never downloads): `ibc` and the built
-//!   replay viewer (with the engine wasm inside it, so `ibc view` works offline) at the archive
+//! - The **participant archive** `ibc-<version>-<target>.tar.gz` is what the template repository's
+//!   release carries and its `setup.sh` downloads (the template's files take only the viewer from it):
+//!   `ibc` and the built replay viewer (with the engine wasm inside it, so `ibc view` works offline) at the archive
 //!   root, nothing else. `ibc` finds the viewer at `<directory of the executable>/viewer`.
 //! - The **server archive** `ibc-server-<version>-<target>.tar.gz` is what an organiser installs: `ibc`
 //!   (the workers' runner), `ibc-worker`, `ibc-coordinator`, the systemd units, and the two sites the
