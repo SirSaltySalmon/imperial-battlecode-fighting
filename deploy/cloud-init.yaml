@@ -4,10 +4,12 @@
 # Set the variables below and paste this file as user data. Nothing listens on the box: the worker only
 # makes outbound HTTPS connections to the coordinator, so no inbound firewall rule is needed.
 #
-# RELEASE_URL and RELEASE_SHA256 are per-patch constants, not per-box variables: the server archive that
-# `cargo xtask dist` builds (`ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz`, or `aarch64-...` for
-# Arm boxes). It holds `ibc`, `ibc-worker` and `ibc-worker.service` at its root. Copy the SHA-256 from the
-# release's SHA256SUMS; an empty RELEASE_SHA256 skips the check.
+# RELEASE_URL and RELEASE_SHA256 are per-patch constants, not per-box variables: the server archive
+# (`ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz`, or `aarch64-...` for Arm boxes), which
+# `tools/publish_template.sh --release` puts on the public template repository's release, so a box downloads
+# it with no credentials (the source repository is private). It holds `ibc`, `ibc-worker` and
+# `ibc-worker.service` at its root. Copy the SHA-256 from that release's SHA256SUMS; an empty RELEASE_SHA256
+# skips the check.
 
 write_files:
   - path: /etc/ibc-worker/bootstrap.env
@@ -15,7 +17,7 @@ write_files:
     content: |
       IBC_COORDINATOR='https://coordinator.example.org'
       IBC_REGISTRATION_TOKEN='paste-a-short-lived-registration-token'
-      RELEASE_URL='https://github.com/SirSaltySalmon/imperial-battlecode-fighting/releases/download/v<version>/ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz'
+      RELEASE_URL='https://github.com/SirSaltySalmon/ibc-fighting-template/releases/download/v<version>/ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz'
       RELEASE_SHA256=''
 
   # Turns a cloud interruption notice into a drain: the worker stops leasing and finishes what it runs.

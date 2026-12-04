@@ -66,7 +66,8 @@ systemctl enable --now ibc-coordinator
 ```
 
 Workers on the same box register with the trusted token (`deploy/README.md`); rented machines boot from
-`deploy/cloud-init.yaml` with the untrusted one.
+`deploy/cloud-init.yaml` with the untrusted one. They download the server archive from the public template
+repository's release (`docs/release.md`, "What is in a release"), since this repository is private.
 
 ### Configuration
 
