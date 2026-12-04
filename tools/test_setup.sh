@@ -3,9 +3,11 @@
 #
 #   sh tools/test_setup.sh      also: bash tools/test_setup.sh, dash tools/test_setup.sh
 #
-# Builds a fake template under out/ (stub `ibc` binaries for every target that log their arguments and
-# environment, a viewer, sdk/VERSION, a bot that must survive) and runs the scripts with a scratch HOME and a
-# bare environment, under the same shell as this test (override with SETUP_SH=/path/to/shell).
+# Builds fake releases under out/ (an archive per target holding a stub `ibc` that logs its arguments and
+# environment, and a viewer, plus SHA256SUMS), which setup.sh downloads through IBC_RELEASE_URL=file://..., and
+# a fake template (sdk/VERSION, sdk/SHA256SUMS, sdk/viewer, a bot that must survive, no sdk/bin). The scripts
+# run with a scratch HOME and a bare environment, under the same shell as this test (override with
+# SETUP_SH=/path/to/shell).
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SCRIPTS="$ROOT/apps/cli/templates/workspace"
@@ -19,6 +21,8 @@ esac
 BASE_PATH=/usr/bin:/bin:/usr/sbin:/sbin
 TARGETS="aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
+RELEASES="$WORK/releases"
+STUBS="$WORK/stubs"
 FAILED=0
 CASES=0
 
@@ -41,8 +45,8 @@ begin() {
     : >"$LOG"
 }
 
-# run <script> [VAR=value ...] [-- arguments]: runs a workspace script from $WORK in a bare environment;
-# output in $OUT, exit code in $RC. VAR=value words must not contain spaces.
+# run <script> [VAR=value ...] [-- arguments]: runs a workspace script from $WORK in a bare environment that
+# downloads from the fake releases; output in $OUT, exit code in $RC. VAR=value words must not contain spaces.
 run() {
     script=$1
     shift
@@ -54,7 +58,7 @@ run() {
     [ "${1:-}" = -- ] && shift
     # shellcheck disable=SC2086
     (cd "$WORK" && env -i HOME="$H" SHELL=/bin/zsh PATH="$BASE_PATH" IBC_STUB_LOG="$LOG" \
-        $vars "$SETUP_SH" "$TPL/$script" "$@") >"$OUT" 2>&1
+        IBC_RELEASE_URL="file://$RELEASES" $vars "$SETUP_SH" "$TPL/$script" "$@") >"$OUT" 2>&1
     RC=$?
 }
 run_setup() { run setup.sh "$@"; }
@@ -80,18 +84,22 @@ host_target() {
         *) echo "unsupported host for this test: $(uname -s) $(uname -m)" >&2 && exit 1 ;;
     esac
 }
+exe_of() { case "$1" in *windows*) echo ibc.exe ;; *) echo ibc ;; esac }
+sha_of() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1
+}
 
-# make_template <dir> <version>: a template with stub binaries; its scripts are the ones under test.
-make_template() {
-    rm -rf "$1"
-    mkdir -p "$1/sdk/viewer" "$1/bots/mine"
+# make_release <version>: $RELEASES/v<version>/ with an archive per target (a stub ibc and a viewer that
+# setup.sh must ignore) and SHA256SUMS; the unpacked stubs stay in $STUBS/<version>/<target>/.
+make_release() {
+    mkdir -p "$RELEASES/v$1"
     for t in $TARGETS; do
-        exe=ibc
-        case "$t" in *windows*) exe=ibc.exe ;; esac
-        mkdir -p "$1/sdk/bin/$t"
-        cat >"$1/sdk/bin/$t/$exe" <<EOF
+        exe=$(exe_of "$t")
+        dir="$STUBS/$1/$t"
+        mkdir -p "$dir/viewer"
+        cat >"$dir/$exe" <<EOF
 #!/bin/sh
-# stub ibc $2 for $t
+# stub ibc $1 for $t
 {
     echo "self:\$0"
     for a in "\$@"; do echo "argv:\$a"; done
@@ -100,9 +108,19 @@ make_template() {
 [ "\$1" = toolchain ] && [ -n "\${IBC_STUB_TOOLCHAIN_FAILS:-}" ] && exit 3
 exit "\${IBC_STUB_EXIT:-0}"
 EOF
-        chmod +x "$1/sdk/bin/$t/$exe"
-    done
+        chmod +x "$dir/$exe"
+        printf 'archive viewer %s\n' "$1" >"$dir/viewer/index.html"
+        (cd "$dir" && tar -czf "$RELEASES/v$1/ibc-$1-$t.tar.gz" "$exe" viewer)
+        printf '%s  %s\n' "$(sha_of "$RELEASES/v$1/ibc-$1-$t.tar.gz")" "ibc-$1-$t.tar.gz"
+    done >"$RELEASES/v$1/SHA256SUMS"
+}
+
+# make_template <dir> <version>: a template without sdk/bin; its scripts are the ones under test.
+make_template() {
+    rm -rf "$1"
+    mkdir -p "$1/sdk/viewer" "$1/bots/mine"
     printf '%s\n' "$2" >"$1/sdk/VERSION"
+    cp "$RELEASES/v$2/SHA256SUMS" "$1/sdk/SHA256SUMS"
     printf 'viewer %s\n' "$2" >"$1/sdk/viewer/index.html"
     printf 'sdk file of %s\n' "$2" >"$1/sdk/only-in-$2"
     printf 'readme %s\n' "$2" >"$1/README.md"
@@ -113,6 +131,21 @@ EOF
     done
 }
 fresh_template() { make_template "$TPL" 0.1.0; }
+
+# fill_cache <version>: what setup.sh would download, for every target (the launcher tests run them all).
+fill_cache() {
+    for t in $TARGETS; do
+        mkdir -p "$TPL/sdk/bin/$t"
+        cp "$STUBS/$1/$t/$(exe_of "$t")" "$TPL/sdk/bin/$t/"
+    done
+}
+
+# set_sum <archive> <sha256>: replaces that archive's line in the template's SHA256SUMS.
+set_sum() {
+    grep -vF "  $1" "$TPL/sdk/SHA256SUMS" >"$WORK/sums"
+    [ -z "$2" ] || printf '%s  %s\n' "$2" "$1" >>"$WORK/sums"
+    mv "$WORK/sums" "$TPL/sdk/SHA256SUMS"
+}
 
 # A command that shadows a system one, on PATH ahead of it.
 fake_bin() { # fake_bin <dir> <name> <body>
@@ -125,9 +158,13 @@ fake_uname() { # fake_uname <dir> <os> <machine>
 }
 
 TARGET=$(host_target) || exit 1
+ARCHIVE="ibc-0.1.0-$TARGET.tar.gz"
 TPL="$WORK/template dir"
 mkdir -p "$WORK"
 echo "testing with $SETUP_SH (host target $TARGET)"
+make_release 0.1.0
+make_release 0.2.0
+SHA=$(sha_of "$RELEASES/v0.1.0/$ARCHIVE")
 
 # Template archives for `update`: GitHub's shape (one wrapping directory) and a plain one.
 NEXT="$WORK/next/ibc-fighting-template-main"
@@ -145,9 +182,24 @@ make_template "$WORK/same/ibc-fighting-template-main" 0.1.0
 size=$(wc -c <"$WORK/next-wrapped.tar.gz")
 head -c $((size / 2)) "$WORK/next-wrapped.tar.gz" >"$WORK/truncated.tar.gz"
 
+# Broken releases of 0.1.0 for this machine: a truncated archive, and one without ibc.
+mkdir -p "$WORK/truncated/v0.1.0" "$WORK/no-ibc/v0.1.0"
+size=$(wc -c <"$RELEASES/v0.1.0/$ARCHIVE")
+head -c $((size / 2)) "$RELEASES/v0.1.0/$ARCHIVE" >"$WORK/truncated/v0.1.0/$ARCHIVE"
+(cd "$STUBS/0.1.0/$TARGET" && tar -czf "$WORK/no-ibc/v0.1.0/$ARCHIVE" viewer)
+
 # --- the launcher -----------------------------------------------------------------------------------
 
 fresh_template
+
+begin "launcher before setup"
+run ibc -- version
+ran_failed
+output_has "$TPL/sdk/bin/$TARGET/ibc is missing"
+output_has "run ./setup.sh first"
+check "nothing ran" test ! -s "$LOG"
+
+fill_cache 0.1.0
 
 begin "launcher runs this machine's binary with arguments intact"
 run ibc -- run "a b" "" 'q"uote' '$HOME'
@@ -188,13 +240,12 @@ run ibc PATH="$H/fake:$BASE_PATH" -- version
 ran_failed
 output_has "no build for SunOS on sparc64"
 
-begin "launcher with the binary missing"
+begin "launcher with another machine's binary missing"
 rm "$TPL/sdk/bin/aarch64-unknown-linux-musl/ibc"
 fake_uname "$H/fake" Linux aarch64
 run ibc PATH="$H/fake:$BASE_PATH" -- version
 ran_failed
-output_has "$TPL/sdk/bin/aarch64-unknown-linux-musl/ibc is missing (detected Linux on aarch64)"
-fresh_template
+output_has "$TPL/sdk/bin/aarch64-unknown-linux-musl/ibc is missing (detected Linux on aarch64); run ./setup.sh first"
 
 begin "launcher restores a dropped executable bit"
 chmod -x "$TPL/sdk/bin/$TARGET/ibc"
@@ -202,15 +253,21 @@ run ibc -- version
 ran_ok
 log_has "argv:version"
 check "executable again" test -x "$TPL/sdk/bin/$TARGET/ibc"
+fresh_template
 
 # --- setup.sh: install and PATH ---------------------------------------------------------------------
 
 begin "fresh install"
 run_setup
 ran_ok
+output_has "downloading ibc 0.1.0 for $TARGET from file://$RELEASES/v0.1.0/$ARCHIVE"
+check "ibc downloaded" cmp -s "$TPL/sdk/bin/$TARGET/ibc" "$STUBS/0.1.0/$TARGET/ibc"
+check "checksum kept" test "$(cat "$TPL/sdk/bin/$TARGET/archive.sha256")" = "$SHA"
+check "only this machine's ibc" test "$(ls "$TPL/sdk/bin")" = "$TARGET"
+check "no staging left in the workspace" no_staging_left "$TPL"
 check "ibc copied" cmp -s "$H/.ibc/bin/ibc" "$TPL/sdk/bin/$TARGET/ibc"
 check "ibc executable" test -x "$H/.ibc/bin/ibc"
-check "viewer copied" cmp -s "$H/.ibc/bin/viewer/index.html" "$TPL/sdk/viewer/index.html"
+check "committed viewer copied, not the archive's" cmp -s "$H/.ibc/bin/viewer/index.html" "$TPL/sdk/viewer/index.html"
 check "zshrc edited" test "$(count_line "$H/.zshrc")" = 1
 check "zshrc line" grep -qxF 'export PATH="$HOME/.ibc/bin:$PATH"  # added by ibc setup.sh' "$H/.zshrc"
 check "no staging left" no_staging_left "$H/.ibc"
@@ -223,12 +280,26 @@ log_has "argv:toolchain"
 log_has "argv:install"
 check "all compilers" test "$(grep '^argv:' "$LOG" | tr '\n' ' ')" = "argv:toolchain argv:install argv:rust argv:cpp "
 
-begin "second run changes nothing"
+begin "second run changes nothing and downloads nothing"
 run_setup -- python
+before=$(snapshot)
+run_setup IBC_RELEASE_URL=file:///nonexistent -- python
+ran_ok
+output_has "ibc 0.1.0 for $TARGET is already downloaded"
+output_has "already installed"
+check "workspace unchanged" test "$before" = "$(snapshot)"
+check "profile changed once" test "$(count_line "$H/.zshrc")" = 1
+
+begin "a download for another checksum is replaced"
+run_setup -- python
+echo 0000 >"$TPL/sdk/bin/$TARGET/archive.sha256"
+printf '# changed\n' >>"$TPL/sdk/bin/$TARGET/ibc"
 run_setup -- python
 ran_ok
-output_has "already installed"
-check "profile changed once" test "$(count_line "$H/.zshrc")" = 1
+output_has "downloading ibc 0.1.0"
+check "ibc downloaded again" cmp -s "$TPL/sdk/bin/$TARGET/ibc" "$STUBS/0.1.0/$TARGET/ibc"
+check "checksum kept" test "$(cat "$TPL/sdk/bin/$TARGET/archive.sha256")" = "$SHA"
+check "new copy installed" cmp -s "$H/.ibc/bin/ibc" "$TPL/sdk/bin/$TARGET/ibc"
 
 begin "a changed binary is installed again"
 run_setup -- python
@@ -312,14 +383,83 @@ ran_failed
 output_has "no ibc build for SunOS on sparc64"
 check "nothing installed" test ! -e "$H/.ibc"
 
-begin "binary missing for this platform"
+begin "another platform downloads its own archive"
 fake_uname "$H/fake" Linux aarch64
-rm "$TPL/sdk/bin/aarch64-unknown-linux-musl/ibc"
-run_setup PATH="$H/fake:$BASE_PATH"
-ran_failed
-output_has "sdk/bin/aarch64-unknown-linux-musl/ibc is missing"
-check "nothing installed" test ! -e "$H/.ibc"
+run_setup PATH="$H/fake:$BASE_PATH" -- python
+ran_ok
+check "its ibc downloaded" cmp -s "$TPL/sdk/bin/aarch64-unknown-linux-musl/ibc" \
+    "$STUBS/0.1.0/aarch64-unknown-linux-musl/ibc"
+check "its ibc installed" cmp -s "$H/.ibc/bin/ibc" "$STUBS/0.1.0/aarch64-unknown-linux-musl/ibc"
 fresh_template
+
+# --- setup.sh: download failures --------------------------------------------------------------------
+
+# fails_cleanly <message>: setup failed with it, and the workspace and the install are as they were.
+fails_cleanly() {
+    ran_failed
+    output_has "$1"
+    check "workspace unchanged" test "$before" = "$(snapshot)"
+    check "no staging left in the workspace" no_staging_left "$TPL"
+    check "nothing installed" test ! -e "$H/.ibc"
+}
+
+begin "no checksum for this machine's archive"
+set_sum "$ARCHIVE" ""
+before=$(snapshot)
+run_setup -- python
+fails_cleanly "sdk/SHA256SUMS has no checksum for $ARCHIVE"
+check "no download" test ! -e "$TPL/sdk/bin"
+fresh_template
+
+begin "no SHA256SUMS"
+rm "$TPL/sdk/SHA256SUMS"
+before=$(snapshot)
+run_setup -- python
+fails_cleanly "sdk/SHA256SUMS is missing"
+fresh_template
+
+begin "an archive that does not match its checksum"
+set_sum "$ARCHIVE" "$(sha_of "$RELEASES/v0.2.0/ibc-0.2.0-$TARGET.tar.gz")"
+before=$(snapshot)
+run_setup -- python
+fails_cleanly "$ARCHIVE has checksum $SHA, but sdk/SHA256SUMS says"
+check "no download kept" test ! -e "$TPL/sdk/bin"
+fresh_template
+
+begin "a bad download leaves the previous one in place"
+mkdir -p "$TPL/sdk/bin/$TARGET"
+cp "$STUBS/0.1.0/$TARGET/ibc" "$TPL/sdk/bin/$TARGET/ibc"
+echo stale >"$TPL/sdk/bin/$TARGET/archive.sha256"
+before=$(snapshot)
+run_setup IBC_RELEASE_URL="file://$WORK/truncated" -- python
+fails_cleanly "has checksum"
+fresh_template
+
+begin "the sha256sum format's binary marker"
+sed 's/  / */' "$RELEASES/v0.1.0/SHA256SUMS" >"$TPL/sdk/SHA256SUMS"
+run_setup -- python
+ran_ok
+check "checksum kept" test "$(cat "$TPL/sdk/bin/$TARGET/archive.sha256")" = "$SHA"
+fresh_template
+
+begin "a truncated archive with a matching checksum"
+set_sum "$ARCHIVE" "$(sha_of "$WORK/truncated/v0.1.0/$ARCHIVE")"
+before=$(snapshot)
+run_setup IBC_RELEASE_URL="file://$WORK/truncated" -- python
+fails_cleanly "could not unpack $ARCHIVE; nothing was changed"
+fresh_template
+
+begin "an archive without ibc"
+set_sum "$ARCHIVE" "$(sha_of "$WORK/no-ibc/v0.1.0/$ARCHIVE")"
+before=$(snapshot)
+run_setup IBC_RELEASE_URL="file://$WORK/no-ibc" -- python
+fails_cleanly "$ARCHIVE has no ibc; nothing was changed"
+fresh_template
+
+begin "a download that fails"
+before=$(snapshot)
+run_setup IBC_RELEASE_URL="file://$WORK/no-such-release" -- python
+fails_cleanly "download failed: file://$WORK/no-such-release/v0.1.0/$ARCHIVE"
 
 begin "unknown argument"
 run_setup -- java
@@ -362,14 +502,17 @@ run_setup IBC_TEMPLATE_URL="file://$WORK/next-wrapped.tar.gz" -- update
 ran_ok
 output_lacks "SHOULD-NOT-RUN"
 output_has "updated the workspace from ibc 0.1.0 to 0.2.0"
-for f in ibc ibc.cmd setup.sh setup.cmd sdk/VERSION sdk/viewer/index.html "sdk/bin/$TARGET/ibc" sdk/only-in-0.2.0; do
+for f in ibc ibc.cmd setup.sh setup.cmd sdk/VERSION sdk/SHA256SUMS sdk/viewer/index.html sdk/only-in-0.2.0; do
     check "$f replaced" cmp -s "$TPL/$f" "$NEXT/$f"
 done
+check "new ibc downloaded" cmp -s "$TPL/sdk/bin/$TARGET/ibc" "$STUBS/0.2.0/$TARGET/ibc"
+check "new checksum kept" test "$(cat "$TPL/sdk/bin/$TARGET/archive.sha256")" = \
+    "$(sha_of "$RELEASES/v0.2.0/ibc-0.2.0-$TARGET.tar.gz")"
 check "old sdk file gone" test ! -e "$TPL/sdk/only-in-0.1.0"
 check "bot kept" grep -qxF 'my bot 0.1.0' "$TPL/bots/mine/bot.py"
 check "README kept" grep -qxF 'readme 0.1.0' "$TPL/README.md"
 check ".gitignore kept" grep -qxF 'ignore 0.1.0' "$TPL/.gitignore"
-check "new ibc installed" cmp -s "$H/.ibc/bin/ibc" "$NEXT/sdk/bin/$TARGET/ibc"
+check "new ibc installed" cmp -s "$H/.ibc/bin/ibc" "$STUBS/0.2.0/$TARGET/ibc"
 check "no staging left in the workspace" no_staging_left "$TPL"
 no_toolchain_call
 fresh_template
@@ -384,7 +527,7 @@ fresh_template
 begin "update when already up to date"
 run_setup -- python
 before=$(snapshot)
-run_setup IBC_TEMPLATE_URL="file://$WORK/same.tar.gz" -- update
+run_setup IBC_TEMPLATE_URL="file://$WORK/same.tar.gz" IBC_RELEASE_URL=file:///nonexistent -- update
 ran_ok
 output_has "already up to date (ibc 0.1.0)"
 output_has "already installed"
@@ -392,13 +535,26 @@ check "workspace unchanged" test "$before" = "$(snapshot)"
 check "no staging left in the workspace" no_staging_left "$TPL"
 
 begin "update at the same version repairs a damaged workspace"
+run_setup -- python
 rm "$TPL/sdk/bin/$TARGET/ibc" "$TPL/ibc.cmd"
 run_setup IBC_TEMPLATE_URL="file://$WORK/same.tar.gz" -- update
 ran_ok
 output_lacks "already up to date"
-check "binary back" test -x "$TPL/sdk/bin/$TARGET/ibc"
+check "binary back" cmp -s "$TPL/sdk/bin/$TARGET/ibc" "$STUBS/0.1.0/$TARGET/ibc"
 check "ibc.cmd back" test -f "$TPL/ibc.cmd"
 check "bot kept" grep -qxF 'my bot 0.1.0' "$TPL/bots/mine/bot.py"
+fresh_template
+
+begin "update at the same version keeps the downloaded ibc"
+run_setup -- python
+rm "$TPL/ibc.cmd"
+run_setup IBC_TEMPLATE_URL="file://$WORK/same.tar.gz" IBC_RELEASE_URL=file:///nonexistent -- update
+ran_ok
+output_lacks "already up to date"
+output_lacks "downloading ibc"
+check "ibc.cmd back" test -f "$TPL/ibc.cmd"
+check "binary kept" cmp -s "$TPL/sdk/bin/$TARGET/ibc" "$STUBS/0.1.0/$TARGET/ibc"
+check "checksum kept" test "$(cat "$TPL/sdk/bin/$TARGET/archive.sha256")" = "$SHA"
 fresh_template
 
 begin "update from a truncated archive changes nothing"
@@ -426,6 +582,25 @@ run_setup IBC_TEMPLATE_URL="file://$WORK/other.tar.gz" -- update
 ran_failed
 output_has "nothing was changed"
 check "workspace unchanged" test "$before" = "$(snapshot)"
+
+begin "update rolls back when the new ibc cannot be downloaded"
+run_setup -- python
+rm -rf "$H/.ibc"
+before=$(snapshot)
+run_setup IBC_TEMPLATE_URL="file://$WORK/next-wrapped.tar.gz" IBC_RELEASE_URL="file://$WORK/no-such-release" \
+    -- update
+fails_cleanly "download failed: file://$WORK/no-such-release/v0.2.0/ibc-0.2.0-$TARGET.tar.gz"
+check "old ibc kept" cmp -s "$TPL/sdk/bin/$TARGET/ibc" "$STUBS/0.1.0/$TARGET/ibc"
+fresh_template
+
+begin "update to a template without a checksum for this machine changes nothing"
+NOSUM="$WORK/nosum/ibc-fighting-template-main"
+make_template "$NOSUM" 0.2.0
+grep -vF "$TARGET" "$RELEASES/v0.2.0/SHA256SUMS" >"$NOSUM/sdk/SHA256SUMS"
+(cd "$WORK/nosum" && tar -czf "$WORK/nosum.tar.gz" ibc-fighting-template-main)
+before=$(snapshot)
+run_setup IBC_TEMPLATE_URL="file://$WORK/nosum.tar.gz" -- update
+fails_cleanly "SHA256SUMS has no checksum for ibc-0.2.0-$TARGET.tar.gz"
 
 begin "update rolls back when a swap fails"
 before=$(snapshot)

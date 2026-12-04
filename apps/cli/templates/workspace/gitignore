@@ -3,6 +3,7 @@
 target/
 out/
 *.wasm
-# Committed with the workspace: the prebuilt ibc and the replay viewer (whose engine is a .wasm).
-!/sdk/bin/**
+# Downloaded by setup.sh for this machine.
+/sdk/bin/
+# Committed with the workspace: the replay viewer (whose engine is a .wasm).
 !/sdk/viewer/**

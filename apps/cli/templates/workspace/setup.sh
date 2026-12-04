@@ -1,5 +1,6 @@
 #!/bin/sh
-# Optional, once: puts ibc on PATH (so `ibc` works anywhere, not only `./ibc` here) and installs compilers.
+# Run once after cloning: downloads the ibc built for this machine (checked against sdk/SHA256SUMS) into
+# sdk/bin/, puts it on PATH (so `ibc` works anywhere, not only `./ibc` here) and installs compilers.
 #
 #   ./setup.sh                  install ibc and the compilers for all bot languages
 #   ./setup.sh python rust cpp  install ibc and only the compilers for these languages (python needs none)
@@ -7,13 +8,15 @@
 #                               and sdk/ with it (bots/ and everything else stay as they are), then install
 #
 # Environment: IBC_INSTALL_DIR (default ~/.ibc/bin), IBC_NO_MODIFY_PATH=1 (leave shell profiles alone),
-# IBC_TEMPLATE_URL (the template archive `update` downloads).
-# Needs sh and cp; `update` also needs curl and tar. No sudo, no package manager, no prompts.
+# IBC_TEMPLATE_URL (the template archive `update` downloads), IBC_RELEASE_URL (where the ibc archives are,
+# by version: <url>/v<version>/ibc-<version>-<target>.tar.gz).
+# Needs sh, curl, tar and sha256sum or shasum. No sudo, no package manager, no prompts.
 #
 # Everything is in functions and the last line calls them, so the shell has read the whole file before
 # `update` replaces it.
 
 TEMPLATE_URL_DEFAULT=https://github.com/SirSaltySalmon/ibc-fighting-template/archive/refs/heads/main.tar.gz
+RELEASE_URL_DEFAULT=https://github.com/SirSaltySalmon/ibc-fighting-template/releases/download
 MARK='# added by ibc setup.sh'
 
 say() { printf 'setup: %s\n' "$*"; }
@@ -59,6 +62,89 @@ first_line() {
     head -n 1 "$1" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'
 }
 
+curl_get() { # curl_get <url> <file>
+    progress=--silent
+    [ -t 2 ] && progress=--progress-bar
+    curl --fail --location --show-error $progress --output "$2" "$1"
+}
+
+# --- download -----------------------------------------------------------------------------------------
+
+# Sets SHA256 to a command that prints a file's SHA-256 first: Linux and Git Bash have sha256sum, macOS shasum.
+find_sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        SHA256=sha256sum
+    elif command -v shasum >/dev/null 2>&1; then
+        SHA256="shasum -a 256"
+    else
+        die "sha256sum or shasum is needed but neither is installed"
+    fi
+}
+
+# shellcheck disable=SC2086 # SHA256 is a command and its options
+sha256_of() { $SHA256 <"$1" | cut -d ' ' -f 1; }
+
+# Sets VERSION, ARCHIVE and SHA (the expected checksum of ARCHIVE) from the sdk/ directory $1; $2 is what to
+# do when that sdk/ is broken.
+read_release() {
+    [ -f "$1/VERSION" ] || die "$1/VERSION is missing; $2"
+    VERSION=$(first_line "$1/VERSION")
+    [ -n "$VERSION" ] || die "$1/VERSION is empty; $2"
+    ARCHIVE="ibc-$VERSION-$TARGET.tar.gz"
+    [ -f "$1/SHA256SUMS" ] || die "$1/SHA256SUMS is missing; $2"
+    # sha256sum's format: "<sha256>  <name>", or "<sha256> *<name>" for a file read in binary mode.
+    SHA=$(tr -d '\r' <"$1/SHA256SUMS" |
+        awk -v name="$ARCHIVE" '{ n = $2; sub(/^\*/, "", n) } n == name { print tolower($1); exit }')
+    [ -n "$SHA" ] || die "$1/SHA256SUMS has no checksum for $ARCHIVE; $2"
+}
+
+# True when the sdk/ directory $1 holds in bin/$TARGET the binary of the archive whose checksum is $SHA.
+cache_current() {
+    [ -f "$1/bin/$TARGET/$EXE" ] && [ -f "$1/bin/$TARGET/archive.sha256" ] &&
+        [ "$(first_line "$1/bin/$TARGET/archive.sha256")" = "$SHA" ]
+}
+
+# Downloads $ARCHIVE into the empty directory $1 (inside the workspace), checks it against $SHA and puts its
+# binary at sdk/bin/$TARGET/ with the checksum beside it. Changes nothing in the workspace when it fails.
+fetch_ibc() {
+    url="${IBC_RELEASE_URL:-$RELEASE_URL_DEFAULT}"
+    url="${url%/}/v$VERSION/$ARCHIVE"
+    say "downloading ibc $VERSION for $TARGET from $url"
+    curl_get "$url" "$1/$ARCHIVE" || die "download failed: $url"
+    actual=$(sha256_of "$1/$ARCHIVE")
+    [ "$actual" = "$SHA" ] ||
+        die "$ARCHIVE has checksum $actual, but sdk/SHA256SUMS says $SHA; nothing was changed"
+    mkdir "$1/unpacked" "$1/new" || die "could not create directories in $1"
+    (cd "$1/unpacked" && tar -xzf "../$ARCHIVE") || die "could not unpack $ARCHIVE; nothing was changed"
+    [ -f "$1/unpacked/$EXE" ] || die "$ARCHIVE has no $EXE; nothing was changed"
+    mv "$1/unpacked/$EXE" "$1/new/$EXE" && chmod +x "$1/new/$EXE" &&
+        printf '%s\n' "$SHA" >"$1/new/archive.sha256" || die "could not prepare $EXE in $1"
+    dest="$SCRIPT_DIR/sdk/bin/$TARGET"
+    mkdir -p "$SCRIPT_DIR/sdk/bin" || die "could not create $SCRIPT_DIR/sdk/bin"
+    if [ -e "$dest" ]; then
+        mv "$dest" "$1/old" || die "could not replace $dest (is ibc running?)"
+    fi
+    if ! mv "$1/new" "$dest"; then
+        [ -e "$1/old" ] && mv "$1/old" "$dest"
+        die "could not move the new ibc into $dest"
+    fi
+}
+
+# Makes sure sdk/bin/$TARGET holds the ibc that sdk/VERSION and sdk/SHA256SUMS name.
+download_ibc() {
+    read_release "$SCRIPT_DIR/sdk" "get sdk/ back with ./setup.sh update"
+    if cache_current "$SCRIPT_DIR/sdk"; then
+        say "ibc $VERSION for $TARGET is already downloaded"
+        return
+    fi
+    STAGE=$(mktemp -d "$SCRIPT_DIR/.ibc-download.XXXXXX") || die "could not create a staging directory"
+    trap 'rm -rf "$STAGE"' EXIT
+    trap 'exit 1' HUP INT TERM
+    fetch_ibc "$STAGE"
+    rm -rf "$STAGE"
+    trap - EXIT HUP INT TERM
+}
+
 # --- update -------------------------------------------------------------------------------------------
 
 UPDATED="ibc ibc.cmd setup.sh setup.cmd sdk"
@@ -81,16 +167,16 @@ clean_up_update() {
     rm -rf "$STAGE"
 }
 
-# True when this workspace has everything an update would replace, so equal versions mean nothing to do.
+# True when this workspace has everything an update would replace, and the ibc of $SHA, so equal versions
+# mean nothing to do.
 workspace_complete() {
     for name in $UPDATED; do
         [ -e "$SCRIPT_DIR/$name" ] || return 1
     done
-    [ -f "$SCRIPT_DIR/sdk/bin/$TARGET/$EXE" ] && [ -f "$SCRIPT_DIR/sdk/viewer/index.html" ]
+    [ -f "$SCRIPT_DIR/sdk/viewer/index.html" ] && cache_current "$SCRIPT_DIR/sdk"
 }
 
 update_workspace() {
-    need curl tar
     url=${IBC_TEMPLATE_URL:-$TEMPLATE_URL_DEFAULT}
     # Stage inside the workspace, so the swaps below are renames on one file system.
     SWAPPED=
@@ -100,11 +186,8 @@ update_workspace() {
     trap 'exit 1' HUP INT TERM
     say "downloading the latest template from $url"
     # No checksum to check: this is the same HTTPS download from GitHub that the first clone was.
-    progress=--silent
-    [ -t 2 ] && progress=--progress-bar
-    curl --fail --location --show-error $progress --output "$STAGE/template.tar.gz" "$url" ||
-        die "download failed: $url"
-    mkdir "$STAGE/unpacked" "$STAGE/old"
+    curl_get "$url" "$STAGE/template.tar.gz" || die "download failed: $url"
+    mkdir "$STAGE/unpacked" "$STAGE/old" "$STAGE/download"
     (cd "$STAGE/unpacked" && tar -xzf ../template.tar.gz) || die "could not unpack $url; nothing was changed"
     # GitHub's archive wraps everything in one directory; a plain archive of the template does not.
     NEW="$STAGE/unpacked"
@@ -116,17 +199,25 @@ update_workspace() {
     for name in $UPDATED; do
         [ -e "$NEW/$name" ] || die "the downloaded template has no $name; nothing was changed"
     done
-    new_version=$(first_line "$NEW/sdk/VERSION")
+    read_release "$NEW/sdk" "the downloaded template is broken; nothing was changed"
     old_version=
     [ -f "$SCRIPT_DIR/sdk/VERSION" ] && old_version=$(first_line "$SCRIPT_DIR/sdk/VERSION")
-    if [ -n "$old_version" ] && [ "$old_version" = "$new_version" ] && workspace_complete; then
-        say "already up to date (ibc $new_version)"
+    if [ "$old_version" = "$VERSION" ] && workspace_complete; then
+        say "already up to date (ibc $VERSION)"
     else
         for name in $UPDATED; do
             swap_one "$name" || die "could not replace $SCRIPT_DIR/$name; nothing was changed"
         done
+        # The old download when the new template names the same archive; otherwise download it, still inside
+        # the update, so a failed download puts the old workspace back.
+        if cache_current "$STAGE/old/sdk"; then
+            mkdir "$SCRIPT_DIR/sdk/bin" && cp -Rp "$STAGE/old/sdk/bin/$TARGET" "$SCRIPT_DIR/sdk/bin/$TARGET" ||
+                die "could not copy sdk/bin/$TARGET into the new sdk/"
+        else
+            fetch_ibc "$STAGE/download"
+        fi
         SWAPPED=
-        say "updated the workspace from ibc ${old_version:-?} to $new_version (bots/ untouched)"
+        say "updated the workspace from ibc ${old_version:-?} to $VERSION (bots/ untouched)"
     fi
     rm -rf "$STAGE"
     trap - EXIT HUP INT TERM
@@ -150,7 +241,6 @@ swap_in() {
 install_ibc() {
     bin="$SCRIPT_DIR/sdk/bin/$TARGET/$EXE"
     viewer="$SCRIPT_DIR/sdk/viewer"
-    [ -f "$bin" ] || die "$bin is missing (detected $TARGET); get sdk/ back with ./setup.sh update"
     [ -f "$viewer/index.html" ] || die "$viewer/index.html is missing; get sdk/ back with ./setup.sh update"
     if same_file "$bin" "$INSTALL_DIR/$EXE" && same_file "$viewer/index.html" "$INSTALL_DIR/viewer/index.html"; then
         say "ibc is already installed in $INSTALL_DIR"
@@ -310,10 +400,15 @@ main() {
     SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd) || die "cannot find the directory of $0"
     INSTALL_DIR=${IBC_INSTALL_DIR:-$HOME/.ibc/bin}
     INSTALL_DIR=${INSTALL_DIR%/}
-    need uname cp mv mkdir mktemp
+    need uname cp mv mkdir mktemp curl tar awk
+    find_sha256
 
     detect_target
-    [ "$UPDATE" = 0 ] || update_workspace
+    if [ "$UPDATE" = 1 ]; then
+        update_workspace
+    else
+        download_ibc
+    fi
     install_ibc
     add_to_path
     install_compilers
