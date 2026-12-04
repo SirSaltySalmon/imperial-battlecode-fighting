@@ -163,14 +163,53 @@ pub fn sdk_reference(path: &str, src: &str) -> String {
     out
 }
 
+/// `text` with every inline link to another file (`[words](target)`, target neither a URL nor an
+/// in-page `#anchor`) replaced by its words. A part's links are written for the file it came from; in a
+/// bundle meant to be read alone, and copied to places where those files do not exist, they lead nowhere.
+fn unlink(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(mid) = rest.find("](") {
+        let (before, after) = rest.split_at(mid);
+        let open = before.rfind('[');
+        let close = after.find(')');
+        match (open, close) {
+            (Some(open), Some(close)) => {
+                let target = &after[2..close];
+                let words = &before[open + 1..];
+                let is_image = before[..open].ends_with('!');
+                let local = !target.is_empty()
+                    && !target.contains(':')
+                    && !target.starts_with('#')
+                    && !words.contains(']');
+                if local && !is_image {
+                    out += &before[..open];
+                    out += words;
+                } else {
+                    out += before;
+                    out += &after[..close + 1];
+                }
+                rest = &after[close + 1..];
+            }
+            _ => {
+                out += before;
+                out += "](";
+                rest = &after[2..];
+            }
+        }
+    }
+    out += rest;
+    out
+}
+
 /// The bundle: a table of contents, then each `(source, text)` part in order, separated by rules.
 /// `missing` names the pages that belong in it and do not exist yet.
 pub fn render(parts: &[(&str, &str)], missing: &[&str]) -> String {
     let mut out = md::banner("the pages it lists");
     out += "# Duel: everything in one file\n\n";
     out += "For AI agents and for reading offline: the rules of Duel, the bot ABI and the Rust SDK. Use the \
-            words exactly as the glossary defines them. Links inside the parts are relative to the file each \
-            part came from.\n\n";
+            words exactly as the glossary defines them. It is meant to be read alone, so links to other files \
+            are left as their text.\n\n";
     for (n, (source, _)) in parts.iter().enumerate() {
         out += &format!("{}. `{source}`\n", n + 1);
     }
@@ -183,7 +222,7 @@ pub fn render(parts: &[(&str, &str)], missing: &[&str]) -> String {
     }
     for (source, text) in parts {
         out += &format!("\n---\n\n<!-- part: {source} -->\n\n");
-        out += text.trim_end();
+        out += &unlink(text).trim_end();
         out.push('\n');
     }
     out
@@ -192,6 +231,17 @@ pub fn render(parts: &[(&str, &str)], missing: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_to_other_files_become_their_words() {
+        assert_eq!(
+            unlink(
+                "See [ABI.md](ABI.md), [the toml](../rules/duel.toml#x), [web](https://x.org), \
+                    [here](#top) and `[i32; N]`."
+            ),
+            "See ABI.md, the toml, [web](https://x.org), [here](#top) and `[i32; N]`."
+        );
+    }
 
     #[test]
     fn enum_variants_are_listed_with_their_docs() {

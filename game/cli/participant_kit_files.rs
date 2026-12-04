@@ -2,7 +2,7 @@
 // `include!`. `participant_kit.rs` turns these files into what `ibc init` and `ibc new` write.
 
 /// (directory relative to the repo root, file pattern), as `build.rs` documents the patterns: the Rust SDK
-/// and the ABI crate it depends on, the C++ header, the participant docs and the ruleset they link to, and
+/// and the ABI crate it depends on, the C++ header, the participant docs (with the references `cargo xtask docs` generates) and the ruleset they link to, and
 /// the starter bots. Python: the SDK's README and the Python half of the `ibc` module, to read, and
 /// pocketpy's licence, which every Python bot carries (the runtime itself is prebuilt: `python_runtime`).
 const GAME_KIT: &[(&str, &str)] = &[
@@ -17,6 +17,7 @@ const GAME_KIT: &[(&str, &str)] = &[
     ("docs", "ABI.md"),
     ("docs", "PARTICIPANTS.md"),
     ("docs", "CLI.md"),
+    ("docs/generated", "*.md"),
     ("rules", "*.toml"),
     ("game/cli/templates", "**"),
     ("bots/rust-starter", "Cargo.toml"),

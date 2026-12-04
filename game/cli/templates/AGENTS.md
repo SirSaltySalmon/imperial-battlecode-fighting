@@ -17,6 +17,8 @@ tools work, not what to play.
 | [sdk/docs/ABI.md](../../../docs/ABI.md) | Exact records, outcome flags and fuel prices |
 | [sdk/docs/PARTICIPANTS.md](../../../docs/PARTICIPANTS.md) | The full guide: reading a match, comparing bots, limits, submitting |
 | [sdk/docs/CLI.md](../../../docs/CLI.md) | Every platform command, and the JSON its `--json` prints |
+| [sdk/docs/generated/rules.md](../../../docs/generated/rules.md), [sdk/docs/generated/abi.md](../../../docs/generated/abi.md) | Every number and every ABI record, generated from the source |
+| [sdk/docs/generated/llm.md](../../../docs/generated/llm.md) | The rules, the ABI, the guide and the Rust SDK in one file, to read in one go |
 
 Do not edit `sdk/`: `ibc init` overwrites it, and the rules file there is a reference copy the engine does
 not read.
