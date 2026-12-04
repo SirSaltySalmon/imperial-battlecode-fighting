@@ -4,8 +4,8 @@ The exact meaning of the words used in this repository, its docs, the API and th
 agents should use these words this way and no other; where two words name the same thing, the preferred one
 is first.
 
-This file holds words, not numbers. Every number of the game is in [`rules/duel.toml`](../rules/duel.toml)
-(`ibc rules` prints them); every id and flag is in [`game/abi/src/lib.rs`](../game/abi/src/lib.rs).
+This file holds words, not numbers. Every number of the game is in the ruleset, [duel.toml](../rules/duel.toml)
+(`ibc rules` prints them); every id and flag is in the [ABI crate](../game/abi/src/lib.rs).
 
 ## Turns and ticks
 
@@ -28,8 +28,8 @@ that led to it (`last`).
 ## The game
 
 **Duel.** The game this repository puts on the platform: a deterministic 1v1 fighting game between two
-robots ([RULES.md](RULES.md)). Its code is under `game/`, with `sdk/`, `bots/`, `rules/` and `viewer/`.
-"A game" and "games" in the platform's sense are matches (below); say "Duel" for the title.
+robots ([RULES.md](RULES.md)). "A game" and "games" in the platform's sense are matches (below); say "Duel"
+for the title.
 
 **Robot.** One fighter. Each bot controls one robot for the whole match. Robot 0 starts on the left, robot
 1 on the right.
@@ -276,7 +276,7 @@ names the `ibc` that wrote `sdk/`, the one setup downloads.
 
 **Engine version.** `version` in the root `Cargo.toml` (`ibc_engine::ENGINE_VERSION`). Names the mechanics.
 
-**Ruleset.** Every tunable number of the game, parsed from `rules/duel.toml` (`ibc_engine::Ruleset`). A
+**Ruleset.** Every tunable number of the game, parsed from [duel.toml](../rules/duel.toml) (`ibc_engine::Ruleset`). A
 replay carries its text as one rules source named `duel`.
 
 **Ruleset hash.** 16 hex digits hashed from every number of the parsed ruleset (`Ruleset::hash`). Changes
@@ -302,6 +302,8 @@ depends on platform crates only (`cargo xtask deps`).
 **Binding** (app). A crate that puts the game on the platform and so depends on both: the binaries under
 `apps/` (`ibc`, and `ibc-coordinator` in package `ibc-server`) and `xtask`. Which game they link is the one
 line `the-game` in the root `Cargo.toml`.
+
+**Game code.** Duel's code is under `game/`, with `sdk/`, `bots/`, `rules/` and `viewer/`.
 
 **Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
 platform's own tests play so that they need no real game. It is never played on a ladder.

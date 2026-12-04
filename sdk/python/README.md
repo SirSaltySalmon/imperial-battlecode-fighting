@@ -80,7 +80,7 @@ re-reading the whole history every turn.
 ## Fuel and memory
 
 A Python bot gets 25 times the fuel of a Rust or C++ bot per turn and twice the memory (the `python` row of
-`rules/duel.toml`): 500,000 fuel a turn. Interpreted code is still much slower than compiled code: a Python
+`ibc rules`): 500,000 fuel a turn. Interpreted code is still much slower than compiled code: a Python
 port of the Rust `random` bot spends about 32,000 fuel a turn where the Rust one spends about 400, 77 times
 as much. A bot that reads the last turn's record and keeps counts spends about 70,000. One that re-reads all 200 turns of
 history every turn needs up to 760,000, more than the budget, so it runs out of fuel late in a match: fold

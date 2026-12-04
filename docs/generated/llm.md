@@ -20,8 +20,8 @@ The exact meaning of the words used in this repository, its docs, the API and th
 agents should use these words this way and no other; where two words name the same thing, the preferred one
 is first.
 
-This file holds words, not numbers. Every number of the game is in `rules/duel.toml`
-(`ibc rules` prints them); every id and flag is in `game/abi/src/lib.rs`.
+This file holds words, not numbers. Every number of the game is in the ruleset, duel.toml
+(`ibc rules` prints them); every id and flag is in the ABI crate.
 
 ## Turns and ticks
 
@@ -44,8 +44,8 @@ that led to it (`last`).
 ## The game
 
 **Duel.** The game this repository puts on the platform: a deterministic 1v1 fighting game between two
-robots (RULES.md). Its code is under `game/`, with `sdk/`, `bots/`, `rules/` and `viewer/`.
-"A game" and "games" in the platform's sense are matches (below); say "Duel" for the title.
+robots (RULES.md). "A game" and "games" in the platform's sense are matches (below); say "Duel"
+for the title.
 
 **Robot.** One fighter. Each bot controls one robot for the whole match. Robot 0 starts on the left, robot
 1 on the right.
@@ -292,7 +292,7 @@ names the `ibc` that wrote `sdk/`, the one setup downloads.
 
 **Engine version.** `version` in the root `Cargo.toml` (`ibc_engine::ENGINE_VERSION`). Names the mechanics.
 
-**Ruleset.** Every tunable number of the game, parsed from `rules/duel.toml` (`ibc_engine::Ruleset`). A
+**Ruleset.** Every tunable number of the game, parsed from duel.toml (`ibc_engine::Ruleset`). A
 replay carries its text as one rules source named `duel`.
 
 **Ruleset hash.** 16 hex digits hashed from every number of the parsed ruleset (`Ruleset::hash`). Changes
@@ -312,9 +312,10 @@ first release, grows only by addition.
 Two robots fight on a line of tiles. Every turn each bot picks one action; both actions happen at the same
 time. A robot wins by taking the other's HP to 0, or by having more HP when the turns run out.
 
-Every number (arena size, HP, energy, costs, damage, turn limit) is in `rules/duel.toml`
-and a bot can read all of them at run time; `ibc rules` prints them. This page gives the rules; that file
-gives the values. The rules are implemented in one place, `game/engine/src/resolve.rs` in the repository.
+Every number (arena size, HP, energy, costs, damage, turn limit) is in the ruleset,
+duel.toml, and a bot can read all of them at run time; `ibc rules` prints them. This
+page gives the rules; that file gives the values. The rules are implemented in one place in the engine
+(`resolve.rs`).
 
 ## The arena
 
@@ -420,7 +421,7 @@ A bot is a WebAssembly module (`wasm32-wasip1`). It exports `_start` and `memory
 match: `_start` is a loop that reads the state, chooses an action and ends its turn. The SDKs write that loop
 for you; this page is for people writing an SDK or reading one.
 
-The source of truth is the ABI crate, `game/abi/src/lib.rs`. From the first
+The source of truth is the ABI crate. From the first
 release, changes to it are additive: new fields go at the end of a record and new ids after the last one.
 
 ## Host calls
@@ -509,7 +510,7 @@ An outcome is a set of bits: what happened to one robot in one turn.
 
 ## Fuel, memory and other limits
 
-Each bot gets a fuel budget every turn (`fuel_per_turn` in `rules/duel.toml`). Fuel is
+Each bot gets a fuel budget every turn (`fuel_per_turn` in duel.toml). Fuel is
 a deterministic count of the wasm instructions executed, plus the price of each host call. A bot that runs
 out is paused where it is and resumes next turn with a new budget; unused fuel is not carried over.
 

@@ -3,9 +3,10 @@
 Two robots fight on a line of tiles. Every turn each bot picks one action; both actions happen at the same
 time. A robot wins by taking the other's HP to 0, or by having more HP when the turns run out.
 
-Every number (arena size, HP, energy, costs, damage, turn limit) is in [`rules/duel.toml`](../rules/duel.toml)
-and a bot can read all of them at run time; `ibc rules` prints them. This page gives the rules; that file
-gives the values. The rules are implemented in one place, `game/engine/src/resolve.rs` in the repository.
+Every number (arena size, HP, energy, costs, damage, turn limit) is in the ruleset,
+[duel.toml](../rules/duel.toml), and a bot can read all of them at run time; `ibc rules` prints them. This
+page gives the rules; that file gives the values. The rules are implemented in one place in the engine
+(`resolve.rs`).
 
 ## The arena
 

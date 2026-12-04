@@ -4,7 +4,7 @@ A bot is a WebAssembly module (`wasm32-wasip1`). It exports `_start` and `memory
 match: `_start` is a loop that reads the state, chooses an action and ends its turn. The SDKs write that loop
 for you; this page is for people writing an SDK or reading one.
 
-The source of truth is the ABI crate, [`game/abi/src/lib.rs`](../game/abi/src/lib.rs). From the first
+The source of truth is the [ABI crate](../game/abi/src/lib.rs). From the first
 release, changes to it are additive: new fields go at the end of a record and new ids after the last one.
 
 ## Host calls
@@ -93,7 +93,7 @@ An outcome is a set of bits: what happened to one robot in one turn.
 
 ## Fuel, memory and other limits
 
-Each bot gets a fuel budget every turn (`fuel_per_turn` in [`rules/duel.toml`](../rules/duel.toml)). Fuel is
+Each bot gets a fuel budget every turn (`fuel_per_turn` in [duel.toml](../rules/duel.toml)). Fuel is
 a deterministic count of the wasm instructions executed, plus the price of each host call. A bot that runs
 out is paused where it is and resumes next turn with a new budget; unused fuel is not carried over.
 
