@@ -67,6 +67,18 @@ fn copy(path: String, source: &str) -> KitFile {
     }
 }
 
+/// Where a doc's part for this repository's developers begins (`docs/GLOSSARY.md` has one). `ibc init`
+/// writes the doc only up to it; `cargo xtask docs` cuts `llm.md`'s parts at the same comment.
+const DEVELOPERS_ONLY: &str = "<!-- developers only";
+
+/// `text` up to the `DEVELOPERS_ONLY` comment, or all of it when there is none.
+fn without_developer_part(text: &str) -> String {
+    match text.split_once(DEVELOPERS_ONLY) {
+        Some((kept, _)) => format!("{}\n", kept.trim_end()),
+        None => text.to_string(),
+    }
+}
+
 /// A page `cargo xtask docs` generated, without the banner it starts with: the banner tells this
 /// repository's developers how to regenerate the page, which means nothing in a workspace.
 fn without_banner(text: &str) -> String {
@@ -120,6 +132,7 @@ pub fn sdk_files() -> Vec<KitFile> {
         if rel.starts_with("generated/") {
             doc.content = without_banner(&doc.content);
         }
+        doc.content = without_developer_part(&doc.content);
         out.push(doc);
     }
     for (rel, _) in under("rules") {

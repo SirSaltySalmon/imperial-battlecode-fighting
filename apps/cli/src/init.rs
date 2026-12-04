@@ -394,6 +394,21 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_glossary_stops_where_its_developer_part_begins() {
+        let root = temp_dir("glossary");
+        init(&root).unwrap();
+        let glossary = read(&root.join("sdk/docs/GLOSSARY.md"));
+        assert!(
+            glossary.contains("## Versions"),
+            "the participants' part is kept"
+        );
+        assert!(!glossary.contains("## The code") && !glossary.contains("developers only"));
+        let llm = read(&root.join("sdk/docs/generated/llm.md"));
+        assert!(!llm.contains("## The code") && !llm.contains("developers only"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn workspace_templates_are_written_by_their_rules() {
         let root = temp_dir("templates");
         let v1 = [

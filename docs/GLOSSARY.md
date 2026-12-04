@@ -264,21 +264,6 @@ re-simulates it and compares every hash (`ibc replay verify`).
 
 **Summary.** `summary.json`: the result of a match and its statistics, written next to the replay.
 
-## The code
-
-**Platform.** The competition platform: the site and services where teams submit bots and matches are
-played. In the code, the part of it that serves any bot game and names none: the crates under `platform/`
-(the bot runner, replays, the coordinator, the worker, ratings, the seam `ibc-game` and the test game). It
-meets a game only through `ibc_game::Game` and, outside a game, `ibc_game::GameInfo`. A platform crate
-depends on platform crates only (`cargo xtask deps`).
-
-**Binding** (app). A crate that puts the game on the platform and so depends on both: the binaries under
-`apps/` (`ibc`, and `ibc-coordinator` in package `ibc-server`) and `xtask`. Which game they link is the one
-line `the-game` in the root `Cargo.toml`.
-
-**Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
-platform's own tests play so that they need no real game. It is never played on a ladder.
-
 **Workspace.** A participant's directory: a clone of the template repository
 (`SirSaltySalmon/ibc-fighting-template`), which is what `ibc init` writes into an empty directory. It holds
 the launchers (`ibc`, `ibc.cmd`), the setup scripts, bots under `bots/`, and `sdk/`, which belongs to `ibc`:
@@ -304,7 +289,27 @@ identically. Do not use "patch" for a code change in general.
 **ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). From the
 first release, grows only by addition.
 
+<!-- developers only: ibc init and llm.md leave out everything below this line -->
+
+## The code
+
+**Platform.** The competition platform: the site and services where teams submit bots and matches are
+played. In the code, the part of it that serves any bot game and names none: the crates under `platform/`
+(the bot runner, replays, the coordinator, the worker, ratings, the seam `ibc-game` and the test game). It
+meets a game only through `ibc_game::Game` and, outside a game, `ibc_game::GameInfo`. A platform crate
+depends on platform crates only (`cargo xtask deps`).
+
+**Binding** (app). A crate that puts the game on the platform and so depends on both: the binaries under
+`apps/` (`ibc`, and `ibc-coordinator` in package `ibc-server`) and `xtask`. Which game they link is the one
+line `the-game` in the root `Cargo.toml`.
+
+**Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
+platform's own tests play so that they need no real game. It is never played on a ladder.
+
 ## Keeping this file honest
 
 Each entry was checked against the code when written. When a word changes meaning in the code, change it
 here in the same commit; when a thing is removed, remove its entry.
+
+The sections after the `developers only` comment (this one and "The code") are for this repository's
+developers: `ibc init` and `llm.md` cut the glossary at that comment. Put a word participants need above it.
