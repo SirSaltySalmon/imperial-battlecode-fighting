@@ -1,6 +1,6 @@
 {
   "patch": {
-    "engine": "0.1.0",
+    "engine": "0.2.0",
     "ruleset_hash": "60e8d8d9d1406ebb",
     "wasmtime": "51.0.0",
     "abi": 1
@@ -28,7 +28,7 @@
       ],
       "turns": 107,
       "final_state_hash": "a454e565a67fde32",
-      "replay_sha256": "9c7d98d2d74275c347694af0129fafca119b4a185f238b13308a7a1c02953650"
+      "replay_sha256": "8bb46211c01867faa96526632294daf3c2468f47100e2778320e5a12b296fba9"
     },
     {
       "name": "gyro-bulwark-s1",
@@ -42,7 +42,7 @@
       ],
       "turns": 60,
       "final_state_hash": "da09ccea58494bb9",
-      "replay_sha256": "5ac9985e6e7514b1cf903ac5bfd8d559f3208b4e168b722401d182d58782d528"
+      "replay_sha256": "a0f1f8304f8fcb6be4d5abd763fbaaa030becfde0cb1704774c887bf65a056db"
     },
     {
       "name": "bulwark-cortex-s2",
@@ -56,7 +56,7 @@
       ],
       "turns": 64,
       "final_state_hash": "625dcf38ace5ac95",
-      "replay_sha256": "004a8d6bc656afbbb2a83c5b95f0695d7c3b651c79c10c68a345cc066a0538c7"
+      "replay_sha256": "f0a1f2de2a60defa8c9ba388dd04a4b4e452d402ce114f74cb7dcea81dcfbc19"
     },
     {
       "name": "piston-bulwark-s5",
@@ -70,7 +70,7 @@
       ],
       "turns": 200,
       "final_state_hash": "8bd07349d7972ca7",
-      "replay_sha256": "2d26fe04e2b0ded04bdfbe272154515e3e4b5152008bb9e5a183e24febddd7fd"
+      "replay_sha256": "6de97377b1367517f56623121207bf63a0778fe0419e3bfb7a79ad078c994ff6"
     },
     {
       "name": "cortex-piston-s6",
@@ -84,7 +84,7 @@
       ],
       "turns": 137,
       "final_state_hash": "a69267b91a6ffacf",
-      "replay_sha256": "e585dbdcaa7d541877fa1a2d2f4c0e2b65514090bdaac6b1d72fbcf8b27d978a"
+      "replay_sha256": "27981248388a5c62df25e9efb732b3107bfe030fa301de8ca34bde2e8d585c25"
     },
     {
       "name": "random-idle-s3",
@@ -98,7 +98,7 @@
       ],
       "turns": 200,
       "final_state_hash": "48d4457855adbe26",
-      "replay_sha256": "c1f98658aceacd6e5256bec7c2c64fc7472eb2608ba738d554538174c8e7a884"
+      "replay_sha256": "fc8c051564ed66b0ff6fc53f2ab7e028e79f5f5ab0aa0dbbfa9010b75c529396"
     },
     {
       "name": "idle-random-s1",
@@ -112,7 +112,7 @@
       ],
       "turns": 200,
       "final_state_hash": "61d5f474b3fd12d6",
-      "replay_sha256": "9e95ede9533856a404ac9bb348d0e7bc0be2cebec80548d91a74823f929b7c17"
+      "replay_sha256": "1ba70f4fd7c59039752ec480d89cfa50b34a15c93756d78810d3ca277a7dd221"
     },
     {
       "name": "random-random-s7",
@@ -126,7 +126,7 @@
       ],
       "turns": 71,
       "final_state_hash": "db7fa356b42e5acb",
-      "replay_sha256": "502222952512ec6c52b5e529fe0bf7f6a490a70a6c45d58950002ce5688f77f7"
+      "replay_sha256": "3c54c58c634d6f6aad5e9fe3e67cb006abe19341360c51727745af851fb3d71c"
     },
     {
       "name": "piston-random-s4",
@@ -140,7 +140,7 @@
       ],
       "turns": 50,
       "final_state_hash": "0efdb1e92b97d52c",
-      "replay_sha256": "3c611d86ea6087b75b765b0d28e26e9145c17e6c29ef025084a367b8a5059008"
+      "replay_sha256": "42e4058d79ec5735bd10876f4d0e9684fc066998496b6582c71090486558d00d"
     },
     {
       "name": "ram-siphon-s1",
@@ -154,7 +154,7 @@
       ],
       "turns": 61,
       "final_state_hash": "2390e439f8f397e7",
-      "replay_sha256": "670b3fd6b8b29c867624cfcc119ec551dd05717c86406ed082cf35f1b226fad9"
+      "replay_sha256": "2b2492bff2bfd586eefdd0743099adcae4225341d88aee61e498740966d06adf"
     },
     {
       "name": "siphon-bulwark-s2",
@@ -168,7 +168,7 @@
       ],
       "turns": 61,
       "final_state_hash": "e68a08e2d19aec32",
-      "replay_sha256": "7d431770710a72cf5d1b865ff677a38080f739b5ce0d71fea8621b383d3cedec"
+      "replay_sha256": "797abc6c9678808c1605d96d315a89aed0f92de7731248030d04da84ecd1e203"
     },
     {
       "name": "gyro-ram-s5",
@@ -182,7 +182,7 @@
       ],
       "turns": 82,
       "final_state_hash": "2edf20eb38696429",
-      "replay_sha256": "7ffdc5651feb23c9d2e7f654fb96cbf7b96087cb22f9122fe2b4b5171469d5f8"
+      "replay_sha256": "d34e8ee185aaf3a0746def137b82e7c2dc55768d4acbab74a0f007ab1919a70f"
     }
   ]
 }
