@@ -48,11 +48,21 @@ jobs:
             echo "::error::the Actions secret TEMPLATE_TOKEN is not set: create a fine-grained token with Contents read and write on SirSaltySalmon/ibc-fighting-template only and add it (see the header of .github/workflows/publish-template.yml)"
             exit 1
           fi
-      # The script and the workspace templates it copies, as they were at this release.
+      # The workspace templates the script copies (README, .gitignore, .gitattributes), as they were at this
+      # release, so they match the scripts the release's `ibc init` writes...
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
           path: source
+      # ...and the publishing script as it is now, in the commit running this workflow: its checks and its
+      # handling of immutable releases apply to every release, including one tagged before they existed.
+      - uses: actions/checkout@v7
+        with:
+          path: current
+          sparse-checkout: tools/publish_template.sh
+          sparse-checkout-cone-mode: false
+      - name: Use the current publishing script
+        run: cp current/tools/publish_template.sh source/tools/publish_template.sh
       - name: Download this release's archives and SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}
