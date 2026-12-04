@@ -16,6 +16,7 @@ const GAME_KIT: &[(&str, &str)] = &[
     ("docs", "RULES.md"),
     ("docs", "ABI.md"),
     ("docs", "PARTICIPANTS.md"),
+    ("docs", "CLI.md"),
     ("rules", "*.toml"),
     ("game/cli/templates", "**"),
     ("bots/rust-starter", "Cargo.toml"),

@@ -67,17 +67,12 @@ runs it. It needs curl and tar, which macOS, Linux and Windows 10 and later have
 
 ## Local matches
 
-`ibc run BOT_A BOT_B` plays one match on this machine; `ibc run-batch` plays many ([JOBS.md](JOBS.md),
-part A). `ibc view` opens the last match (`out/run/replay.ibcr`) in the default browser. Duel has no maps,
-so neither `run` nor `run-batch` takes one: a manifest line of `run-batch` is `botA botB seed outdir`, and a
+`ibc run BOT_A BOT_B` plays one match on this machine; `ibc run-batch` plays many
+([PARTICIPANTS.md](PARTICIPANTS.md#comparing-bots) shows how). `ibc view` opens the last match
+(`out/run/replay.ibcr`) in the default browser. Duel has no maps, so neither `run` nor `run-batch` takes one: a manifest line of `run-batch` is `botA botB seed outdir`, and a
 `--jsonl` job leaves out `"map"`. Given a map anyway (`--map`), Duel refuses the match with
 `Duel has no maps: run it without a scenario`; `run-batch` reports that as the job's failure (`FAILED`, or
 the `failed` event of `--jsonl`), like any match that cannot run.
-
-The commands and files that belong to Duel rather than to the platform (`ibc rules`, the SDKs, docs and
-rules that `ibc init` writes, the templates of `ibc new`, the game's lines of `ibc version`) all come from
-one directory, `game/cli/`, through its `mod.rs`: the CLI's game module, which `apps/cli` compiles in
-([FORKING.md](FORKING.md) lists what it provides).
 
 ## Debug builds and bot output
 

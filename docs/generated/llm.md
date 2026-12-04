@@ -1137,7 +1137,7 @@ ibc replay download MATCH_ID      # then ibc replay dump, as for a local match
 Your live submission plays ranked matches against teams near your rating, on its own. Scrims do not change
 ratings. Without `--live`, `ibc submit` stores the bot without playing it; `ibc submissions --live ID` makes
 an older one live. `ibc <command> --help` lists every option; the platform's
-[CLI guide](https://github.com/SirSaltySalmon/imperial-battlecode-fighting/blob/main/docs/CLI.md) describes
+[CLI guide](CLI.md) describes
 them all.
 
 ---
