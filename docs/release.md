@@ -97,6 +97,7 @@ It refuses to record a case whose wasm run and native run differ: that is a dete
 | `viewer.yml` | changes under `viewer/` | builds the viewer |
 | `determinism.yml` | by hand, on `v*` tags, weekly | `golden verify` + engine-wasm on Linux x64, Linux arm64, Windows x64, macOS arm64 |
 | `release.yml` | `v*` tags; by hand as a dry run | six participant archives, two Linux server archives, `SHA256SUMS`, draft GitHub Release |
+| `publish-template.yml` | a release of this repository is published; by hand with a tag | fills the template repository, smoke-tests it, publishes its `v<version>` release and pushes the template ("What is in a release") |
 
 Docs-only changes start nothing. PRs never run a matrix. Superseded runs are cancelled. Dependabot opens at
 most one grouped PR per ecosystem per month and never touches Wasmtime.
@@ -162,16 +163,33 @@ participant archives, the two server archives (which rented workers download at 
 `deploy/cloud-init.yaml`, with no credentials) and a `SHA256SUMS` of all eight. A participant's `setup.sh` (`setup.cmd`), which they must run
 once after cloning, downloads the one archive for their machine from that release, checks it against
 `sdk/SHA256SUMS` and keeps `ibc` at `sdk/bin/<target>/ibc[.exe]` (ignored by git). The file names and the
-flat layout above are what setup is written against. To publish a version:
+flat layout above are what setup is written against.
 
-1. Download this release's participant and server archives and `SHA256SUMS` into an empty directory:
-   `gh release download v<version> --pattern 'ibc-*' --pattern SHA256SUMS --dir DIST_DIR`.
-2. On a clone of the template, run `tools/publish_template.sh DIST_DIR TEMPLATE_DIR --release`. It fills the
-   template's files, creates the `v<version>` release on the template repository with the eight archives and
-   their `SHA256SUMS`, and checks what it uploaded.
-3. Run `./setup.sh` in the template and play a match there.
-4. Commit and push the template. The release comes before the push: a participant who pulls a version whose
-   release does not exist yet cannot run setup.
+Publishing a release of this repository publishes the template too: `publish-template.yml` runs on
+`release: published` (prereleases excepted) and
+
+1. downloads the release's participant and server archives and `SHA256SUMS`, and checks out the template.
+   A version older than the one the template holds stops the run: the template never goes back;
+2. fills the template's files with `tools/publish_template.sh DIST_DIR TEMPLATE_DIR`;
+3. on a copy of the filled template, runs `./setup.sh python` (with a scratch home directory, downloading
+   from the archives just fetched), plays a py-starter match and verifies its replay. Nothing is published
+   if this fails;
+4. runs the script again with `--release`: it uploads the eight archives and their `SHA256SUMS` to a draft
+   `v<version>` release on the template repository, checks that the draft lists all nine and publishes it.
+   The template has immutable releases: once published, a release's assets and tag never change, so a
+   version already published there with other archives fails the run (bump the version); a draft that a
+   failed run left is completed;
+5. commits the template's files as `ibc <version>` and pushes them. The release comes before the push: a
+   participant who pulls a version whose release does not exist yet cannot run setup.
+
+If a run fails, fix the cause and start the workflow by hand with the tag (`gh workflow run
+publish-template.yml -f tag=v<version>`); a release it already published with the same archives is kept.
+Run by hand, the same script fills a local clone without `--release` and prints what it would upload.
+
+One-time setup: create a fine-grained personal access token with resource owner `SirSaltySalmon`, access to
+the `ibc-fighting-template` repository only and the repository permission Contents: read and write, and add
+it to this repository as the Actions secret `TEMPLATE_TOKEN`. Without it the workflow fails at its first
+step and says so. When the token expires, replace the secret.
 
 Each participant downloads one archive (about 6 MB), not all six. The game docs and the ruleset reach
 participants through the template's files, not the archive. The patch identity is not a file in either

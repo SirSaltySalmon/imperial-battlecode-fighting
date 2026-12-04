@@ -18,9 +18,11 @@
 # `sdk/SHA256SUMS`, and `README.md`, `.gitignore` and `.gitattributes` rewritten (`ibc init` writes those only
 # when missing, and a template repository starts with GitHub's own README).
 #
-# With --release, the release is created on the template repository (or its assets replaced if it exists) and
-# checked to list all nine assets. Publish the release before pushing the template, so a pushed template never
-# names a release that is missing. Nothing in TEMPLATE_DIR is committed or pushed: that is the last step.
+# With --release, the release is created on the template repository as a draft (or the assets of a draft an earlier
+# run left are replaced), checked to list all nine assets, and published; a release that is already published with
+# other archives is an error, since the template's releases are immutable. Publish the release before pushing the
+# template, so a pushed template never names a release that is missing. Nothing in TEMPLATE_DIR is committed or
+# pushed: that is the last step, which .github/workflows/publish-template.yml does after a smoke test.
 set -euo pipefail
 
 TARGETS="aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-musl aarch64-unknown-linux-musl
@@ -127,21 +129,60 @@ fill_template() {
   cp "$repo_root/apps/cli/templates/workspace/gitattributes" "$template/.gitattributes"
 }
 
-# Creates release v<version> on $repo with the given assets, or replaces the assets of the one that exists, then
-# checks that it lists all of them.
-publish_release() {
-  local repo=$1 tag=$2 notes=$3 have name
-  shift 3
-  if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
-    gh release upload "$tag" --repo "$repo" --clobber "$@"
+# Prints the state of release $tag on $repo: missing, draft or published.
+release_state() {
+  local repo=$1 tag=$2 out
+  if out=$(gh release view "$tag" --repo "$repo" --json isDraft --jq .isDraft 2>&1); then
+    case "$out" in
+      true) echo draft ;;
+      false) echo published ;;
+      *) die "gh release view $tag --repo $repo printed: $out" ;;
+    esac
+  elif echo "$out" | grep -qx "release not found"; then
+    echo missing
   else
-    gh release create "$tag" --repo "$repo" --title "$tag" --notes "$notes" "$@"
+    die "could not look up release $tag on $repo: $out"
   fi
+}
+
+# Dies unless release $tag on $repo lists the base name of every one of the given files.
+check_assets() {
+  local repo=$1 tag=$2 have name
+  shift 2
   have=$(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name')
   for name in "$@"; do
     name=$(basename "$name")
     echo "$have" | grep -qxF "$name" || die "release $tag on $repo does not list $name"
   done
+}
+
+# Publishes release v<version> on $repo with the given assets (the last one is SHA256SUMS). The template repository
+# has immutable releases: once published, a release's assets and tag never change. So the assets are uploaded to a
+# draft (created here, or one an earlier run left, whose assets are replaced), checked, and only then published.
+# A release that is already published is accepted only if its SHA256SUMS is byte for byte ours (an earlier run
+# published it and then failed before pushing the template), and is left as it is; anything else needs a new version.
+publish_release() {
+  local repo=$1 tag=$2 notes=$3 sums state
+  shift 3
+  sums=${*: -1}
+  state=$(release_state "$repo" "$tag")
+  case "$state" in
+    missing) gh release create "$tag" --repo "$repo" --draft --title "$tag" --notes "$notes" "$@" ;;
+    draft) gh release upload "$tag" --repo "$repo" --clobber "$@" ;;
+    published)
+      gh release download "$tag" --repo "$repo" --pattern SHA256SUMS --dir "$work/published" ||
+        die "could not download SHA256SUMS of the published release $tag on $repo"
+      cmp -s "$work/published/SHA256SUMS" "$sums" ||
+        die "release $tag on $repo is already published with other archives, and published releases are immutable on the template; bump the version"
+      check_assets "$repo" "$tag" "$@"
+      echo "release $tag on $repo was already published with these archives"
+      return
+      ;;
+    *) die "release $tag on $repo is in an unknown state: $state" ;;
+  esac
+  check_assets "$repo" "$tag" "$@"
+  gh release edit "$tag" --repo "$repo" --draft=false --latest >/dev/null
+  [ "$(release_state "$repo" "$tag")" = published ] || die "release $tag on $repo is still a draft after publishing it"
 }
 
 main() {
@@ -177,18 +218,18 @@ main() {
   assets+=("$work/release/SHA256SUMS")
 
   if [ "$release" -eq 0 ]; then
-    echo "not released. With --release this runs (or gh release upload $tag --repo $repo --clobber, if $tag exists):"
-    printf "  gh release create %s --repo %s --title %s --notes '%s'" "$tag" "$repo" "$tag" "$notes"
+    echo "not released. With --release this runs (or gh release upload $tag --repo $repo --clobber, if $tag is a draft):"
+    printf "  gh release create %s --repo %s --draft --title %s --notes '%s'" "$tag" "$repo" "$tag" "$notes"
     printf ' %q' "${assets[@]:0:${#assets[@]}-1}"
     echo " SHA256SUMS"
     echo "  (SHA256SUMS: the lines of these $((${#assets[@]} - 1)) archives, written when --release runs)"
+    echo "  gh release edit $tag --repo $repo --draft=false --latest   (after checking the draft lists all ${#assets[@]})"
     echo "run again with --release before pushing the template: a pushed template must not name a missing release."
     return
   fi
   publish_release "$repo" "$tag" "$notes" "${assets[@]}"
-  echo "release $tag on $repo lists all ${#assets[@]} assets"
-  echo "next: cd $template && ./setup.sh && ./ibc run bots/py-starter bots/py-starter"
-  echo "      then git add -A && git commit -m 'ibc $version' && git push"
+  echo "release $tag on $repo is published and lists all ${#assets[@]} assets"
+  echo "last: commit and push $template (publish-template.yml does this after its smoke test)"
 }
 
 main "$@"
