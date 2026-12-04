@@ -15,7 +15,8 @@
 # `sdk/bin/`. The template's `sdk/SHA256SUMS` lists only the six participant archives. So: every archive is checked against SHA256SUMS and unpacked, this
 # machine's `ibc` runs `init` on TEMPLATE_DIR (which refreshes `sdk/` and the scripts and never touches `bots/`
 # once it has bots), and then the template gets the viewer under `sdk/viewer/`, the six archives' lines in
-# `sdk/SHA256SUMS`, and `.gitignore` and `.gitattributes` rewritten (`ibc init` writes those only when missing).
+# `sdk/SHA256SUMS`, and `README.md`, `.gitignore` and `.gitattributes` rewritten (`ibc init` writes those only
+# when missing, and a template repository starts with GitHub's own README).
 #
 # With --release, the release is created on the template repository (or its assets replaced if it exists) and
 # checked to list all nine assets. Publish the release before pushing the template, so a pushed template never
@@ -121,6 +122,7 @@ fill_template() {
   rm -rf "$template/sdk/bin" "$template/sdk/viewer"
   cp -R "$work/$host/viewer" "$template/sdk/viewer"
   cp "$work/SHA256SUMS" "$template/sdk/SHA256SUMS"
+  cp "$repo_root/apps/cli/templates/workspace/README.md" "$template/README.md"
   cp "$repo_root/apps/cli/templates/workspace/gitignore" "$template/.gitignore"
   cp "$repo_root/apps/cli/templates/workspace/gitattributes" "$template/.gitattributes"
 }
