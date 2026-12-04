@@ -1,0 +1,103 @@
+name: Publish template
+
+# When a release of this repository is published: put that version on the public template repository
+# (SirSaltySalmon/ibc-fighting-template), which is where participants and rented workers download from.
+# tools/publish_template.sh fills the template's files; a participant's first steps (setup, a match, replay
+# verification) are tried on a copy of it against this release's archives; then the script uploads the six
+# participant archives, the two server archives and their SHA256SUMS to a draft release v<version> there and
+# publishes it (the template has immutable releases), and the template's files are committed and pushed.
+# Prereleases are skipped, and so is a version older than the one the template holds. Started by hand with a
+# tag, it re-runs for a release that exists (after a failed run: a draft left on the template is completed, a
+# release already published there with the same archives is kept).
+#
+# One-time setup: create a fine-grained personal access token with resource owner SirSaltySalmon, repository
+# access "Only select repositories": ibc-fighting-template, and repository permission Contents: read and write
+# (nothing else). Add it to this repository as the Actions secret TEMPLATE_TOKEN (Settings > Secrets and
+# variables > Actions). This repository's own token only reads this repository's release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag of this repository to publish to the template, e.g. v0.3.0"
+        required: true
+
+# One run at a time, whatever the tag: every run pushes to the template's main branch.
+concurrency:
+  group: publish-template
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: template release and files
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: TEMPLATE_TOKEN must be set
+        env:
+          TEMPLATE_TOKEN: ${{ secrets.TEMPLATE_TOKEN }}
+        run: |
+          if [ -z "$TEMPLATE_TOKEN" ]; then
+            echo "::error::the Actions secret TEMPLATE_TOKEN is not set: create a fine-grained token with Contents read and write on SirSaltySalmon/ibc-fighting-template only and add it (see the header of .github/workflows/publish-template.yml)"
+            exit 1
+          fi
+      # The script and the workspace templates it copies, as they were at this release.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          path: source
+      - name: Download this release's archives and SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'ibc-*' --pattern SHA256SUMS --dir dist
+      - uses: actions/checkout@v7
+        with:
+          repository: SirSaltySalmon/ibc-fighting-template
+          token: ${{ secrets.TEMPLATE_TOKEN }}
+          path: template
+      - name: The template must not go back to an older version
+        run: |
+          ours="${TAG#v}"
+          held="$(head -n 1 template/sdk/VERSION 2>/dev/null || true)"
+          newest="$(printf '%s\n%s\n' "$ours" "$held" | sort -V | tail -n 1)"
+          if [ -n "$held" ] && [ "$newest" != "$ours" ]; then
+            echo "::error::the template holds ibc $held, newer than $TAG; not going back"
+            exit 1
+          fi
+      - name: Fill the template
+        run: source/tools/publish_template.sh dist template
+      # A participant's first steps, on a copy (so nothing they leave behind is committed), with setup.sh
+      # downloading from this release's archives on disk: nothing is published if they fail.
+      - name: Smoke test (setup, a match, replay verification)
+        run: |
+          mkdir -p "$RUNNER_TEMP/releases"
+          ln -s "$PWD/dist" "$RUNNER_TEMP/releases/$TAG"
+          cp -R template "$RUNNER_TEMP/smoke"
+          cd "$RUNNER_TEMP/smoke"
+          env HOME="$RUNNER_TEMP/home" IBC_NO_MODIFY_PATH=1 IBC_RELEASE_URL="file://$RUNNER_TEMP/releases" sh ./setup.sh python
+          ./ibc run bots/py-starter bots/py-starter --seed 1 -o "$RUNNER_TEMP/match"
+          ./ibc replay verify "$RUNNER_TEMP/match/replay.ibcr"
+      - name: Publish the template's release
+        env:
+          GH_TOKEN: ${{ secrets.TEMPLATE_TOKEN }}
+        run: source/tools/publish_template.sh dist template --release
+      - name: Commit and push the template
+        working-directory: template
+        run: |
+          version="$(head -n 1 sdk/VERSION)"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "the template already holds ibc $version"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "ibc $version"
+          git push origin HEAD
