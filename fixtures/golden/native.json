@@ -10,39 +10,39 @@
       "a": "cortex",
       "b": "gyro",
       "seed": 3,
-      "winner": 0,
+      "winner": 1,
       "score": [
-        40,
-        0
+        0,
+        46
       ],
-      "turns": 73,
-      "final_state_hash": "64b8f256f1e74dfd"
+      "turns": 107,
+      "final_state_hash": "a454e565a67fde32"
     },
     {
       "name": "gyro-bulwark-s1",
       "a": "gyro",
       "b": "bulwark",
       "seed": 1,
-      "winner": 0,
+      "winner": 1,
       "score": [
-        8,
-        0
+        0,
+        58
       ],
-      "turns": 134,
-      "final_state_hash": "ad93a0446b89c008"
+      "turns": 60,
+      "final_state_hash": "da09ccea58494bb9"
     },
     {
       "name": "bulwark-cortex-s2",
       "a": "bulwark",
       "b": "cortex",
       "seed": 2,
-      "winner": 0,
+      "winner": 1,
       "score": [
-        8,
-        0
+        0,
+        48
       ],
-      "turns": 186,
-      "final_state_hash": "6b7e74187581ead4"
+      "turns": 64,
+      "final_state_hash": "625dcf38ace5ac95"
     },
     {
       "name": "piston-bulwark-s5",
@@ -51,11 +51,11 @@
       "seed": 5,
       "winner": null,
       "score": [
-        16,
-        16
+        70,
+        70
       ],
       "turns": 200,
-      "final_state_hash": "59a9ca6c1a2cba5e"
+      "final_state_hash": "8bd07349d7972ca7"
     },
     {
       "name": "cortex-piston-s6",
@@ -64,11 +64,11 @@
       "seed": 6,
       "winner": 0,
       "score": [
-        48,
+        90,
         0
       ],
-      "turns": 82,
-      "final_state_hash": "db9d4ecd69067138"
+      "turns": 137,
+      "final_state_hash": "a69267b91a6ffacf"
     },
     {
       "name": "random-idle-s3",
@@ -78,10 +78,10 @@
       "winner": 0,
       "score": [
         100,
-        80
+        78
       ],
       "turns": 200,
-      "final_state_hash": "dae818106153163b"
+      "final_state_hash": "48d4457855adbe26"
     },
     {
       "name": "idle-random-s1",
@@ -90,11 +90,11 @@
       "seed": 1,
       "winner": 1,
       "score": [
-        0,
+        16,
         100
       ],
-      "turns": 146,
-      "final_state_hash": "69a689f273031e3e"
+      "turns": 200,
+      "final_state_hash": "61d5f474b3fd12d6"
     },
     {
       "name": "random-random-s7",
@@ -103,11 +103,11 @@
       "seed": 7,
       "winner": 1,
       "score": [
-        52,
-        72
+        0,
+        16
       ],
-      "turns": 200,
-      "final_state_hash": "3e3f0ec7391f1653"
+      "turns": 71,
+      "final_state_hash": "db7fa356b42e5acb"
     },
     {
       "name": "piston-random-s4",
@@ -116,11 +116,11 @@
       "seed": 4,
       "winner": 0,
       "score": [
-        56,
+        78,
         0
       ],
-      "turns": 45,
-      "final_state_hash": "03c29fe40ddce6c0"
+      "turns": 50,
+      "final_state_hash": "0efdb1e92b97d52c"
     },
     {
       "name": "ram-siphon-s1",
@@ -130,10 +130,10 @@
       "winner": 1,
       "score": [
         0,
-        20
+        58
       ],
-      "turns": 154,
-      "final_state_hash": "76fa2fe6b52280f4"
+      "turns": 61,
+      "final_state_hash": "2390e439f8f397e7"
     },
     {
       "name": "siphon-bulwark-s2",
@@ -142,11 +142,11 @@
       "seed": 2,
       "winner": 0,
       "score": [
-        90,
+        70,
         0
       ],
-      "turns": 36,
-      "final_state_hash": "7e56e4d7643dc992"
+      "turns": 61,
+      "final_state_hash": "e68a08e2d19aec32"
     },
     {
       "name": "gyro-ram-s5",
@@ -156,10 +156,10 @@
       "winner": 1,
       "score": [
         0,
-        64
+        24
       ],
-      "turns": 51,
-      "final_state_hash": "b47d39f5fde75e5a"
+      "turns": 82,
+      "final_state_hash": "2edf20eb38696429"
     }
   ]
 }
