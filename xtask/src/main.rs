@@ -22,9 +22,9 @@ const USAGE: &str = "usage: cargo xtask <task>
   docs [--check]                                                  write docs/generated (rules, ABI, the LLM bundle)
   engine-wasm [--require-node] [replay.ibcr ...]                  build the browser engine, compare it with native
   dist --target <triple> [--builder cargo|zigbuild|cross]         release archives + distribution.json in dist/
-       [--viewer DIR | --no-viewer] [--server] [--base-url URL]   (the server archive on Linux, or --server)
+       [--viewer DIR | --no-viewer] [--server]                    (the server archive on Linux, or --server)
   dist sums [dir]                                                 write SHA256SUMS
-  dist distribution [dir] [--base-url URL]                        rewrite distribution.json from the archives
+  dist distribution [dir]                                         write distribution.json (version and patch)
   patch-id [--json | --markdown] [--bin <ibc>]                    engine, ruleset hash, wasmtime and ABI versions
   python-runtime [--check] [--wasi-sdk DIR]                       build sdk/python/prebuilt/runtime.wasm (--check: compare)";
 

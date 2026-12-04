@@ -2,4 +2,3 @@
 /ibc text eol=lf
 *.sh text eol=lf
 *.cmd text eol=crlf
-sdk/bin/** binary
