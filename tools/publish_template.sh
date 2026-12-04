@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
-# Fill a checkout of the template repository (ibc-fighting-template) from a release's archives.
+# Fill a checkout of the template repository (ibc-fighting-template) for a release, and publish that release.
 #
-#   tools/publish_template.sh DIST_DIR TEMPLATE_DIR
+#   tools/publish_template.sh DIST_DIR TEMPLATE_DIR [--release]
 #
 # DIST_DIR holds what `cargo xtask dist` and `cargo xtask dist sums` wrote for one version: the participant
 # archive `ibc-<version>-<target>.tar.gz` of every target and `SHA256SUMS`. TEMPLATE_DIR is a clone of the
 # template repository (or an empty directory for the first publish).
 #
-# The template is what `ibc init` writes, plus the compiled `ibc` of every platform under `sdk/bin/<target>/`
-# and the replay viewer under `sdk/viewer/`, which `ibc init` leaves alone. So: every archive is checked
-# against SHA256SUMS and unpacked, this machine's `ibc` runs `init` on TEMPLATE_DIR (which refreshes `sdk/`
-# and the scripts and never touches `bots/` once it has bots), and the binaries and the viewer are put in
-# place. Nothing is committed or pushed: read `git status` in TEMPLATE_DIR, then commit.
+# The template's git files carry no binaries. Each version is a GitHub release `v<version>` on the template
+# repository (IBC_TEMPLATE_REPO, default SirSaltySalmon/ibc-fighting-template) holding the six participant
+# archives and their SHA256SUMS, and a participant's `./setup.sh` downloads and verifies the one for their
+# machine into the ignored `sdk/bin/`. So: every archive is checked against SHA256SUMS and unpacked, this
+# machine's `ibc` runs `init` on TEMPLATE_DIR (which refreshes `sdk/` and the scripts and never touches `bots/`
+# once it has bots), and then the template gets the viewer under `sdk/viewer/`, the six archives' lines in
+# `sdk/SHA256SUMS`, and `.gitignore` and `.gitattributes` rewritten (`ibc init` writes those only when missing).
+#
+# With --release, the release is created on the template repository (or its assets replaced if it exists) and
+# checked to list all seven assets. Publish the release before pushing the template, so a pushed template never
+# names a release that is missing. Nothing in TEMPLATE_DIR is committed or pushed: that is the last step.
 set -euo pipefail
 
 TARGETS="aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-musl aarch64-unknown-linux-musl
@@ -21,12 +27,6 @@ die() {
   echo "publish_template: $*" >&2
   exit 1
 }
-
-[ $# -eq 2 ] || die "usage: tools/publish_template.sh DIST_DIR TEMPLATE_DIR"
-dist=$(cd "$1" && pwd) || die "no such directory: $1"
-mkdir -p "$2"
-template=$(cd "$2" && pwd)
-[ -f "$dist/SHA256SUMS" ] || die "$dist/SHA256SUMS is missing (cargo xtask dist sums $dist)"
 
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -47,52 +47,124 @@ host_target() {
   echo "$arch-$os"
 }
 
-# One version only: the archives name it.
-version=""
-for target in $TARGETS; do
-  found=$(cd "$dist" && ls "ibc-"*"-$target.tar.gz" 2>/dev/null | grep -v '^ibc-server-' || true)
-  [ -n "$found" ] || die "no participant archive for $target in $dist"
-  [ "$(echo "$found" | wc -l)" -eq 1 ] || die "more than one archive for $target in $dist"
-  v=${found#ibc-}
-  v=${v%-"$target".tar.gz}
-  [ -z "$version" ] || [ "$v" = "$version" ] || die "archives of two versions in $dist: $version and $v"
-  version=$v
-done
+exe_of() {
+  case "$1" in *windows*) echo ibc.exe ;; *) echo ibc ;; esac
+}
 
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# The one version the archives name.
+archive_version() {
+  local dist=$1 version="" target found v
+  for target in $TARGETS; do
+    found=$(cd "$dist" && ls "ibc-"*"-$target.tar.gz" 2>/dev/null | grep -v '^ibc-server-' || true)
+    [ -n "$found" ] || die "no participant archive for $target in $dist"
+    [ "$(echo "$found" | wc -l)" -eq 1 ] || die "more than one archive for $target in $dist"
+    v=${found#ibc-}
+    v=${v%-"$target".tar.gz}
+    [ -z "$version" ] || [ "$v" = "$version" ] || die "archives of two versions in $dist: $version and $v"
+    version=$v
+  done
+  echo "$version"
+}
 
-for target in $TARGETS; do
-  archive="ibc-$version-$target.tar.gz"
-  want=$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$dist/SHA256SUMS")
-  [ -n "$want" ] || die "$archive has no line in SHA256SUMS"
-  [ "$(sha256 "$dist/$archive")" = "$want" ] || die "$archive does not match SHA256SUMS"
-  mkdir -p "$work/$target"
-  tar -xzf "$dist/$archive" -C "$work/$target"
-  case "$target" in *windows*) exe=ibc.exe ;; *) exe=ibc ;; esac
-  [ -f "$work/$target/$exe" ] || die "$archive has no $exe at its root"
-  [ -f "$work/$target/viewer/index.html" ] || die "$archive has no viewer/index.html"
-done
+# Checks every archive against SHA256SUMS and unpacks it into $work/<target>; writes $work/SHA256SUMS with the
+# six archives' lines only, sorted by name.
+check_archives() {
+  local dist=$1 version=$2 work=$3 target archive want exe
+  : >"$work/sums"
+  for target in $TARGETS; do
+    archive="ibc-$version-$target.tar.gz"
+    want=$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$dist/SHA256SUMS")
+    [ -n "$want" ] || die "$archive has no line in SHA256SUMS"
+    [ "$(echo "$want" | wc -l)" -eq 1 ] || die "$archive has more than one line in SHA256SUMS"
+    [ "$(sha256 "$dist/$archive")" = "$want" ] || die "$archive does not match SHA256SUMS"
+    echo "$want  $archive" >>"$work/sums"
+    mkdir -p "$work/$target"
+    tar -xzf "$dist/$archive" -C "$work/$target"
+    exe=$(exe_of "$target")
+    [ -f "$work/$target/$exe" ] || die "$archive has no $exe at its root"
+    [ -f "$work/$target/viewer/index.html" ] || die "$archive has no viewer/index.html"
+  done
+  LC_ALL=C sort -k2 "$work/sums" >"$work/SHA256SUMS"
+}
 
-host=$(host_target)
-"$work/$host/ibc" init "$template"
-written=$(head -n 1 "$template/sdk/VERSION")
-[ "$written" = "$version" ] || die "ibc init wrote sdk/VERSION $written, the archives are $version"
+fill_template() {
+  local template=$1 version=$2 work=$3 host=$4 repo_root=$5 target written
+  # The viewer is the same in every archive; say so if it ever is not.
+  for target in $TARGETS; do
+    diff -r "$work/$host/viewer" "$work/$target/viewer" >/dev/null || die "the viewer in the $target archive differs from the $host one"
+  done
+  "$work/$host/ibc" init "$template"
+  written=$(head -n 1 "$template/sdk/VERSION")
+  [ "$written" = "$version" ] || die "ibc init wrote sdk/VERSION $written, the archives are $version"
+  # The binaries come from the release, never from git; the viewer is replaced whole, so a file an older
+  # release shipped does not linger.
+  rm -rf "$template/sdk/bin" "$template/sdk/viewer"
+  cp -R "$work/$host/viewer" "$template/sdk/viewer"
+  cp "$work/SHA256SUMS" "$template/sdk/SHA256SUMS"
+  cp "$repo_root/apps/cli/templates/workspace/gitignore" "$template/.gitignore"
+  cp "$repo_root/apps/cli/templates/workspace/gitattributes" "$template/.gitattributes"
+}
 
-# The binaries and the viewer are replaced whole, so a file an older release shipped does not linger.
-rm -rf "$template/sdk/bin" "$template/sdk/viewer"
-for target in $TARGETS; do
-  case "$target" in *windows*) exe=ibc.exe ;; *) exe=ibc ;; esac
-  mkdir -p "$template/sdk/bin/$target"
-  cp "$work/$target/$exe" "$template/sdk/bin/$target/$exe"
-  chmod 755 "$template/sdk/bin/$target/$exe"
-done
-# The viewer is the same in every archive; say so if it ever is not.
-for target in $TARGETS; do
-  diff -r "$work/$host/viewer" "$work/$target/viewer" >/dev/null || die "the viewer in the $target archive differs from the $host one"
-done
-cp -R "$work/$host/viewer" "$template/sdk/viewer"
+# Creates release v<version> on $repo with the six archives and sdk/SHA256SUMS, or replaces the assets of the one
+# that exists, then checks that it lists all seven.
+publish_release() {
+  local repo=$1 tag=$2 notes=$3 have name
+  shift 3
+  if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+    gh release upload "$tag" --repo "$repo" --clobber "$@"
+  else
+    gh release create "$tag" --repo "$repo" --title "$tag" --notes "$notes" "$@"
+  fi
+  have=$(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name')
+  for name in "$@"; do
+    name=$(basename "$name")
+    echo "$have" | grep -qxF "$name" || die "release $tag on $repo does not list $name"
+  done
+}
 
-echo "template for ibc $version written to $template"
-du -sh "$template/sdk/bin" "$template/sdk/viewer" | sed 's/^/  /'
-echo "next: cd $template && ./ibc run bots/py-starter bots/py-starter && git status"
+main() {
+  local release=0 args=() dist template version host repo_root repo tag notes assets target
+  for a in "$@"; do
+    case "$a" in
+      --release) release=1 ;;
+      *) args+=("$a") ;;
+    esac
+  done
+  [ ${#args[@]} -eq 2 ] || die "usage: tools/publish_template.sh DIST_DIR TEMPLATE_DIR [--release]"
+  repo_root=$(cd "$(dirname "$0")/.." && pwd)
+  dist=$(cd "${args[0]}" && pwd) || die "no such directory: ${args[0]}"
+  [ -f "$dist/SHA256SUMS" ] || die "$dist/SHA256SUMS is missing (cargo xtask dist sums $dist)"
+  version=$(archive_version "$dist")
+  host=$(host_target)
+
+  work=$(mktemp -d) # global: the EXIT trap reads it after main returns
+  trap 'rm -rf "$work"' EXIT
+  check_archives "$dist" "$version" "$work"
+
+  mkdir -p "${args[1]}"
+  template=$(cd "${args[1]}" && pwd)
+  fill_template "$template" "$version" "$work" "$host" "$repo_root"
+  echo "template for ibc $version written to $template"
+
+  repo=${IBC_TEMPLATE_REPO:-SirSaltySalmon/ibc-fighting-template}
+  tag="v$version"
+  notes="ibc $version for every platform. In a workspace from this template, ./setup.sh (setup.cmd on Windows) downloads and verifies the one for your machine."
+  assets=()
+  for target in $TARGETS; do assets+=("$dist/ibc-$version-$target.tar.gz"); done
+  assets+=("$template/sdk/SHA256SUMS")
+
+  if [ "$release" -eq 0 ]; then
+    echo "not released. With --release this runs (or gh release upload $tag --repo $repo --clobber, if $tag exists):"
+    printf "  gh release create %s --repo %s --title %s --notes '%s'" "$tag" "$repo" "$tag" "$notes"
+    printf ' %q' "${assets[@]}"
+    echo
+    echo "run again with --release before pushing the template: a pushed template must not name a missing release."
+    return
+  fi
+  publish_release "$repo" "$tag" "$notes" "${assets[@]}"
+  echo "release $tag on $repo lists all ${#assets[@]} assets"
+  echo "next: cd $template && ./setup.sh && ./ibc run bots/py-starter bots/py-starter"
+  echo "      then git add -A && git commit -m 'ibc $version' && git push"
+}
+
+main "$@"
