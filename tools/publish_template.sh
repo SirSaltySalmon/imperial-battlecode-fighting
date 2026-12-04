@@ -4,24 +4,27 @@
 #   tools/publish_template.sh DIST_DIR TEMPLATE_DIR [--release]
 #
 # DIST_DIR holds what `cargo xtask dist` and `cargo xtask dist sums` wrote for one version: the participant
-# archive `ibc-<version>-<target>.tar.gz` of every target and `SHA256SUMS`. TEMPLATE_DIR is a clone of the
-# template repository (or an empty directory for the first publish).
+# archive `ibc-<version>-<target>.tar.gz` of every target, the two Linux server archives
+# `ibc-server-<version>-<target>.tar.gz` and `SHA256SUMS`. TEMPLATE_DIR is a clone of the template repository
+# (or an empty directory for the first publish).
 #
 # The template's git files carry no binaries. Each version is a GitHub release `v<version>` on the template
 # repository (IBC_TEMPLATE_REPO, default SirSaltySalmon/ibc-fighting-template) holding the six participant
-# archives and their SHA256SUMS, and a participant's `./setup.sh` downloads and verifies the one for their
-# machine into the ignored `sdk/bin/`. So: every archive is checked against SHA256SUMS and unpacked, this
+# archives, the two server archives (which workers boot from: deploy/cloud-init.yaml) and a SHA256SUMS of all
+# eight, and a participant's `./setup.sh` downloads and verifies the one for their machine into the ignored
+# `sdk/bin/`. The template's `sdk/SHA256SUMS` lists only the six participant archives. So: every archive is checked against SHA256SUMS and unpacked, this
 # machine's `ibc` runs `init` on TEMPLATE_DIR (which refreshes `sdk/` and the scripts and never touches `bots/`
 # once it has bots), and then the template gets the viewer under `sdk/viewer/`, the six archives' lines in
 # `sdk/SHA256SUMS`, and `.gitignore` and `.gitattributes` rewritten (`ibc init` writes those only when missing).
 #
 # With --release, the release is created on the template repository (or its assets replaced if it exists) and
-# checked to list all seven assets. Publish the release before pushing the template, so a pushed template never
+# checked to list all nine assets. Publish the release before pushing the template, so a pushed template never
 # names a release that is missing. Nothing in TEMPLATE_DIR is committed or pushed: that is the last step.
 set -euo pipefail
 
 TARGETS="aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
+SERVER_TARGETS="x86_64-unknown-linux-musl aarch64-unknown-linux-musl"
 
 die() {
   echo "publish_template: $*" >&2
@@ -66,17 +69,32 @@ archive_version() {
   echo "$version"
 }
 
-# Checks every archive against SHA256SUMS and unpacks it into $work/<target>; writes $work/SHA256SUMS with the
-# six archives' lines only, sorted by name.
+# The SHA-256 of $dist/$archive, checked against the line SHA256SUMS has for it.
+checked_sha() {
+  local dist=$1 archive=$2 want
+  [ -f "$dist/$archive" ] || die "$archive is missing from $dist"
+  want=$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$dist/SHA256SUMS")
+  [ -n "$want" ] || die "$archive has no line in SHA256SUMS"
+  [ "$(echo "$want" | wc -l)" -eq 1 ] || die "$archive has more than one line in SHA256SUMS"
+  [ "$(sha256 "$dist/$archive")" = "$want" ] || die "$archive does not match SHA256SUMS"
+  echo "$want"
+}
+
+# Checks every archive against SHA256SUMS and unpacks each participant archive into $work/<target>. Writes
+# $work/SHA256SUMS with the six participant archives' lines (the template's sdk/SHA256SUMS) and
+# $work/release/SHA256SUMS with those and the two server archives' (the release's), both sorted by name.
 check_archives() {
   local dist=$1 version=$2 work=$3 target archive want exe
   : >"$work/sums"
+  : >"$work/server-sums"
+  for target in $SERVER_TARGETS; do
+    archive="ibc-server-$version-$target.tar.gz"
+    want=$(checked_sha "$dist" "$archive")
+    echo "$want  $archive" >>"$work/server-sums"
+  done
   for target in $TARGETS; do
     archive="ibc-$version-$target.tar.gz"
-    want=$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$dist/SHA256SUMS")
-    [ -n "$want" ] || die "$archive has no line in SHA256SUMS"
-    [ "$(echo "$want" | wc -l)" -eq 1 ] || die "$archive has more than one line in SHA256SUMS"
-    [ "$(sha256 "$dist/$archive")" = "$want" ] || die "$archive does not match SHA256SUMS"
+    want=$(checked_sha "$dist" "$archive")
     echo "$want  $archive" >>"$work/sums"
     mkdir -p "$work/$target"
     tar -xzf "$dist/$archive" -C "$work/$target"
@@ -85,6 +103,8 @@ check_archives() {
     [ -f "$work/$target/viewer/index.html" ] || die "$archive has no viewer/index.html"
   done
   LC_ALL=C sort -k2 "$work/sums" >"$work/SHA256SUMS"
+  mkdir -p "$work/release"
+  cat "$work/sums" "$work/server-sums" | LC_ALL=C sort -k2 >"$work/release/SHA256SUMS"
 }
 
 fill_template() {
@@ -105,8 +125,8 @@ fill_template() {
   cp "$repo_root/apps/cli/templates/workspace/gitattributes" "$template/.gitattributes"
 }
 
-# Creates release v<version> on $repo with the six archives and sdk/SHA256SUMS, or replaces the assets of the one
-# that exists, then checks that it lists all seven.
+# Creates release v<version> on $repo with the given assets, or replaces the assets of the one that exists, then
+# checks that it lists all of them.
 publish_release() {
   local repo=$1 tag=$2 notes=$3 have name
   shift 3
@@ -148,16 +168,18 @@ main() {
 
   repo=${IBC_TEMPLATE_REPO:-SirSaltySalmon/ibc-fighting-template}
   tag="v$version"
-  notes="ibc $version for every platform. In a workspace from this template, ./setup.sh (setup.cmd on Windows) downloads and verifies the one for your machine."
+  notes="ibc $version for every platform. In a workspace from this template, ./setup.sh (setup.cmd on Windows) downloads and verifies the one for your machine. The ibc-server archives are for organisers' servers and workers."
   assets=()
   for target in $TARGETS; do assets+=("$dist/ibc-$version-$target.tar.gz"); done
-  assets+=("$template/sdk/SHA256SUMS")
+  for target in $SERVER_TARGETS; do assets+=("$dist/ibc-server-$version-$target.tar.gz"); done
+  assets+=("$work/release/SHA256SUMS")
 
   if [ "$release" -eq 0 ]; then
     echo "not released. With --release this runs (or gh release upload $tag --repo $repo --clobber, if $tag exists):"
     printf "  gh release create %s --repo %s --title %s --notes '%s'" "$tag" "$repo" "$tag" "$notes"
-    printf ' %q' "${assets[@]}"
-    echo
+    printf ' %q' "${assets[@]:0:${#assets[@]}-1}"
+    echo " SHA256SUMS"
+    echo "  (SHA256SUMS: the lines of these $((${#assets[@]} - 1)) archives, written when --release runs)"
     echo "run again with --release before pushing the template: a pushed template must not name a missing release."
     return
   fi

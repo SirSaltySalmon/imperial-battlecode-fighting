@@ -159,16 +159,17 @@ Participants never download from this repository, which is private. Each version
 public template repository (`SirSaltySalmon/ibc-fighting-template`) in two parts. Its files carry no
 binaries: the SDKs, docs, ruleset, starter bots, scripts, the viewer (`sdk/viewer/`), `sdk/VERSION` and
 `sdk/SHA256SUMS` (the six participant archives' lines). Its GitHub Release `v<version>` carries the six
-participant archives and that `SHA256SUMS`. A participant's `setup.sh` (`setup.cmd`), which they must run
+participant archives, the two server archives (which rented workers download at boot,
+`deploy/cloud-init.yaml`, with no credentials) and a `SHA256SUMS` of all eight. A participant's `setup.sh` (`setup.cmd`), which they must run
 once after cloning, downloads the one archive for their machine from that release, checks it against
 `sdk/SHA256SUMS` and keeps `ibc` at `sdk/bin/<target>/ibc[.exe]` (ignored by git). The file names and the
 flat layout above are what setup is written against. To publish a version:
 
-1. Download this release's participant archives and `SHA256SUMS` into an empty directory:
-   `gh release download v<version> --pattern 'ibc-<version>-*' --pattern SHA256SUMS --dir DIST_DIR`.
+1. Download this release's participant and server archives and `SHA256SUMS` into an empty directory:
+   `gh release download v<version> --pattern 'ibc-*' --pattern SHA256SUMS --dir DIST_DIR`.
 2. On a clone of the template, run `tools/publish_template.sh DIST_DIR TEMPLATE_DIR --release`. It fills the
-   template's files, creates the `v<version>` release on the template repository with the six archives and
-   `SHA256SUMS`, and checks what it uploaded.
+   template's files, creates the `v<version>` release on the template repository with the eight archives and
+   their `SHA256SUMS`, and checks what it uploaded.
 3. Run `./setup.sh` in the template and play a match there.
 4. Commit and push the template. The release comes before the push: a participant who pulls a version whose
    release does not exist yet cannot run setup.
