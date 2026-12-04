@@ -33,6 +33,7 @@ PORT=18101; URL="http://127.0.0.1:$PORT"; OUT=out/stack-full; BIN=$OUT/bin; ADMI
 # shellcheck source=tools/lib/stack.sh
 . tools/lib/stack.sh
 IBC="$BIN/ibc$EXE"
+require_free_port
 
 # Built binaries live in the target directory; the stack runs copies under $BIN.
 rm -rf "$OUT"; mkdir -p "$OUT"

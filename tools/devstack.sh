@@ -49,6 +49,7 @@ BIN="$OUT/bin"
 # shellcheck source=tools/lib/stack.sh
 . tools/lib/stack.sh
 IBC="$BIN/ibc$EXE"
+require_free_port
 log() { stack_log "$@"; }
 
 PIDS=()
