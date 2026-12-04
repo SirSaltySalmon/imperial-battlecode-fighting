@@ -140,8 +140,8 @@ lint clean-up commit, add `--strict` to the CI step.
     written by `cargo xtask dist distribution`) to the coordinator's `IBC_DISTRIBUTION`
     path. From then on `ibc` warns participants on an older version within a day and `ibc update` tells
     them to run `./setup.sh update` (`docs/DEPLOY.md`, "Publishing a release to participants"). That
-    command refreshes their workspace from the template repository, so fill the template from this
-    release's participant archives first ("What is in a release").
+    command refreshes their workspace from the template repository and downloads the new `ibc` from its
+    release, so publish the template first ("What is in a release").
 
 ## What is in a release
 
@@ -155,17 +155,27 @@ files sit at the archive root, with no wrapping directory.
 | `SHA256SUMS` | | one `<sha256>  <file name>` line per asset |
 | `distribution.json` | | the version and patch identity (what `GET /v1/distribution` serves); no download URLs, since participants install from the template |
 
-Participants never download an archive: the template repository (`ibc-fighting-template`) carries the six
-participant archives unpacked, `ibc` at `sdk/bin/<target>/ibc[.exe]` and the viewer at `sdk/viewer/`, and
-its `setup.sh` (`setup.cmd`) copies the one for the machine. The template is filled from a release's
-participant archives at
-`https://github.com/SirSaltySalmon/imperial-battlecode-fighting/releases/download/v<version>/`; the file
-names and the flat layout above are what that step is written against. `tools/publish_template.sh DIST_DIR
-TEMPLATE_DIR` does it: download the release's six participant archives and `SHA256SUMS` into one directory
-(`gh release download v<version> --pattern 'ibc-<version>-*' --pattern SHA256SUMS`), run the script on a
-clone of the template, play a match there, then commit and push. Every participant clones all six
-`ibc` builds, so watch their size. The game docs and the ruleset reach participants through the template,
-not the archive. The patch identity is not a file in either archive: `ibc version --json` prints it.
+Participants never download from this repository, which is private. Each version is published to the
+public template repository (`SirSaltySalmon/ibc-fighting-template`) in two parts. Its files carry no
+binaries: the SDKs, docs, ruleset, starter bots, scripts, the viewer (`sdk/viewer/`), `sdk/VERSION` and
+`sdk/SHA256SUMS` (the six participant archives' lines). Its GitHub Release `v<version>` carries the six
+participant archives and that `SHA256SUMS`. A participant's `setup.sh` (`setup.cmd`), which they must run
+once after cloning, downloads the one archive for their machine from that release, checks it against
+`sdk/SHA256SUMS` and keeps `ibc` at `sdk/bin/<target>/ibc[.exe]` (ignored by git). The file names and the
+flat layout above are what setup is written against. To publish a version:
+
+1. Download this release's participant archives and `SHA256SUMS` into an empty directory:
+   `gh release download v<version> --pattern 'ibc-<version>-*' --pattern SHA256SUMS --dir DIST_DIR`.
+2. On a clone of the template, run `tools/publish_template.sh DIST_DIR TEMPLATE_DIR --release`. It fills the
+   template's files, creates the `v<version>` release on the template repository with the six archives and
+   `SHA256SUMS`, and checks what it uploaded.
+3. Run `./setup.sh` in the template and play a match there.
+4. Commit and push the template. The release comes before the push: a participant who pulls a version whose
+   release does not exist yet cannot run setup.
+
+Each participant downloads one archive (about 6 MB), not all six. The game docs and the ruleset reach
+participants through the template's files, not the archive. The patch identity is not a file in either
+archive: `ibc version --json` prints it.
 
 `cargo xtask dist --target <triple>` builds the archives for one target locally: the participant archive,
 and on the two Linux targets (or with `--server` on any target) the server archive. It needs a built

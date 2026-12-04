@@ -15,22 +15,26 @@ turns. A robot wins by taking the other's HP to 0, or by having more HP when the
 
 Participants do not need this repository. They start from the template repository,
 [SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template), which holds
-the compiled `ibc` for six platforms, the SDKs and one starter bot written in Python, Rust and C++. It
-needs nothing installed but git:
+the SDKs, the docs and one starter bot written in Python, Rust and C++, and whose releases hold the compiled
+`ibc` for six platforms. It needs git, curl and tar (curl and tar are built into macOS, Linux and Windows 10
+and later):
 
 ```
 git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
+./setup.sh python                            # required, once: downloads ibc, puts it on PATH
 ./ibc run bots/py-starter bots/py-starter
 ./ibc view
-./setup.sh                                   # optional, once: ibc on PATH, and the compilers
 ```
 
-`./ibc` (`ibc` or `.\ibc` on Windows) runs the `ibc` for the machine. That first match downloads nothing,
-because Python bots need no compiler. Running a Rust or C++ bot (for example
+`./setup.sh` (`setup.cmd` on Windows) downloads the `ibc` for the machine (about 6 MB) from the template's
+release for the version in `sdk/VERSION`, checks it against `sdk/SHA256SUMS` and keeps it in `sdk/bin/`,
+which git ignores; then `./ibc` (`ibc` or `.\ibc` on Windows) runs it. With no language named, setup also
+installs the compilers for Rust and C++ bots; otherwise running a Rust or C++ bot (for example
 `./ibc run bots/rust-starter bots/py-starter`) installs that language's compiler the first time (Rust
-through rustup, C++'s wasi-sdk into ibc's cache); [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md#what-gets-installed-and-when)
-says what gets installed, and when. The template is what `ibc init` writes into an empty directory. [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md)
-is the guide: the loop, reading a match, strategy, comparing bots fairly and submitting.
+through rustup, C++'s wasi-sdk into ibc's cache). [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md#what-gets-installed-and-when)
+says what gets installed, and when. The template's files are what `ibc init` writes into an empty
+directory. [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md) is the guide: the loop, reading a match, strategy,
+comparing bots fairly and submitting.
 
 | Page | What it is |
 |---|---|

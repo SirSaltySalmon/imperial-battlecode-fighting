@@ -6,33 +6,32 @@ Rust and C++), the SDKs, and `ibc`, the tool that builds bots, plays matches and
 
 ## Start
 
-You need git. Nothing else has to be installed:
+You need git, curl and tar; curl and tar are built into macOS, Linux and Windows 10 and later:
 
 ```
 git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
+./setup.sh python
 ./ibc run bots/py-starter bots/py-starter
 ./ibc view
 ```
 
-`./ibc` is the compiled `ibc` for your machine, already in this repository. `./ibc run` plays one match
-and prints the result; `./ibc view` opens that match in your browser. On Windows, type `ibc` in cmd or
-`.\ibc` in PowerShell instead of `./ibc`. This match downloads nothing, because Python bots need no
-compiler. Running a Rust or C++ bot (for example `./ibc run bots/rust-starter bots/py-starter`) installs
-that language's compiler the first time; [Compilers](#compilers) says what gets installed, and when.
-
 To keep your work in a GitHub repository of your own, press "Use this template" on the template's GitHub
 page and clone the copy it makes instead; only the URL and the directory name change.
 
-Then, once and optionally:
+This repository carries no binaries, so run `./setup.sh` once before anything else. It downloads the
+compiled `ibc` for your machine (about 6 MB) from this repository's release for the version in
+`sdk/VERSION`, checks it against `sdk/SHA256SUMS`, keeps it in `sdk/bin/` (ignored by git), and puts `ibc`
+and the replay viewer on your PATH (`~/.ibc/bin`), so a new terminal runs plain `ibc` from any directory.
+`./setup.sh python` stops there; `./setup.sh` with no language also installs the compilers for Rust and
+C++ bots ([Compilers](#compilers)). On Windows, run `setup.cmd` (`.\setup.cmd` in PowerShell) with the
+same arguments.
 
-```
-./setup.sh
-```
-
-It puts `ibc` on your PATH, so a new terminal runs plain `ibc` from any directory, and installs the
-compilers for Rust and C++ bots (below). `./setup.sh python` installs no compiler. On Windows, run
-`setup.cmd` (`.\setup.cmd` in PowerShell) with the same arguments. The rest of this page writes `ibc`; use
-`./ibc` until you have run `setup.sh`.
+`./ibc` runs the `ibc` setup downloaded, even in a terminal that has not picked up the new PATH yet.
+`./ibc run` plays one match and prints the result; `./ibc view` opens that match in your browser. On
+Windows, type `ibc` in cmd or `.\ibc` in PowerShell instead of `./ibc`. This match downloads nothing
+more, because Python bots need no compiler. Running a Rust or C++ bot (for example
+`./ibc run bots/rust-starter bots/py-starter`) installs that language's compiler the first time if setup
+did not. The rest of this page writes `ibc`.
 
 ## Write your bot
 
@@ -96,16 +95,18 @@ version the one that plays ranked matches. [sdk/docs/PARTICIPANTS.md](sdk/docs/P
 ./setup.sh update
 ```
 
-This downloads the current template and replaces `ibc`, `ibc.cmd`, `setup.sh`, `setup.cmd` and `sdk/`
-with its copies. It never touches `bots/`. If you cloned this repository, `git pull` does the same. Run it
+This downloads the current template, replaces `ibc`, `ibc.cmd`, `setup.sh`, `setup.cmd` and `sdk/` with
+its copies, and downloads the `ibc` the new version names. It never touches `bots/`. If you cloned this
+repository, `git pull` followed by `./setup.sh` does the same. Run it
 when the organisers announce a new version; `ibc update` prints this command.
 
 ## What is in `sdk/`
 
-`sdk/` belongs to `ibc`: an update replaces all of it, so do not edit anything there. It holds the
-compiled `ibc` for each platform (`sdk/bin/`), the replay viewer (`sdk/viewer/`), the libraries your bot
-uses (`sdk/rust`, `sdk/abi`, `sdk/cpp/ibc.h`, `sdk/python/ibc.py`) and their READMEs, the docs
-(`sdk/docs/`), and the version of `ibc` they belong to (`sdk/VERSION`). `sdk/docs/duel.toml` lists every
+`sdk/` belongs to `ibc`: an update replaces all of it, so do not edit anything there. It holds the replay
+viewer (`sdk/viewer/`), the libraries your bot uses (`sdk/rust`, `sdk/abi`, `sdk/cpp/ibc.h`,
+`sdk/python/ibc.py`) and their READMEs, the docs (`sdk/docs/`), the version of `ibc` they belong to
+(`sdk/VERSION`) and the checksums of its downloads (`sdk/SHA256SUMS`). After setup it also holds the `ibc`
+downloaded for your machine (`sdk/bin/`), which git ignores. `sdk/docs/duel.toml` lists every
 number of the game for reference; editing it changes nothing, and `ibc rules` prints the same numbers.
 
 ## Compilers
@@ -133,10 +134,10 @@ ibc toolchain status     # what is installed and where
 
 | What | Where |
 |---|---|
-| This template: `ibc`, the SDKs, your bots | this directory |
+| This template: the SDKs, your bots, and `ibc` once setup has downloaded it | this directory |
 | A bot's compiled module | `bots/NAME/.ibc/bot.wasm`; Rust bots also have `bots/NAME/target/` |
 | Matches you play | `out/` |
-| `ibc` and the viewer on your PATH, only after `setup.sh` | `~/.ibc/bin` (Windows: `%USERPROFILE%\.ibc\bin`) |
+| `ibc` and the viewer on your PATH | `~/.ibc/bin` (Windows: `%USERPROFILE%\.ibc\bin`) |
 | ibc's cache: wasi-sdk and small files of its own | `~/Library/Caches/ibc` (macOS), `~/.cache/ibc` (Linux), `%LOCALAPPDATA%\ibc` (Windows) |
 | Your sign-in | `~/.config/ibc` (Windows: `%APPDATA%\ibc`) |
 | Rust, if `ibc` installed it | `~/.cargo` and `~/.rustup` |
