@@ -24,7 +24,8 @@ Records are `#[repr(C)]` structs of `i32` only, written little-endian into the b
 | `act(action) -> i32` | `FUEL_ACT` | choose this turn's action (`A_*`); the last accepted call of a turn counts |
 
 A record call writes at most `cap` bytes: a bot built against a shorter, older record reads the prefix it
-knows. Changes to this file are additive: new fields go at the end of a record, new ids after the last.
+knows. From the first release, changes to this file are additive: new fields go at the end of a record, new
+ids after the last. Before it there are no participants' bots to keep working, so it changes freely.
 
 ## Constants
 

@@ -299,8 +299,8 @@ with any balance change, not with comments or formatting.
 version (`ibc version --json`, [release.md](release.md)). Two binaries with the same patch play every match
 identically. Do not use "patch" for a code change in general.
 
-**ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). Grows only by
-addition.
+**ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). From the
+first release, grows only by addition.
 
 ## Keeping this file honest
 
