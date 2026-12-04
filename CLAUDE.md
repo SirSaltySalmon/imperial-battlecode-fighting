@@ -19,7 +19,7 @@ platform through `ibc_game::Game` (`platform/game`); `docs/FORKING.md` says how 
 | `platform/replay` | Replay and summary formats, replay verification |
 | `platform/runner` | Wasmtime host: fuel, suspend/resume, WASI shim |
 | `platform/{coordinator,worker,rating}` | The online side: job queue and ladder (a library), match worker, ratings |
-| `game/abi` | The bot ABI: actions, outcome flags, records, fuel prices. Additive changes only, and only on purpose |
+| `game/abi` | The bot ABI: actions, outcome flags, records, fuel prices. Until the first release it changes freely, with the three SDKs, the reference bots and `docs/ABI.md` in the same change; from then on, additive changes only, and only on purpose |
 | `game/engine` | The game. `resolve.rs` is the rules of a turn, `lib.rs` the match state and host calls, `game.rs` the seam, `rules.rs` the ruleset, `report.rs` the JSON for viewers and tools |
 | `game/engine-wasm` | The engine built for the browser, which the viewer uses to re-simulate replays |
 | `game/sim` | Native harness: bots linked as Rust, no wasmtime. Use it for fast iteration |
