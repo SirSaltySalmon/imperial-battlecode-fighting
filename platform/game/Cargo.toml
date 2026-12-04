@@ -6,3 +6,4 @@ license.workspace = true
 description = "The seam between the Imperial Battlecode platform and a game: the Game trait, bot limits and state hashes."
 
 [dependencies]
+sha2 = "0.11"

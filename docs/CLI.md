@@ -47,15 +47,18 @@ server (CI, several accounts).
 
 ## Getting `ibc`
 
-Participants do not install `ibc`: the template repository
-([SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template)) carries
-it compiled for six platforms (macOS, Linux and Windows, on x86_64 and arm64) under `sdk/bin/`, with a
-launcher at its root (`./ibc`; `ibc.cmd` for cmd and PowerShell) that runs the right one.
+Participants get `ibc` through the template repository
+([SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template)). Its files
+carry no binaries; its release for each version carries `ibc` compiled for six platforms (macOS, Linux and
+Windows, on x86_64 and arm64). After cloning, a participant runs `./setup.sh` (`setup.cmd` on Windows) once:
+it downloads the one for their machine, checks it against `sdk/SHA256SUMS` and keeps it under `sdk/bin/`
+(ignored by git), where the launcher at the template's root (`./ibc`; `ibc.cmd` for cmd and PowerShell)
+runs it. It needs curl and tar, which macOS, Linux and Windows 10 and later have built in.
 
 | Command | What it does |
 |---|---|
-| `./setup.sh [update] [python] [rust] [cpp]` | Optional. Copies `ibc` and the viewer to `~/.ibc/bin` (`%USERPROFILE%\.ibc\bin`) and adds it to PATH in the shell's profile, then installs the compilers of the languages named, all three when none is. `setup.cmd` is the same for Windows without bash. |
-| `./setup.sh update` | Downloads the current template and replaces `ibc`, `ibc.cmd`, `setup.sh`, `setup.cmd` and `sdk/` with its copies; never touches `bots/`. In a clone, `git pull` does the same. `ibc update` prints this command. |
+| `./setup.sh [update] [python] [rust] [cpp]` | Required once after cloning. Downloads and checks the `ibc` for the machine (the version in `sdk/VERSION`), copies it and the viewer to `~/.ibc/bin` (`%USERPROFILE%\.ibc\bin`) and adds it to PATH in the shell's profile, then installs the compilers of the languages named, all three when none is. `setup.cmd` is the same for Windows without bash. |
+| `./setup.sh update` | Downloads the current template, replaces `ibc`, `ibc.cmd`, `setup.sh`, `setup.cmd` and `sdk/` with its copies, and downloads the `ibc` the new version names; never touches `bots/`. In a clone, `git pull` followed by `./setup.sh` does the same. `ibc update` prints this command. |
 | `ibc toolchain install [rust] [cpp]` | Installs a compiler now instead of on a bot's first build. Rust: the `wasm32-wasip1` target through rustup, or Rust itself with the official rustup installer when there is no `cargo`. C++: the pinned wasi-sdk, into ibc's cache. |
 | `ibc toolchain status` | What is installed, and where. |
 | `ibc init DIR` | Writes the template into an empty directory; `ibc init .` rewrites `sdk/` and never touches `bots/`. |

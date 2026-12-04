@@ -7,6 +7,7 @@ pub mod limits;
 pub mod wire;
 
 use limits::Limits;
+use sha2::{Digest, Sha256};
 use std::ops::Range;
 
 /// The imports the platform itself provides in the import module, whatever the game's table says:
@@ -263,6 +264,23 @@ impl StateHashes {
     }
 }
 
+/// The initial state of unit `unit`'s random stream (the runner's splitmix64 behind WASI `random_get`) in a
+/// match with this seed: the first 8 bytes, little-endian, of SHA-256 over a domain tag, the seed and the unit.
+/// splitmix64's output is invertible, so a bot can recover its own stream state; the hash is one-way, so that
+/// state reveals neither the seed nor the other unit's stream.
+pub fn unit_random_state(seed: u64, unit: u32) -> u64 {
+    let digest = Sha256::new()
+        .chain_update(b"ibc unit random v1\0")
+        .chain_update(seed.to_le_bytes())
+        .chain_update(unit.to_le_bytes())
+        .finalize();
+    u64::from_le_bytes(
+        digest[..8]
+            .try_into()
+            .expect("a SHA-256 digest has 32 bytes"),
+    )
+}
+
 /// One `debug_draw` call: (unit, kind, x0, y0, x1, y1, color). Never part of the state hash.
 pub type DebugDraw = (u32, u32, i32, i32, i32, i32, u32);
 
@@ -281,5 +299,77 @@ mod tests {
         assert_eq!(m.get(8, 0), Some(&[][..]));
         let mut none = GuestMemory::new(None);
         assert!(none.get(0, 0).is_none() && !none.write(0, &[]));
+    }
+
+    /// splitmix64 as the runner's `fill_random`: advance the state, return its output.
+    fn splitmix_next(state: &mut u64) -> u64 {
+        *state = state.wrapping_add(0x9e3779b97f4a7c15);
+        let mut z = *state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
+    }
+
+    fn unxorshift(y: u64, shift: u32) -> u64 {
+        let mut x = y;
+        for _ in 0..64 / shift {
+            x = y ^ (x >> shift);
+        }
+        x
+    }
+
+    fn mod_inverse(a: u64) -> u64 {
+        // Newton's iteration: each step doubles the number of correct low bits (a is odd).
+        let mut x = a;
+        for _ in 0..6 {
+            x = x.wrapping_mul(2u64.wrapping_sub(a.wrapping_mul(x)));
+        }
+        x
+    }
+
+    /// The stream state a bot recovers from one 64-bit `random_get`, by undoing splitmix64's finalizer.
+    fn invert_first_output(out: u64) -> u64 {
+        let mut z = unxorshift(out, 31);
+        z = z.wrapping_mul(mod_inverse(0x94d049bb133111eb));
+        z = unxorshift(z, 27);
+        z = z.wrapping_mul(mod_inverse(0xbf58476d1ce4e5b9));
+        z = unxorshift(z, 30);
+        z.wrapping_sub(0x9e3779b97f4a7c15)
+    }
+
+    #[test]
+    fn unit_random_state_is_pinned() {
+        // SHA-256(b"ibc unit random v1\0" || 1u64 LE || 0u32 LE), first 8 bytes LE (checked with Python hashlib).
+        assert_eq!(unit_random_state(1, 0), 0xf080_d80c_d6df_43b3);
+    }
+
+    #[test]
+    fn unit_random_state_differs_by_unit_and_seed() {
+        for seed in [0, 1, 7, u64::MAX] {
+            assert_ne!(unit_random_state(seed, 0), unit_random_state(seed, 1));
+            assert_ne!(unit_random_state(seed, 0), unit_random_state(seed ^ 1, 0));
+        }
+    }
+
+    /// The old derivation, `seed ^ (unit + 1) * K`, let a bot invert its first random number to its state,
+    /// hence the seed, hence the opponent's stream. Inverting still gives a bot its own state, but no longer
+    /// the opponent's.
+    #[test]
+    fn a_bot_cannot_recover_its_opponents_stream() {
+        let k = |unit: u64| (unit + 1).wrapping_mul(0xd6e8feb86659fd93);
+        for seed in [1, 7, 0x1234_5678_9abc_def0] {
+            let (own, other) = (unit_random_state(seed, 0), unit_random_state(seed, 1));
+            let mut stream = own;
+            let recovered = invert_first_output(splitmix_next(&mut stream));
+            assert_eq!(
+                recovered, own,
+                "inverting splitmix64 gives a bot its own state"
+            );
+            assert_ne!(recovered ^ k(0) ^ k(1), other, "but not the opponent's");
+            // The same attack on the old derivation works, so the test is not vacuous.
+            let mut old = seed ^ k(0);
+            let old_recovered = invert_first_output(splitmix_next(&mut old));
+            assert_eq!(old_recovered ^ k(0) ^ k(1), seed ^ k(1));
+        }
     }
 }

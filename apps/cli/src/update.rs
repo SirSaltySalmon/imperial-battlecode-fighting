@@ -2,8 +2,8 @@
 //!
 //! - `ibc update [--server URL]` asks the server (`GET /v1/distribution`) which `ibc` it runs and prints
 //!   how to install it: `./setup.sh update` (`setup.cmd update` on Windows) in the participant's
-//!   workspace, or the download URL and SHA-256 of the archive for this platform. It never downloads or
-//!   replaces anything itself: installing a binary stays a decision of the person at the keyboard.
+//!   workspace, which refreshes it from the template repository. It never downloads or replaces anything
+//!   itself: installing a binary stays a decision of the person at the keyboard.
 //! - Before other commands, `check_before` does the same check at most once a day (the answer is cached
 //!   in the per-user cache directory) and prints a one-line warning on stderr when this `ibc` is behind.
 //!   It is silent and costs nothing without a server (`--server`, `IBC_SERVER`, the one `ibc login`
@@ -23,18 +23,10 @@ const CACHE_FILE: &str = "update-check.json";
 const NO_CHECK_COMMANDS: &[&str] = &["run-batch", "version", "update", "help"];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Artifact {
-    pub target: String,
-    pub url: String,
-    pub sha256: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Distribution {
     pub version: String,
     #[serde(default)]
     pub patch: serde_json::Value,
-    pub artifacts: Vec<Artifact>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -49,9 +41,6 @@ struct Cache {
 pub struct Installed {
     pub version: String,
     pub ruleset_hash: String,
-    /// The release target this binary corresponds to, if it is one of the released platforms.
-    pub target: Option<&'static str>,
-    pub exe: Option<PathBuf>,
 }
 
 impl Installed {
@@ -59,8 +48,6 @@ impl Installed {
         Installed {
             version: env!("CARGO_PKG_VERSION").to_string(),
             ruleset_hash: crate::ruleset_hash(),
-            target: host_target(),
-            exe: std::env::current_exe().ok(),
         }
     }
 }
@@ -142,62 +129,18 @@ pub fn warning(installed: &Installed, dist: &Distribution) -> Option<String> {
 }
 
 /// How to install the server's version (an upgrade, or a downgrade for a newer binary): the workspace's
-/// setup script first (it refreshes the workspace's `ibc` from the template repository), then the exact
-/// archive for this platform.
-pub fn instructions(installed: &Installed, dist: &Distribution) -> String {
-    let v = &dist.version;
-    let windows = installed
-        .target
-        .map_or(cfg!(windows), |t| t.contains("windows"));
-    let setup = if windows {
+/// setup script, which refreshes the workspace from the template repository and downloads the `ibc` its
+/// version names from the template's release (`docs/release.md`).
+pub fn instructions(dist: &Distribution) -> String {
+    let setup = if cfg!(windows) {
         "setup.cmd update"
     } else {
         "./setup.sh update"
     };
-    let artifact = installed
-        .target
-        .and_then(|t| dist.artifacts.iter().find(|a| a.target == t));
-    let download = match artifact {
-        Some(a) => {
-            let unpack = installed
-                .exe
-                .as_ref()
-                .and_then(|e| e.parent())
-                .map(|dir| format!("  then unpack it into {}\n", dir.display()))
-                .unwrap_or_default();
-            format!(
-                "  download {}\n  check    sha256 {}\n{unpack}",
-                a.url, a.sha256
-            )
-        }
-        None => {
-            let targets: Vec<&str> = dist.artifacts.iter().map(|a| a.target.as_str()).collect();
-            format!(
-                "  (no download for this platform; the server lists: {})\n",
-                if targets.is_empty() {
-                    "none".to_string()
-                } else {
-                    targets.join(", ")
-                }
-            )
-        }
-    };
     format!(
-        "Install ibc {v}: in your bot workspace, run\n  {setup}\nor install exactly {v} yourself:\n{download}"
+        "Install ibc {}: in your bot workspace, run\n  {setup}\n",
+        dist.version
     )
-}
-
-/// The released target triple matching this binary's platform.
-fn host_target() -> Option<&'static str> {
-    Some(match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("linux", "x86_64") => "x86_64-unknown-linux-musl",
-        ("linux", "aarch64") => "aarch64-unknown-linux-musl",
-        ("windows", "x86_64") => "x86_64-pc-windows-msvc",
-        ("windows", "aarch64") => "aarch64-pc-windows-msvc",
-        ("macos", "aarch64") => "aarch64-apple-darwin",
-        ("macos", "x86_64") => "x86_64-apple-darwin",
-        _ => return None,
-    })
 }
 
 // ---- the server ----
@@ -325,7 +268,7 @@ pub fn run(server_flag: Option<String>) -> Result<()> {
             if let Some(w) = warning(&me, &dist) {
                 eprintln!("{w}");
             }
-            print!("{}", instructions(&me, &dist));
+            print!("{}", instructions(&dist));
         }
     }
     Ok(())
@@ -339,8 +282,6 @@ mod tests {
         Installed {
             version: version.into(),
             ruleset_hash: "aaaa".into(),
-            target: Some("x86_64-unknown-linux-musl"),
-            exe: Some(PathBuf::from("/home/p/.ibc/bin/ibc")),
         }
     }
 
@@ -348,11 +289,6 @@ mod tests {
         Distribution {
             version: version.into(),
             patch: serde_json::json!({"engine": version, "ruleset_hash": ruleset}),
-            artifacts: vec![Artifact {
-                target: "x86_64-unknown-linux-musl".into(),
-                url: format!("https://example.org/ibc-{version}-x86_64-unknown-linux-musl.tar.gz"),
-                sha256: "ab".repeat(32),
-            }],
         }
     }
 
@@ -385,29 +321,17 @@ mod tests {
     }
 
     #[test]
-    fn instructions_name_the_setup_script_then_this_platforms_archive() {
-        let d = dist("0.2.0", "aaaa");
-        let text = instructions(&installed("0.1.0"), &d);
-        assert!(
-            text.starts_with(
-                "Install ibc 0.2.0: in your bot workspace, run\n  ./setup.sh update\n"
-            ),
-            "{text}"
+    fn instructions_name_only_the_setup_script() {
+        let text = instructions(&dist("0.2.0", "aaaa"));
+        let setup = if cfg!(windows) {
+            "setup.cmd update"
+        } else {
+            "./setup.sh update"
+        };
+        assert_eq!(
+            text,
+            format!("Install ibc 0.2.0: in your bot workspace, run\n  {setup}\n")
         );
-        assert!(!text.contains("pip"), "{text}");
-        assert!(text
-            .contains("download https://example.org/ibc-0.2.0-x86_64-unknown-linux-musl.tar.gz"));
-        assert!(text.contains(&"ab".repeat(32)));
-        assert!(
-            text.contains("then unpack it into /home/p/.ibc/bin"),
-            "{text}"
-        );
-        let mut other = installed("0.1.0");
-        other.target = Some("aarch64-apple-darwin");
-        assert!(instructions(&other, &d).contains("no download for this platform"));
-        other.target = Some("x86_64-pc-windows-msvc");
-        let text = instructions(&other, &d);
-        assert!(text.contains("\n  setup.cmd update\n"), "{text}");
     }
 
     #[test]

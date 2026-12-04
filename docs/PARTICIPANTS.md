@@ -12,10 +12,12 @@ in the order a short contest needs it.
 
 ## Set up
 
-You need git; nothing else has to be installed first. Get the template repository and play a match:
+You need git, curl and tar (curl and tar are built into macOS, Linux and Windows 10 and later). Get the
+template repository, run its setup script once, and play a match:
 
 ```
 git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
+./setup.sh python
 ./ibc run bots/py-starter bots/py-starter
 ./ibc view
 ```
@@ -23,25 +25,22 @@ git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-figh
 To keep your work in a GitHub repository of your own, press "Use this template" on the template's page and
 clone the copy it makes instead.
 
-`./ibc` is a small launcher that runs the compiled `ibc` for your machine; the template carries one for
-each of macOS, Linux and Windows, on x86_64 and arm64. On Windows, type `ibc` in cmd or `.\ibc` in
-PowerShell instead of `./ibc`. This match downloads nothing, because Python bots need no compiler.
-Running a Rust or C++ bot (for example `./ibc run bots/rust-starter bots/py-starter`) installs that
-language's compiler the first time; [What gets installed, and when](#what-gets-installed-and-when) has the
-details.
+The template carries no binaries, so `./setup.sh` must run once before anything else. It downloads the
+compiled `ibc` for your machine (about 6 MB) from the template repository's release for the version in
+`sdk/VERSION`, checks it against `sdk/SHA256SUMS`, and keeps it in `sdk/bin/` (ignored by git). It then
+copies `ibc` and the replay viewer to `~/.ibc/bin` (`%USERPROFILE%\.ibc\bin` on Windows) and adds that
+directory to your PATH in your shell's profile, so a new terminal runs plain `ibc` from any directory.
+Last, it installs the compilers for the languages you name (`./setup.sh rust`, `./setup.sh cpp`;
+`./setup.sh python` installs none), or for all three when you name none. It needs no administrator rights
+and no package manager. On Windows without bash, run `setup.cmd` (`.\setup.cmd` in PowerShell) with the
+same arguments.
 
-Once, and optionally, run the setup script:
-
-```
-./setup.sh
-```
-
-It copies `ibc` and the replay viewer to `~/.ibc/bin` (`%USERPROFILE%\.ibc\bin` on Windows) and adds
-that directory to your PATH in your shell's profile, so a new terminal runs plain `ibc` from any
-directory. Then it installs the compilers for the languages you name (`./setup.sh rust`, `./setup.sh cpp`,
-`./setup.sh python`), or for all three when you name none. It needs no administrator rights and no package
-manager. On Windows without bash, run `setup.cmd` (`.\setup.cmd` in PowerShell) with the same arguments.
-The rest of this guide writes `ibc`; type `./ibc` until you have run `setup.sh`.
+`./ibc` is a small launcher that runs the `ibc` setup downloaded; it works in a terminal that has not
+picked up the new PATH yet. On Windows, type `ibc` in cmd or `.\ibc` in PowerShell instead of `./ibc`.
+That first match downloads nothing more, because Python bots need no compiler. Running a Rust or C++ bot
+(for example `./ibc run bots/rust-starter bots/py-starter`) installs that language's compiler the first
+time if setup did not; [What gets installed, and when](#what-gets-installed-and-when) has the details. The
+rest of this guide writes `ibc`.
 
 The template holds:
 
@@ -49,8 +48,8 @@ The template holds:
 |---|---|
 | `bots/py-starter/src/main.py`, `bots/rust-starter/src/main.rs`, `bots/cpp-starter/src/main.cpp` | the starter bot, in Python, Rust and C++ |
 | `ibc`, `ibc.cmd` | the launchers |
-| `setup.sh`, `setup.cmd` | the optional setup script |
-| `sdk/` | `ibc` itself, the SDKs, these docs and the rules; do not edit it |
+| `setup.sh`, `setup.cmd` | the setup script: run it once after cloning, and to update |
+| `sdk/` | the SDKs, these docs and the rules, and the `ibc` setup downloads; do not edit it |
 
 The three starters are one bot written in three languages, and they play the same way. Each is a single
 file that uses every call its SDK offers, so reading it top to bottom is a tour of the API. Pick the
@@ -58,14 +57,15 @@ language you know, read its starter, then change it. The starter is simple and i
 walks into range, counts what the opponent does there, and plays what beats the opponent's favourite
 action, with some randomness, without spending its energy to 0.
 
-`sdk/` holds the compiled `ibc` for each platform (`sdk/bin/`), the replay viewer (`sdk/viewer/`), the
-Rust SDK crate (`sdk/rust`, with the ABI crate it depends on in `sdk/abi`), the C++ header
-(`sdk/cpp/ibc.h`), the Python module (`sdk/python/ibc.py`), each SDK's README, these docs and the ruleset
-(`sdk/docs/`), and the version of `ibc` they belong to (`sdk/VERSION`).
+`sdk/` holds the replay viewer (`sdk/viewer/`), the Rust SDK crate (`sdk/rust`, with the ABI crate it
+depends on in `sdk/abi`), the C++ header (`sdk/cpp/ibc.h`), the Python module (`sdk/python/ibc.py`), each
+SDK's README, these docs and the ruleset (`sdk/docs/`), the version of `ibc` they belong to (`sdk/VERSION`)
+and the checksums of its downloads (`sdk/SHA256SUMS`). After setup it also holds the downloaded `ibc` for
+your machine (`sdk/bin/`), which git ignores.
 
-**Updating.** `./setup.sh update` downloads the current template and replaces `ibc`, `ibc.cmd`,
-`setup.sh`, `setup.cmd` and `sdk/` with its copies; it never touches `bots/`. If you cloned the template,
-`git pull` does the same. `ibc update` prints the command when the contest server runs a newer `ibc`.
+**Updating.** `./setup.sh update` downloads the current template, replaces `ibc`, `ibc.cmd`,
+`setup.sh`, `setup.cmd` and `sdk/` with its copies, and downloads the `ibc` the new version names; it never
+touches `bots/`. If you cloned the template, `git pull` followed by `./setup.sh` does the same. `ibc update` prints the command when the contest server runs a newer `ibc`.
 
 ### What gets installed, and when
 

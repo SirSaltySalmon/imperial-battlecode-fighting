@@ -17,7 +17,7 @@ export function parseLanguage(v: string | null): Language {
   return v === "cpp" || v === "python" ? v : "rust";
 }
 
-/** The template repository participants start from: it carries `ibc` for every platform. */
+/** The template repository participants start from: its `setup.sh` downloads `ibc` from its release. */
 export const TEMPLATE_URL = "https://github.com/SirSaltySalmon/ibc-fighting-template";
 
 const STARTERS: Record<Language, string> = { rust: "rust-starter", cpp: "cpp-starter", python: "py-starter" };

@@ -182,8 +182,9 @@ platform's (the `games` of a series, `IBC_RANKED_GAMES`). They mean the same thi
 join code. In a match, one of the two seats, **A** or **B**: team A plays side 0 (robot 0), team B side 1.
 
 **Seed.** The 64-bit number that, with the patch and the bots, fixes a match. The game itself draws nothing
-at random: the seed only seeds the random numbers each bot can ask for, separately per robot. Bots that
-never ask play the same match under every seed.
+at random: the seed only seeds the random numbers each bot can ask for, separately per robot and one-way, so
+a bot's numbers reveal neither the seed nor the opponent's. Bots that never ask play the same match under
+every seed.
 
 **Scenario.** What a match is played in, as text the platform hands the game (`MatchConfig::scenario`,
 `ibc_game::Game::new`). Duel has none: its scenario is always the empty text, whose hash is 0. Platform
@@ -282,8 +283,10 @@ platform's own tests play so that they need no real game. It is never played on 
 **Workspace.** A participant's directory: a clone of the template repository
 (`SirSaltySalmon/ibc-fighting-template`), which is what `ibc init` writes into an empty directory. It holds
 the launchers (`ibc`, `ibc.cmd`), the setup scripts, bots under `bots/`, and `sdk/`, which belongs to `ibc`:
-the compiled `ibc` for each platform, the replay viewer, the SDKs, these docs and the rules (`sdk/docs/`).
-The file `sdk/VERSION` marks a directory as a workspace and names the `ibc` that wrote `sdk/`.
+the replay viewer, the SDKs, these docs and the rules (`sdk/docs/`), and `sdk/SHA256SUMS`, the checksums of
+the `ibc` archives in the template's release. It carries no binaries: `setup.sh` downloads the `ibc` for the
+machine into `sdk/bin/`, which git ignores. The file `sdk/VERSION` marks a directory as a workspace and
+names the `ibc` that wrote `sdk/`, the one setup downloads.
 
 ## Versions
 

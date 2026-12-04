@@ -200,8 +200,9 @@ platform's (the `games` of a series, `IBC_RANKED_GAMES`). They mean the same thi
 join code. In a match, one of the two seats, **A** or **B**: team A plays side 0 (robot 0), team B side 1.
 
 **Seed.** The 64-bit number that, with the patch and the bots, fixes a match. The game itself draws nothing
-at random: the seed only seeds the random numbers each bot can ask for, separately per robot. Bots that
-never ask play the same match under every seed.
+at random: the seed only seeds the random numbers each bot can ask for, separately per robot and one-way, so
+a bot's numbers reveal neither the seed nor the opponent's. Bots that never ask play the same match under
+every seed.
 
 **Scenario.** What a match is played in, as text the platform hands the game (`MatchConfig::scenario`,
 `ibc_game::Game::new`). Duel has none: its scenario is always the empty text, whose hash is 0. Platform
@@ -300,8 +301,10 @@ platform's own tests play so that they need no real game. It is never played on 
 **Workspace.** A participant's directory: a clone of the template repository
 (`SirSaltySalmon/ibc-fighting-template`), which is what `ibc init` writes into an empty directory. It holds
 the launchers (`ibc`, `ibc.cmd`), the setup scripts, bots under `bots/`, and `sdk/`, which belongs to `ibc`:
-the compiled `ibc` for each platform, the replay viewer, the SDKs, these docs and the rules (`sdk/docs/`).
-The file `sdk/VERSION` marks a directory as a workspace and names the `ibc` that wrote `sdk/`.
+the replay viewer, the SDKs, these docs and the rules (`sdk/docs/`), and `sdk/SHA256SUMS`, the checksums of
+the `ibc` archives in the template's release. It carries no binaries: `setup.sh` downloads the `ibc` for the
+machine into `sdk/bin/`, which git ignores. The file `sdk/VERSION` marks a directory as a workspace and
+names the `ibc` that wrote `sdk/`, the one setup downloads.
 
 ## Versions
 
@@ -429,9 +432,10 @@ its robot idles. A bot that crashes idles for the rest of the match.
 
 ## Randomness
 
-The game itself has no randomness. A bot can ask for random numbers: they come from the match seed and the
-bot's side, so the same bots with the same seed play the same match, and a different seed gives different
-numbers.
+The game itself has no randomness. A bot can ask for random numbers: each robot has its own stream, derived
+one-way (SHA-256) from the match seed and the bot's side, so the same bots with the same seed play the same
+match, a different seed gives different numbers, and a bot's numbers reveal neither the seed nor the
+opponent's numbers.
 
 ---
 
@@ -548,6 +552,8 @@ A bot may import the usual `wasi_snapshot_preview1` functions a standard library
 
 - `fd_write` to stdout or stderr appends to the robot's log (100 fuel per buffer).
 - `random_get` returns seeded random bytes (50 fuel per 8 bytes): the same match seed gives the same bytes.
+  Each robot's stream is derived one-way from the seed and its side, so it reveals neither the seed nor the
+  opponent's bytes.
 - `clock_time_get` returns the turn number as milliseconds. There is no real clock.
 - There is no filesystem and no network.
 
@@ -849,10 +855,12 @@ in the order a short contest needs it.
 
 ## Set up
 
-You need git; nothing else has to be installed first. Get the template repository and play a match:
+You need git, curl and tar (curl and tar are built into macOS, Linux and Windows 10 and later). Get the
+template repository, run its setup script once, and play a match:
 
 ```
 git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-fighting-template
+./setup.sh python
 ./ibc run bots/py-starter bots/py-starter
 ./ibc view
 ```
@@ -860,25 +868,22 @@ git clone https://github.com/SirSaltySalmon/ibc-fighting-template && cd ibc-figh
 To keep your work in a GitHub repository of your own, press "Use this template" on the template's page and
 clone the copy it makes instead.
 
-`./ibc` is a small launcher that runs the compiled `ibc` for your machine; the template carries one for
-each of macOS, Linux and Windows, on x86_64 and arm64. On Windows, type `ibc` in cmd or `.\ibc` in
-PowerShell instead of `./ibc`. This match downloads nothing, because Python bots need no compiler.
-Running a Rust or C++ bot (for example `./ibc run bots/rust-starter bots/py-starter`) installs that
-language's compiler the first time; [What gets installed, and when](#what-gets-installed-and-when) has the
-details.
+The template carries no binaries, so `./setup.sh` must run once before anything else. It downloads the
+compiled `ibc` for your machine (about 6 MB) from the template repository's release for the version in
+`sdk/VERSION`, checks it against `sdk/SHA256SUMS`, and keeps it in `sdk/bin/` (ignored by git). It then
+copies `ibc` and the replay viewer to `~/.ibc/bin` (`%USERPROFILE%\.ibc\bin` on Windows) and adds that
+directory to your PATH in your shell's profile, so a new terminal runs plain `ibc` from any directory.
+Last, it installs the compilers for the languages you name (`./setup.sh rust`, `./setup.sh cpp`;
+`./setup.sh python` installs none), or for all three when you name none. It needs no administrator rights
+and no package manager. On Windows without bash, run `setup.cmd` (`.\setup.cmd` in PowerShell) with the
+same arguments.
 
-Once, and optionally, run the setup script:
-
-```
-./setup.sh
-```
-
-It copies `ibc` and the replay viewer to `~/.ibc/bin` (`%USERPROFILE%\.ibc\bin` on Windows) and adds
-that directory to your PATH in your shell's profile, so a new terminal runs plain `ibc` from any
-directory. Then it installs the compilers for the languages you name (`./setup.sh rust`, `./setup.sh cpp`,
-`./setup.sh python`), or for all three when you name none. It needs no administrator rights and no package
-manager. On Windows without bash, run `setup.cmd` (`.\setup.cmd` in PowerShell) with the same arguments.
-The rest of this guide writes `ibc`; type `./ibc` until you have run `setup.sh`.
+`./ibc` is a small launcher that runs the `ibc` setup downloaded; it works in a terminal that has not
+picked up the new PATH yet. On Windows, type `ibc` in cmd or `.\ibc` in PowerShell instead of `./ibc`.
+That first match downloads nothing more, because Python bots need no compiler. Running a Rust or C++ bot
+(for example `./ibc run bots/rust-starter bots/py-starter`) installs that language's compiler the first
+time if setup did not; [What gets installed, and when](#what-gets-installed-and-when) has the details. The
+rest of this guide writes `ibc`.
 
 The template holds:
 
@@ -886,8 +891,8 @@ The template holds:
 |---|---|
 | `bots/py-starter/src/main.py`, `bots/rust-starter/src/main.rs`, `bots/cpp-starter/src/main.cpp` | the starter bot, in Python, Rust and C++ |
 | `ibc`, `ibc.cmd` | the launchers |
-| `setup.sh`, `setup.cmd` | the optional setup script |
-| `sdk/` | `ibc` itself, the SDKs, these docs and the rules; do not edit it |
+| `setup.sh`, `setup.cmd` | the setup script: run it once after cloning, and to update |
+| `sdk/` | the SDKs, these docs and the rules, and the `ibc` setup downloads; do not edit it |
 
 The three starters are one bot written in three languages, and they play the same way. Each is a single
 file that uses every call its SDK offers, so reading it top to bottom is a tour of the API. Pick the
@@ -895,14 +900,15 @@ language you know, read its starter, then change it. The starter is simple and i
 walks into range, counts what the opponent does there, and plays what beats the opponent's favourite
 action, with some randomness, without spending its energy to 0.
 
-`sdk/` holds the compiled `ibc` for each platform (`sdk/bin/`), the replay viewer (`sdk/viewer/`), the
-Rust SDK crate (`sdk/rust`, with the ABI crate it depends on in `sdk/abi`), the C++ header
-(`sdk/cpp/ibc.h`), the Python module (`sdk/python/ibc.py`), each SDK's README, these docs and the ruleset
-(`sdk/docs/`), and the version of `ibc` they belong to (`sdk/VERSION`).
+`sdk/` holds the replay viewer (`sdk/viewer/`), the Rust SDK crate (`sdk/rust`, with the ABI crate it
+depends on in `sdk/abi`), the C++ header (`sdk/cpp/ibc.h`), the Python module (`sdk/python/ibc.py`), each
+SDK's README, these docs and the ruleset (`sdk/docs/`), the version of `ibc` they belong to (`sdk/VERSION`)
+and the checksums of its downloads (`sdk/SHA256SUMS`). After setup it also holds the downloaded `ibc` for
+your machine (`sdk/bin/`), which git ignores.
 
-**Updating.** `./setup.sh update` downloads the current template and replaces `ibc`, `ibc.cmd`,
-`setup.sh`, `setup.cmd` and `sdk/` with its copies; it never touches `bots/`. If you cloned the template,
-`git pull` does the same. `ibc update` prints the command when the contest server runs a newer `ibc`.
+**Updating.** `./setup.sh update` downloads the current template, replaces `ibc`, `ibc.cmd`,
+`setup.sh`, `setup.cmd` and `sdk/` with its copies, and downloads the `ibc` the new version names; it never
+touches `bots/`. If you cloned the template, `git pull` followed by `./setup.sh` does the same. `ibc update` prints the command when the contest server runs a newer `ibc`.
 
 ### What gets installed, and when
 

@@ -16,7 +16,6 @@ const tournament = new URL("../test/fixtures/tournaments/single8-live2.running.p
 
 const CASES = [
   { name: "signed-out", as: "none" },
-  { name: "signed-out-downloads", as: "none", mocks: [fx("distribution")] },
   { name: "signed-out-errors", as: "none", mocks: [fx("errors")] },
   { name: "no-team", as: "solo" },
   { name: "organiser", as: "organiser", mocks: [fx("paused"), tournament] },

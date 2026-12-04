@@ -8,19 +8,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllT
 # which runs everything from here on. The `exit` is on the same line as `powershell` because cmd reads a batch
 # file line by line while it runs, and `update` replaces this file.
 #
+# Required, once, before ibc.cmd works: downloads the ibc built for this machine (the version in sdk\VERSION),
+# checks it against sdk\SHA256SUMS, keeps it in sdk\bin\<target>\, puts ibc on PATH and installs compilers.
+#
 #   setup.cmd                   install ibc and the compilers for all bot languages
 #   setup.cmd python rust cpp   install ibc and only the compilers for these languages (python needs none)
 #   setup.cmd update            download the latest template and replace ibc, ibc.cmd, the setup scripts and
 #                               sdk\ with it (bots\ and everything else stay as they are), then install
 #
 # Environment: IBC_INSTALL_DIR (default %USERPROFILE%\.ibc\bin), IBC_NO_MODIFY_PATH=1 (leave the user PATH
-# alone), IBC_TEMPLATE_URL (the template archive `update` downloads). Uses only what Windows 10 and 11 ship:
-# Windows PowerShell 5.1, curl.exe and tar.exe. No administrator rights, no prompts.
+# alone), IBC_TEMPLATE_URL (the template archive `update` downloads), IBC_RELEASE_URL (where the ibc archives
+# are, by default the template's GitHub releases). Uses only what Windows 10 and 11 ship: Windows PowerShell
+# 5.1, curl.exe and tar.exe. No administrator rights, no prompts.
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $env:IBC_SETUP_SCRIPT
 $InstallDir = if ($env:IBC_INSTALL_DIR) { $env:IBC_INSTALL_DIR.TrimEnd('\') } else { Join-Path $env:USERPROFILE '.ibc\bin' }
 $TemplateUrl = if ($env:IBC_TEMPLATE_URL) { $env:IBC_TEMPLATE_URL } else { 'https://github.com/SirSaltySalmon/ibc-fighting-template/archive/refs/heads/main.tar.gz' }
+$ReleaseUrl = if ($env:IBC_RELEASE_URL) { $env:IBC_RELEASE_URL.TrimEnd('/') } else { 'https://github.com/SirSaltySalmon/ibc-fighting-template/releases/download' }
 $Updated = 'ibc', 'ibc.cmd', 'setup.sh', 'setup.cmd', 'sdk'
 $CacheDir = Join-Path $env:LOCALAPPDATA 'ibc'
 
@@ -77,12 +82,74 @@ function Move-Swap($Names, $From, $Into, $Old) {
     }
 }
 
-function Update-Workspace($Target) {
-    $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
-    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-    foreach ($tool in $curl, $tar) {
-        if (-not (Test-Path -LiteralPath $tool)) { throw "$tool is missing (Windows 10 1803 and later ship it)" }
+function Get-Tool($Name) {
+    $tool = Join-Path $env:SystemRoot "System32\$Name"
+    if (-not (Test-Path -LiteralPath $tool)) { throw "$tool is missing (Windows 10 1803 and later ship it)" }
+    return $tool
+}
+
+# The ibc archive for this machine that the workspace in $Dir names: its version, file name and sha256 (lower
+# case) from sdk\VERSION and sdk\SHA256SUMS.
+function Get-Archive($Dir, $Target) {
+    $version = Get-Version $Dir
+    if (-not $version) { throw "$Dir\sdk\VERSION is missing; get sdk\ back with setup.cmd update" }
+    $name = "ibc-$version-$Target.tar.gz"
+    $sums = Join-Path $Dir 'sdk\SHA256SUMS'
+    if (-not (Test-Path -LiteralPath $sums)) { throw "$sums is missing; get sdk\ back with setup.cmd update" }
+    foreach ($line in Get-Content -LiteralPath $sums) {
+        # sha256sum format: `<sha256>  <name>`, or `<sha256> *<name>` for a binary-mode line.
+        $fields = @(-split $line)
+        if ($fields.Count -eq 2 -and $fields[1].TrimStart('*') -eq $name) {
+            return @{ Version = $version; Name = $name; Sha = $fields[0].ToLowerInvariant() }
+        }
     }
+    throw "$sums has no sha256 for $name"
+}
+
+# True when sdk\bin\<target>\ already holds the ibc.exe of $Archive.
+function Test-Cached($Archive, $Target) {
+    $dir = Join-Path $Root "sdk\bin\$Target"
+    $sha = Join-Path $dir 'archive.sha256'
+    (Test-Path -LiteralPath "$dir\ibc.exe") -and (Test-Path -LiteralPath $sha) -and
+        ("$(Get-Content -LiteralPath $sha -TotalCount 1)".Trim() -eq $Archive.Sha)
+}
+
+# Downloads the ibc for this machine that sdk\VERSION and sdk\SHA256SUMS name, checks it and puts its ibc.exe in
+# sdk\bin\<target>\ with the checked sha256 beside it. Does nothing if it is there already.
+function Get-Ibc($Target) {
+    $archive = Get-Archive $Root $Target
+    if (Test-Cached $archive $Target) { return }
+    $curl = Get-Tool 'curl.exe'
+    $tar = Get-Tool 'tar.exe'
+    $url = "$ReleaseUrl/v$($archive.Version)/$($archive.Name)"
+    $dir = Join-Path $Root "sdk\bin\$Target"
+    $stage = New-StageDir $Root '.ibc-download-'
+    try {
+        Say "downloading ibc $($archive.Version) for $Target from $url"
+        Invoke-Native $curl '--fail', '--location', '--progress-bar', '--output', "$stage\$($archive.Name)", $url
+        if ($LASTEXITCODE -ne 0) { throw "download failed: $url" }
+        $got = (Get-FileHash -LiteralPath "$stage\$($archive.Name)" -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($got -ne $archive.Sha) {
+            throw "$($archive.Name) has sha256 $got, but sdk\SHA256SUMS says $($archive.Sha); nothing was changed"
+        }
+        New-Item -ItemType Directory -Path "$stage\new", "$stage\old" | Out-Null
+        # Only ibc.exe: the archive's viewer\ is ignored, setup installs the committed sdk\viewer\.
+        Invoke-Native $tar '-xzf', "$stage\$($archive.Name)", '-C', "$stage\new", 'ibc.exe'
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath "$stage\new\ibc.exe")) {
+            throw "could not unpack ibc.exe from $($archive.Name); nothing was changed"
+        }
+        [IO.File]::WriteAllText("$stage\new\archive.sha256", "$($archive.Sha)`n")
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        Move-Swap 'ibc.exe', 'archive.sha256' "$stage\new" $dir "$stage\old"
+    } finally {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Say "checked and unpacked ibc $($archive.Version) into $dir"
+}
+
+function Update-Workspace($Target) {
+    $curl = Get-Tool 'curl.exe'
+    $tar = Get-Tool 'tar.exe'
     $stage = New-StageDir $Root '.ibc-update-'
     try {
         Say "downloading the latest template from $TemplateUrl"
@@ -98,14 +165,17 @@ function Update-Workspace($Target) {
             $wrapped = Get-ChildItem -LiteralPath $new -Directory | Where-Object { Test-Path -LiteralPath "$($_.FullName)\sdk\VERSION" } | Select-Object -First 1
             if ($wrapped) { $new = $wrapped.FullName }
         }
-        foreach ($name in $Updated) {
+        foreach ($name in $Updated + 'sdk\VERSION', 'sdk\SHA256SUMS') {
             if (-not (Test-Path -LiteralPath (Join-Path $new $name))) { throw "the downloaded template has no $name; nothing was changed" }
         }
         $old = Get-Version $Root
-        $latest = Get-Version $new
-        # Equal versions mean nothing to do, unless something an update would replace is missing here.
+        # The archive the new template names; fails here, before any change, if it names none for this machine.
+        $archive = Get-Archive $new $Target
+        $latest = $archive.Version
+        # Equal versions mean nothing to do, unless something an update would replace is missing here or the
+        # cached ibc is not the one the new template names.
         $complete = (@($Updated | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Root $_)) }).Count -eq 0) -and
-            (Test-Path -LiteralPath (Join-Path $Root "sdk\bin\$Target\ibc.exe")) -and (Test-Path -LiteralPath (Join-Path $Root 'sdk\viewer\index.html'))
+            (Test-Path -LiteralPath (Join-Path $Root 'sdk\viewer\index.html')) -and (Test-Cached $archive $Target)
         if ($old -and $old -eq $latest -and $complete) { Say "already up to date (ibc $latest)"; return }
         Move-Swap $Updated $new $Root "$stage\old"
         Say "updated the workspace from ibc $old to $latest (bots\ untouched)"
@@ -121,7 +191,6 @@ function Test-SameFile($A, $B) {
 function Install-Ibc($Target) {
     $bin = Join-Path $Root "sdk\bin\$Target\ibc.exe"
     $viewer = Join-Path $Root 'sdk\viewer'
-    if (-not (Test-Path -LiteralPath $bin)) { throw "$bin is missing; get sdk\ back with setup.cmd update" }
     if (-not (Test-Path -LiteralPath "$viewer\index.html")) { throw "$viewer\index.html is missing; get sdk\ back with setup.cmd update" }
     if ((Test-SameFile $bin "$InstallDir\ibc.exe") -and (Test-SameFile "$viewer\index.html" "$InstallDir\viewer\index.html")) {
         Say "ibc is already installed in $InstallDir"
@@ -192,6 +261,7 @@ function Main {
     if ($langs.Count -eq 0 -and -not $update) { $langs = 'python', 'rust', 'cpp' }
     $target = Get-Target
     if ($update) { Update-Workspace $target }
+    Get-Ibc $target
     Install-Ibc $target
     $edited = Add-UserPath
     $onPath = ($env:Path -split ';' | Where-Object { $_.TrimEnd('\') -eq $InstallDir })

@@ -36,8 +36,8 @@ const STARTERS: [(&str, Lang); 3] = [
 ];
 /// The platform's workspace templates (the game's files are in its kit).
 const TEMPLATES: &str = "apps/cli/templates/workspace";
-/// Directories under `sdk/` that whoever publishes a workspace fills (the prebuilt `ibc` binaries, the
-/// built replay viewer). `ibc init` neither writes nor prunes them.
+/// Directories under `sdk/` that `ibc init` neither writes nor prunes: `sdk/bin`, where `setup.sh` keeps
+/// the `ibc` it downloads, and `sdk/viewer`, the built replay viewer whoever publishes the template fills.
 const PUBLISHED: [&str; 2] = ["sdk/bin", "sdk/viewer"];
 
 /// Write `content` unless the file already holds it (keeps mtimes, and with them cargo's cache, quiet).

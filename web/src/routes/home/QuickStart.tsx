@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { cn } from "@/lib/cn";
 import { CodeBlock, Panel, TextLink } from "@/ui";
-import { Install } from "./Install";
 import { LANGUAGES, loginCommand, parseLanguage, setupCommand, starterBot, type Language } from "./logic";
 
 /** Where the reader is: what the last step still needs differs. */
@@ -96,10 +95,10 @@ export function QuickStart({ stage, className }: { stage: Stage; className?: str
       <ol>
         <Step n={1} title="Get the template">
           <Prose>
-            The template carries <C>ibc</C> for every platform, the SDK, the rules and the same starter bot in each language. Its setup script
-            puts <C>ibc</C> on your path. {COMPILER[lang]}
+            The template carries the SDK, the rules and the same starter bot in each language. Its setup script downloads <C>ibc</C> for
+            your machine and puts it on your path. {COMPILER[lang]}
           </Prose>
-          <Install setup={setupCommand(lang)} />
+          <CodeBlock>{setupCommand(lang)}</CodeBlock>
         </Step>
         <Step n={2} title="Play a match on your machine">
           <Prose>

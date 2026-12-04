@@ -2,8 +2,8 @@
 
 The whole online side is two binaries: `ibc-coordinator` (API, job queue, ranked scheduler, ladder; one
 process, one data directory) and `ibc-worker` (leases matches and plays them with `ibc`). Participants use
-one more, `ibc`, which the template repository carries for every platform (its `setup.sh` puts it on
-PATH). This page is the operator's guide: try it locally, put it on a server, publish releases to
+one more, `ibc`, which the template repository's releases carry for every platform (its `setup.sh`
+downloads the one for the machine and puts it on PATH). This page is the operator's guide: try it locally, put it on a server, publish releases to
 participants, back it up.
 
 Worker details (spot instances, the security model, measured throughput) are in `deploy/README.md`; the
@@ -104,14 +104,15 @@ game played on maps, upload each one with `PUT /v1/admin/maps/{name}` before the
 ## Publishing a release to participants
 
 A participant's `ibc` asks the server once a day what it runs (`GET /v1/distribution`) and warns when it is
-older; `ibc update` prints how to upgrade (`./setup.sh update` in their workspace, `setup.cmd update` on
-Windows, or the archive URL and its SHA-256 for their platform). Nothing is ever downloaded automatically.
+older; `ibc update` prints how to upgrade: `./setup.sh update` in their workspace (`setup.cmd update` on
+Windows). Nothing is ever downloaded automatically.
 `./setup.sh update` refreshes their workspace from the template repository, so the template must carry
 the release the ladder runs (`docs/release.md`, "What is in a release").
 
-1. The release workflow (`docs/release.md`) attaches `distribution.json` to the GitHub Release: every
-   participant archive with its download URL and SHA-256. Locally, `cargo xtask dist --target <triple>`
-   writes it next to the archives (`dist/distribution.json`; `--base-url` changes where the URLs point).
+1. The release workflow (`docs/release.md`) attaches `distribution.json` to the GitHub Release: the
+   version and the patch identity, and no download URLs, since participants install only from the
+   template. Locally, `cargo xtask dist --target <triple>` writes it next to the archives
+   (`dist/distribution.json`).
 2. Put it on the server and point `IBC_DISTRIBUTION` at it: with Compose, `deploy/release/distribution.json`
    and `IBC_DISTRIBUTION=/release/distribution.json`; with systemd, a file the service can read, for example
    `/var/lib/ibc-coordinator/distribution.json` (`/etc/ibc-coordinator` is root-only).
