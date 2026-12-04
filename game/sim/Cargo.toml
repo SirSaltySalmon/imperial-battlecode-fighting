@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 ibc-engine = { workspace = true }
+ibc-game = { workspace = true }
 ibc = { path = "../../sdk/rust" }
 idle = { path = "../../bots/idle" }
 random = { path = "../../bots/random" }

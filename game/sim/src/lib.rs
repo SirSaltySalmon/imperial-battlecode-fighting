@@ -9,6 +9,7 @@ pub mod probes;
 use ibc::Bot;
 use ibc_engine::abi::{ACTION_COUNT, O_REBOOT_START};
 use ibc_engine::{Match, Ruleset};
+use ibc_game::unit_random_state;
 
 /// The reference bots, which the league plays by default. A new one is added here, in `make_bot` and in
 /// Cargo.toml.
@@ -82,11 +83,11 @@ pub fn run_custom(
     make: impl FnMut(usize) -> Box<dyn Bot>,
     on_turn: impl FnMut(&Match),
 ) -> SimResult {
-    let rng = [ibc::native::rng(seed, 0), ibc::native::rng(seed, 1)];
+    let rng = [unit_random_state(seed, 0), unit_random_state(seed, 1)];
     run_streams(rules, rng, make, on_turn)
 }
 
-/// `run_custom` with each robot's random stream given (`ibc::native::rng`) instead of derived from a
+/// `run_custom` with each robot's random stream given (`ibc_game::unit_random_state`) instead of derived from a
 /// seed. A side-symmetry test swaps the bots and their streams and expects the mirrored match.
 pub fn run_streams(
     rules: Ruleset,

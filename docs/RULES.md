@@ -98,6 +98,7 @@ its robot idles. A bot that crashes idles for the rest of the match.
 
 ## Randomness
 
-The game itself has no randomness. A bot can ask for random numbers: they come from the match seed and the
-bot's side, so the same bots with the same seed play the same match, and a different seed gives different
-numbers.
+The game itself has no randomness. A bot can ask for random numbers: each robot has its own stream, derived
+one-way (SHA-256) from the match seed and the bot's side, so the same bots with the same seed play the same
+match, a different seed gives different numbers, and a bot's numbers reveal neither the seed nor the
+opponent's numbers.

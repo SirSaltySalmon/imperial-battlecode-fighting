@@ -100,7 +100,8 @@ impl<G: Game> UnitData<G> {
         }
     }
 
-    /// splitmix64 stream seeded from the match seed and the unit id.
+    /// splitmix64 stream, started at `ibc_game::unit_random_state(seed, unit)`: one-way from the match seed and
+    /// the unit, so a bot that inverts its own numbers learns neither the seed nor the other unit's stream.
     pub(crate) fn fill_random(&mut self, out: &mut [u8]) {
         for chunk in out.chunks_mut(8) {
             self.rng = self.rng.wrapping_add(0x9e3779b97f4a7c15);
@@ -346,7 +347,7 @@ impl<G: Game> UnitVm<G> {
             log_limit,
             log_truncated: false,
             scratch: Vec::new(),
-            rng: seed ^ (unit as u64 + 1).wrapping_mul(0xd6e8feb86659fd93),
+            rng: ibc_game::unit_random_state(seed, unit),
             pause: Pause::None,
             exit: None,
             floor: INITIAL_FUEL,

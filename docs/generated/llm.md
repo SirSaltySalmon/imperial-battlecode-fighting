@@ -200,8 +200,9 @@ platform's (the `games` of a series, `IBC_RANKED_GAMES`). They mean the same thi
 join code. In a match, one of the two seats, **A** or **B**: team A plays side 0 (robot 0), team B side 1.
 
 **Seed.** The 64-bit number that, with the patch and the bots, fixes a match. The game itself draws nothing
-at random: the seed only seeds the random numbers each bot can ask for, separately per robot. Bots that
-never ask play the same match under every seed.
+at random: the seed only seeds the random numbers each bot can ask for, separately per robot and one-way, so
+a bot's numbers reveal neither the seed nor the opponent's. Bots that never ask play the same match under
+every seed.
 
 **Scenario.** What a match is played in, as text the platform hands the game (`MatchConfig::scenario`,
 `ibc_game::Game::new`). Duel has none: its scenario is always the empty text, whose hash is 0. Platform
@@ -431,9 +432,10 @@ its robot idles. A bot that crashes idles for the rest of the match.
 
 ## Randomness
 
-The game itself has no randomness. A bot can ask for random numbers: they come from the match seed and the
-bot's side, so the same bots with the same seed play the same match, and a different seed gives different
-numbers.
+The game itself has no randomness. A bot can ask for random numbers: each robot has its own stream, derived
+one-way (SHA-256) from the match seed and the bot's side, so the same bots with the same seed play the same
+match, a different seed gives different numbers, and a bot's numbers reveal neither the seed nor the
+opponent's numbers.
 
 ---
 
@@ -550,6 +552,8 @@ A bot may import the usual `wasi_snapshot_preview1` functions a standard library
 
 - `fd_write` to stdout or stderr appends to the robot's log (100 fuel per buffer).
 - `random_get` returns seeded random bytes (50 fuel per 8 bytes): the same match seed gives the same bytes.
+  Each robot's stream is derived one-way from the seed and its side, so it reveals neither the seed nor the
+  opponent's bytes.
 - `clock_time_get` returns the turn number as milliseconds. There is no real clock.
 - There is no filesystem and no network.
 

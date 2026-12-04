@@ -182,8 +182,9 @@ platform's (the `games` of a series, `IBC_RANKED_GAMES`). They mean the same thi
 join code. In a match, one of the two seats, **A** or **B**: team A plays side 0 (robot 0), team B side 1.
 
 **Seed.** The 64-bit number that, with the patch and the bots, fixes a match. The game itself draws nothing
-at random: the seed only seeds the random numbers each bot can ask for, separately per robot. Bots that
-never ask play the same match under every seed.
+at random: the seed only seeds the random numbers each bot can ask for, separately per robot and one-way, so
+a bot's numbers reveal neither the seed nor the opponent's. Bots that never ask play the same match under
+every seed.
 
 **Scenario.** What a match is played in, as text the platform hands the game (`MatchConfig::scenario`,
 `ibc_game::Game::new`). Duel has none: its scenario is always the empty text, whose hash is 0. Platform
