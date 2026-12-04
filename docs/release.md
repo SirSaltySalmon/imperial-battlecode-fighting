@@ -96,7 +96,7 @@ It refuses to record a case whose wasm run and native run differ: that is a dete
 | `ci.yml` | PRs and pushes to `main` that touch Rust, rules, bots, SDK or fixtures | one Linux job: `cargo xtask check` + native goldens; a second Linux job, only when something that can change a wasm match was touched: wasm goldens + `cargo xtask engine-wasm` |
 | `viewer.yml` | changes under `viewer/` | builds the viewer |
 | `determinism.yml` | by hand, on `v*` tags, weekly | `golden verify` + engine-wasm on Linux x64, Linux arm64, Windows x64, macOS arm64 |
-| `release.yml` | `v*` tags; by hand as a dry run | six participant archives, two Linux server archives, `SHA256SUMS`, `distribution.json`, draft GitHub Release |
+| `release.yml` | `v*` tags; by hand as a dry run | six participant archives, two Linux server archives, `SHA256SUMS`, draft GitHub Release |
 | `publish-template.yml` | a release of this repository is published; by hand with a tag | fills the template repository, smoke-tests it, publishes its `v<version>` release and pushes the template ("What is in a release") |
 
 Docs-only changes start nothing. PRs never run a matrix. Superseded runs are cancelled. Dependabot opens at
@@ -137,12 +137,12 @@ lint clean-up commit, add `--strict` to the CI step.
    Both release archives carry the built viewer too (`release.yml` builds it once in its `viewer` job),
    so `ibc view` works offline right after install.
 9. **Switch the ladder** (next section), then announce the patch with its identity and the balance table.
-10. **Tell participants' `ibc`.** Copy the release's `distribution.json` (the version and patch identity,
-    written by `cargo xtask dist distribution`) to the coordinator's `IBC_DISTRIBUTION`
-    path. From then on `ibc` warns participants on an older version within a day and `ibc update` tells
-    them to run `./setup.sh update` (`docs/DEPLOY.md`, "Publishing a release to participants"). That
-    command refreshes their workspace from the template repository and downloads the new `ibc` from its
-    release, so publish the template first ("What is in a release").
+10. **Tell participants' `ibc`.** Nothing to copy: the switch in step 9 also changes what
+    `GET /v1/distribution` serves (the current patch). From then on `ibc` warns participants on an older
+    version within a day and `ibc update` tells them to run `./setup.sh update` (`docs/DEPLOY.md`,
+    "Publishing a release to participants"). That command refreshes their workspace from the template
+    repository and downloads the new `ibc` from its release, so the template must be published before
+    step 9 ("What is in a release").
 
 ## What is in a release
 
@@ -154,7 +154,6 @@ files sit at the archive root, with no wrapping directory.
 | `ibc-<version>-<target>.tar.gz` (participant) | all six: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `ibc` (`ibc.exe`) and `viewer/`, the built replay viewer with its engine wasm, which `ibc` finds beside its executable |
 | `ibc-server-<version>-<target>.tar.gz` (organisers) | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `ibc` (the workers' runner), `ibc-worker`, `ibc-coordinator`, `ibc-worker.service`, `ibc-coordinator.service`, `viewer/` and `web/` (the sites the coordinator serves beside its binary) |
 | `SHA256SUMS` | | one `<sha256>  <file name>` line per asset |
-| `distribution.json` | | the version and patch identity (what `GET /v1/distribution` serves); no download URLs, since participants install from the template |
 
 Participants never download from this repository, which is private. Each version is published to the
 public template repository (`SirSaltySalmon/ibc-fighting-template`) in two parts. Its files carry no
@@ -199,7 +198,7 @@ archive: `ibc version --json` prints it.
 `cargo xtask dist --target <triple>` builds the archives for one target locally: the participant archive,
 and on the two Linux targets (or with `--server` on any target) the server archive. It needs a built
 viewer (`--viewer DIR`, default `viewer/dist`, or `--no-viewer`) and puts `web/dist` in the server archive
-when it is built. It then rewrites `dist/distribution.json`.
+when it is built.
 
 ## Generated docs
 

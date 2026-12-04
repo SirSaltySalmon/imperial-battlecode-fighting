@@ -125,9 +125,6 @@ struct Args {
     /// A balance patch widens every rating's uncertainty by this factor (>= 1)
     #[arg(long, env = "IBC_BALANCE_SIGMA_FACTOR", default_value_t = 1.5)]
     balance_sigma_factor: f64,
-    /// `distribution.json` (from `cargo xtask dist`) served at /v1/distribution for `ibc update`
-    #[arg(long, env = "IBC_DISTRIBUTION")]
-    distribution: Option<PathBuf>,
 }
 
 fn parse_tier_floors(s: &str) -> Result<[f64; 8], String> {
@@ -266,7 +263,6 @@ fn config(args: &Args, game: GameInfo) -> anyhow::Result<Config> {
         balance_sigma_factor: args.balance_sigma_factor,
         web_dir: page_dir(&args.web_dir, "web")?,
         viewer_dir: page_dir(&args.viewer_dir, "viewer")?,
-        distribution_file: args.distribution.clone(),
         ..defaults
     })
 }
@@ -295,12 +291,6 @@ pub async fn run(game: GameInfo) -> anyhow::Result<()> {
                 what.to_uppercase()
             ),
         }
-    }
-    if let Some(file) = app.cfg.distribution_file.as_ref().filter(|f| !f.exists()) {
-        eprintln!(
-            "IBC_DISTRIBUTION names {}, which does not exist yet: /v1/distribution answers 404 until it does",
-            file.display()
-        );
     }
     let shutdown = async {
         let _ = tokio::signal::ctrl_c().await;
@@ -334,9 +324,7 @@ mod tests {
     #[test]
     fn a_variable_set_empty_leaves_its_flag_unbound() {
         let var = |name: &OsStr| match name.to_str() {
-            Some("IBC_DISTRIBUTION" | "IBC_LEASE_SECS" | "IBC_TRUST_PROXY") => {
-                Some(OsString::new())
-            }
+            Some("IBC_LEASE_SECS" | "IBC_TRUST_PROXY") => Some(OsString::new()),
             Some("IBC_WEB_DIR") => Some("web".into()),
             _ => None,
         };
@@ -345,7 +333,6 @@ mod tests {
             let arg = cmd.get_arguments().find(|a| a.get_id() == id).unwrap();
             arg.get_env().and_then(OsStr::to_str)
         };
-        assert_eq!(env("distribution"), None);
         assert_eq!(env("lease_secs"), None);
         assert_eq!(env("trust_proxy"), None, "flattened flags too");
         assert_eq!(env("web_dir"), Some("IBC_WEB_DIR"));

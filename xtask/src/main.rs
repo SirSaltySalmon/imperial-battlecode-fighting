@@ -4,7 +4,6 @@ mod check;
 mod deps;
 mod dist;
 mod dist_contents;
-mod distribution;
 mod docs;
 mod engine_wasm;
 mod golden;
@@ -21,10 +20,9 @@ const USAGE: &str = "usage: cargo xtask <task>
   golden record|verify [--native] [--wasm] [--bin <ibc>]          golden matches in fixtures/golden; native and wasm must agree
   docs [--check]                                                  write docs/generated (rules, ABI, the LLM bundle)
   engine-wasm [--require-node] [replay.ibcr ...]                  build the browser engine, compare it with native
-  dist --target <triple> [--builder cargo|zigbuild|cross]         release archives + distribution.json in dist/
+  dist --target <triple> [--builder cargo|zigbuild|cross]         release archives in dist/
        [--viewer DIR | --no-viewer] [--server]                    (the server archive on Linux, or --server)
   dist sums [dir]                                                 write SHA256SUMS
-  dist distribution [dir]                                         write distribution.json (version and patch)
   patch-id [--json | --markdown] [--bin <ibc>]                    engine, ruleset hash, wasmtime and ABI versions
   python-runtime [--check] [--wasi-sdk DIR]                       build sdk/python/prebuilt/runtime.wasm (--check: compare)";
 

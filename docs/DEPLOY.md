@@ -66,8 +66,10 @@ systemctl enable --now ibc-coordinator
 ```
 
 Workers on the same box register with the trusted token (`deploy/README.md`); rented machines boot from
-`deploy/cloud-init.yaml` with the untrusted one. They download the server archive from the public template
-repository's release (`docs/release.md`, "What is in a release"), since this repository is private.
+`deploy/cloud-init.yaml` with the untrusted one. They install the coordinator's current version (its
+`GET /v1/distribution`, unless `IBC_SERVER_VERSION` names another), downloading the server archive and
+`SHA256SUMS` from the public template repository's release (`docs/release.md`, "What is in a release"),
+since this repository is private.
 
 ### Configuration
 
@@ -85,7 +87,6 @@ The ones a deployment sets:
 | `IBC_RANKED_CAP_SERIES`, `IBC_RANKED_CAP_OVERFLOW`, `IBC_RANKED_CAP_WINDOW_SECS` | a team starts at most 5 ranked series per 900 s, and is drawn as an opponent at most 5 past that; together the most any one team costs an idle fleet |
 | `IBC_RANKED_GAMES` | games per ranked series, default 3. The A/B slot alternates game by game from a coin flip on the series id, so an odd count is as fair as an even one |
 | `IBC_SCENARIOS` | `required` (default): every game is played on a pool map; `none`: games are played without maps. **Duel needs `none`**: its runner refuses a job with a map (`docs/JOBS.md`, "Matches without a map") |
-| `IBC_DISTRIBUTION` | `distribution.json` served at `GET /v1/distribution` (below) |
 | `IBC_WEB_DIR`, `IBC_VIEWER_DIR` | built web front end (served at `/`) and replay viewer (at `/viewer/`); default `web/` and `viewer/` (or their `dist/`) beside the binary, then under the working directory |
 
 ### First start
@@ -110,17 +111,11 @@ Windows). Nothing is ever downloaded automatically.
 `./setup.sh update` refreshes their workspace from the template repository, so the template must carry
 the release the ladder runs (`docs/release.md`, "What is in a release").
 
-1. The release workflow (`docs/release.md`) attaches `distribution.json` to the GitHub Release: the
-   version and the patch identity, and no download URLs, since participants install only from the
-   template. Locally, `cargo xtask dist --target <triple>` writes it next to the archives
-   (`dist/distribution.json`).
-2. Put it on the server and point `IBC_DISTRIBUTION` at it: with Compose, `deploy/release/distribution.json`
-   and `IBC_DISTRIBUTION=/release/distribution.json`; with systemd, a file the service can read, for example
-   `/var/lib/ibc-coordinator/distribution.json` (`/etc/ibc-coordinator` is root-only).
-3. The file is read on every request: replacing it publishes the new release, no restart needed.
-
-`GET /v1/distribution` answers 404 with an explanation while `IBC_DISTRIBUTION` is unset or names a file that
-does not exist yet (the coordinator warns about the latter at start), and 500 while the file is malformed.
+`GET /v1/distribution` is the coordinator's current patch: `{"version": <engine>, "patch": {"engine",
+"ruleset_hash", "wasmtime"}}`, with no download URLs, since participants install only from the template.
+Nothing is copied to the server: switching the current patch (`POST /v1/admin/patch`, `docs/release.md`)
+is what publishes the release, so publish the template first. Until a patch is set it answers 404 with an
+explanation.
 
 ## Backups
 

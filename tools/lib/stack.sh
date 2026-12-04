@@ -52,15 +52,29 @@ build_sites() {
   (cd web && npm ci --silent && npm run -s build >/dev/null)
 }
 
+# Stop unless nothing answers on URL. Call it before wiping OUT: a stack still running there (another
+# terminal, or one that did not stop) would otherwise lose its files, and the new coordinator, unable to
+# bind, would leave this script seeding the old one.
+require_free_port() {
+  curl -fsS -m 2 "$URL/healthz" >/dev/null 2>&1 || return 0
+  stack_log "something already answers on $URL: an earlier stack still running? Stop it (Ctrl+C in its"
+  stack_log "terminal, or: kill \$(lsof -t -iTCP:${URL##*:} -sTCP:LISTEN)) and start again"
+  exit 1
+}
+
 # Start the coordinator in the background, mapless, with OUT/data as its data directory and the extra
 # environment given as NAME=VALUE arguments; wait until it answers. Appends its pid to PIDS.
 start_coordinator() {
-  local bin="$1"
+  local bin="$1" pid
   shift
   env IBC_DATA="$OUT/data" IBC_LISTEN="${URL#http://}" IBC_ADMIN_TOKEN="$ADMIN" IBC_SCENARIOS=none "$@" \
     "$bin/ibc-coordinator$EXE" >"$OUT/coordinator.log" 2>&1 &
-  PIDS+=($!)
+  pid=$!
+  PIDS+=("$pid")
   for _ in $(seq 100); do
+    # The coordinator answering must be ours: one that exited (a port taken since require_free_port, say)
+    # is a failure even if something else answers on URL.
+    kill -0 "$pid" 2>/dev/null || { cat "$OUT/coordinator.log" >&2; return 1; }
     curl -fsS "$URL/healthz" >/dev/null 2>&1 && return 0
     sleep 0.2
   done
