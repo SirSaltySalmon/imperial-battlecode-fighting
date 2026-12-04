@@ -14,7 +14,7 @@ Running the coordinator, backups, replay retention and publishing releases to pa
 | `Dockerfile` | multi-stage build; targets `worker` (`ibc` + `ibc-worker`) and `coordinator` (`ibc-coordinator` + viewer + web front end), distroless | **not built here** (no Docker daemon on the dev box) |
 | `docker-compose.yml` | coordinator + two trusted workers on one box, ranked scheduler on | `docker compose config` validates; **not run here** |
 | `ibc-worker.service`, `ibc-coordinator.service` | hardened systemd units (DynamicUser, read-only root, private tmp, no new privileges); shipped in the server archive | **not run here** (written on Windows) |
-| `cloud-init.yaml` | user data: boot a box into a registered worker from the server archive; includes a spot interruption watcher | **not run here** |
+| `cloud-init.yaml` | user data: boot a box into a registered worker from the server archive of the coordinator's current version; includes a spot interruption watcher | the boot script ran against fakes (stub `curl`/`uname`, the real v0.2.0 server archives); **not booted on a cloud** |
 | `backup.sh` | `ibc-coordinator prune-replays` + `backup` + dated snapshots, for cron | the two commands are tested (`cargo test -p ibc-coordinator --test operations`); the script is not run here |
 
 The worker binary itself is tested (`cargo test -p ibc-worker`) and was run end to end against a mock
@@ -25,7 +25,11 @@ coordinator; see "Measured" below. The same coordinator and workers, natively, a
 
 1. On the coordinator, issue a short-lived registration token.
 2. Either paste `cloud-init.yaml` as user data with its two variables set (`IBC_COORDINATOR`,
-   `IBC_REGISTRATION_TOKEN`), or on a box you already have:
+   `IBC_REGISTRATION_TOKEN`), or on a box you already have the steps below. Nothing in `cloud-init.yaml` is
+   per release: at boot it asks the coordinator for its current version (`GET /v1/distribution`, which
+   follows `POST /v1/admin/patch`), downloads that version's server archive for the box's architecture and
+   the release's `SHA256SUMS` from the public template repository, and installs only if the archive's line
+   matches. To boot workers of a new version before switching the patch, also set `IBC_SERVER_VERSION`.
 
    ```sh
    install -m 755 ibc ibc-worker /usr/local/bin/

@@ -1,15 +1,21 @@
 #cloud-config
 # Boot a rented box or a spot instance into a registered Imperial Battlecode worker.
 #
-# Set the variables below and paste this file as user data. Nothing listens on the box: the worker only
-# makes outbound HTTPS connections to the coordinator, so no inbound firewall rule is needed.
+# Set the two variables below and paste this file as user data. Both are per box (where the coordinator is,
+# and a short-lived registration token); nothing in this file changes from one release to the next. Nothing
+# listens on the box: the worker only makes outbound HTTPS connections to the coordinator, so no inbound
+# firewall rule is needed.
 #
-# RELEASE_URL and RELEASE_SHA256 are per-patch constants, not per-box variables: the server archive
-# (`ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz`, or `aarch64-...` for Arm boxes), which
-# `tools/publish_template.sh --release` puts on the public template repository's release, so a box downloads
-# it with no credentials (the source repository is private). It holds `ibc`, `ibc-worker` and
-# `ibc-worker.service` at its root. Copy the SHA-256 from that release's SHA256SUMS; an empty RELEASE_SHA256
-# skips the check.
+# The version installed is the coordinator's current patch (`GET /v1/distribution`, set by
+# `POST /v1/admin/patch`), so new boxes follow the patch with no edit here. To start workers of a new version
+# before switching the patch (docs/release.md, "Switching the coordinator's current patch", step 1), set
+# IBC_SERVER_VERSION to that version, e.g. '0.3.0'; leave it empty otherwise.
+#
+# The box downloads the server archive `ibc-server-<version>-<x86_64|aarch64>-unknown-linux-musl.tar.gz` (arch
+# from `uname -m`) and its SHA256SUMS from the public template repository's release `v<version>`, with no
+# credentials (the source repository is private), and installs nothing unless the archive's line in SHA256SUMS
+# matches. The template repository's releases are immutable: a published version's assets cannot be swapped.
+# The archive holds `ibc`, `ibc-worker` and `ibc-worker.service` at its root.
 
 write_files:
   - path: /etc/ibc-worker/bootstrap.env
@@ -17,8 +23,7 @@ write_files:
     content: |
       IBC_COORDINATOR='https://coordinator.example.org'
       IBC_REGISTRATION_TOKEN='paste-a-short-lived-registration-token'
-      RELEASE_URL='https://github.com/SirSaltySalmon/ibc-fighting-template/releases/download/v<version>/ibc-server-<version>-x86_64-unknown-linux-musl.tar.gz'
-      RELEASE_SHA256=''
+      IBC_SERVER_VERSION=''
 
   # Turns a cloud interruption notice into a drain: the worker stops leasing and finishes what it runs.
   # AWS spot gives 120 s of notice, GCP and Azure spot about 30 s; a match takes well under a second.
@@ -57,17 +62,35 @@ runcmd:
   - |
     set -eu
     . /etc/ibc-worker/bootstrap.env
-    case "$RELEASE_URL$IBC_COORDINATOR$IBC_REGISTRATION_TOKEN" in
-      *"<version>"*|*coordinator.example.org*|*paste-a-short-lived*)
-        echo "ibc-worker bootstrap: fill in the variables in /etc/ibc-worker/bootstrap.env" >&2; exit 1 ;;
+    fail() { echo "ibc-worker bootstrap: $*" >&2; exit 1; }
+    case "$IBC_COORDINATOR$IBC_REGISTRATION_TOKEN" in
+      *coordinator.example.org*|*paste-a-short-lived*) fail "fill in the variables in /etc/ibc-worker/bootstrap.env" ;;
     esac
-    tmp=$(mktemp -d)
-    curl -fsSL --retry 5 -o "$tmp/release.tar.gz" "$RELEASE_URL"
-    if [ -n "${RELEASE_SHA256:-}" ]; then
-      echo "$RELEASE_SHA256  $tmp/release.tar.gz" | sha256sum -c -
+    version=${IBC_SERVER_VERSION:-}
+    if [ -z "$version" ]; then
+      dist=$(curl -fsS --retry 5 "$IBC_COORDINATOR/v1/distribution") ||
+        fail "cannot read the current version from $IBC_COORDINATOR/v1/distribution (is a patch set?)"
+      # {"version": "<v>", "patch": {"engine", "ruleset_hash", "wasmtime"}}: "version" is its only such key.
+      version=$(printf '%s' "$dist" | tr -d '\n' | sed -n 's/^.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*$/\1/p')
     fi
+    case "$version" in
+      ''|*[!0-9A-Za-z.+-]*) fail "bad server version '$version' (from IBC_SERVER_VERSION or /v1/distribution)" ;;
+    esac
+    case "$(uname -m)" in
+      x86_64|amd64) arch=x86_64 ;;
+      aarch64|arm64) arch=aarch64 ;;
+      *) fail "no server archive for machine type $(uname -m)" ;;
+    esac
+    base="https://github.com/SirSaltySalmon/ibc-fighting-template/releases/download/v$version"
+    name="ibc-server-$version-$arch-unknown-linux-musl.tar.gz"
+    tmp=$(mktemp -d)
+    curl -fsSL --retry 5 -o "$tmp/$name" "$base/$name" || fail "cannot download $base/$name"
+    curl -fsSL --retry 5 -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || fail "cannot download $base/SHA256SUMS"
+    awk -v f="$name" '$2 == f || $2 == "*" f' "$tmp/SHA256SUMS" > "$tmp/want"
+    [ -s "$tmp/want" ] || fail "$name has no line in $base/SHA256SUMS"
+    ( cd "$tmp" && sha256sum -c want ) || fail "$name does not match its SHA256SUMS line; nothing installed"
     # The archive is flat: ibc, ibc-worker, ibc-worker.service, ... at its root.
-    tar -xzf "$tmp/release.tar.gz" -C "$tmp"
+    tar -xzf "$tmp/$name" -C "$tmp"
     install -m 755 "$tmp/ibc" "$tmp/ibc-worker" /usr/local/bin/
     install -m 644 "$tmp/ibc-worker.service" /etc/systemd/system/
     rm -rf "$tmp"
