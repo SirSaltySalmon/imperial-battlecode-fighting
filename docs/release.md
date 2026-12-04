@@ -136,8 +136,8 @@ lint clean-up commit, add `--strict` to the CI step.
    Both release archives carry the built viewer too (`release.yml` builds it once in its `viewer` job),
    so `ibc view` works offline right after install.
 9. **Switch the ladder** (next section), then announce the patch with its identity and the balance table.
-10. **Tell participants' `ibc`.** Copy the release's `distribution.json` (every participant archive with
-    its URL and SHA-256, written by `cargo xtask dist distribution`) to the coordinator's `IBC_DISTRIBUTION`
+10. **Tell participants' `ibc`.** Copy the release's `distribution.json` (the version and patch identity,
+    written by `cargo xtask dist distribution`) to the coordinator's `IBC_DISTRIBUTION`
     path. From then on `ibc` warns participants on an older version within a day and `ibc update` tells
     them to run `./setup.sh update` (`docs/DEPLOY.md`, "Publishing a release to participants"). That
     command refreshes their workspace from the template repository, so fill the template from this
@@ -153,7 +153,7 @@ files sit at the archive root, with no wrapping directory.
 | `ibc-<version>-<target>.tar.gz` (participant) | all six: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `ibc` (`ibc.exe`) and `viewer/`, the built replay viewer with its engine wasm, which `ibc` finds beside its executable |
 | `ibc-server-<version>-<target>.tar.gz` (organisers) | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `ibc` (the workers' runner), `ibc-worker`, `ibc-coordinator`, `ibc-worker.service`, `ibc-coordinator.service`, `viewer/` and `web/` (the sites the coordinator serves beside its binary) |
 | `SHA256SUMS` | | one `<sha256>  <file name>` line per asset |
-| `distribution.json` | | the participant archives with their URLs and SHA-256 (what `GET /v1/distribution` serves) |
+| `distribution.json` | | the version and patch identity (what `GET /v1/distribution` serves); no download URLs, since participants install from the template |
 
 Participants never download an archive: the template repository (`ibc-fighting-template`) carries the six
 participant archives unpacked, `ibc` at `sdk/bin/<target>/ibc[.exe]` and the viewer at `sdk/viewer/`, and
@@ -170,7 +170,7 @@ not the archive. The patch identity is not a file in either archive: `ibc versio
 `cargo xtask dist --target <triple>` builds the archives for one target locally: the participant archive,
 and on the two Linux targets (or with `--server` on any target) the server archive. It needs a built
 viewer (`--viewer DIR`, default `viewer/dist`, or `--no-viewer`) and puts `web/dist` in the server archive
-when it is built. It then rewrites `dist/distribution.json` for what is in `dist/`.
+when it is built. It then rewrites `dist/distribution.json`.
 
 ## Generated docs
 

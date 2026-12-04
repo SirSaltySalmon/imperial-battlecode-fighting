@@ -37,10 +37,7 @@ async fn the_distribution_is_served_from_its_file_or_explained_when_missing() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     let message = err["message"].as_str().unwrap();
     assert!(message.contains(&file.display().to_string()), "{err}");
-    let doc = json!({"version": "0.2.0", "patch": {"engine": "0.2.0"},
-        "artifacts": [{"target": "x86_64-unknown-linux-musl", "file": "ibc-0.2.0-x86_64-unknown-linux-musl.tar.gz",
-                       "url": "https://example.org/ibc-0.2.0-x86_64-unknown-linux-musl.tar.gz",
-                       "sha256": "ab".repeat(32), "size": 10}]});
+    let doc = json!({"version": "0.2.0", "patch": {"engine": "0.2.0"}});
     std::fs::write(&file, doc.to_string()).unwrap();
     assert_eq!(
         h.ok("GET", "/v1/distribution", None, Value::Null).await,
@@ -51,11 +48,7 @@ async fn the_distribution_is_served_from_its_file_or_explained_when_missing() {
     std::fs::write(&file, "{\"version\": \"0.3.0\"").unwrap();
     let (status, _) = h.call("GET", "/v1/distribution", None, Value::Null).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    std::fs::write(
-        &file,
-        json!({"version": "0.3.0", "artifacts": []}).to_string(),
-    )
-    .unwrap();
+    std::fs::write(&file, json!({"version": "0.3.0"}).to_string()).unwrap();
     let now = h.ok("GET", "/v1/distribution", None, Value::Null).await;
     assert_eq!(now["version"], "0.3.0");
     std::fs::remove_dir_all(&dir).unwrap();

@@ -12,12 +12,5 @@
       "error": "unavailable",
       "message": "the coordinator is restarting"
     }
-  },
-  "GET /v1/distribution": {
-    "status": 500,
-    "body": {
-      "error": "internal",
-      "message": "distribution.json is not valid JSON"
-    }
   }
 }

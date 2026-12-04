@@ -191,12 +191,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: release-xtask
-      # What the coordinator serves at /v1/distribution (IBC_DISTRIBUTION) and `ibc update` reads: every
-      # participant archive with its download URL in this release and its sha256.
+      # What the coordinator serves at /v1/distribution (IBC_DISTRIBUTION) and `ibc update` reads: the
+      # version and patch identity. No download URLs: participants install from the template repository.
       - name: distribution.json
         run: |
-          cargo xtask dist distribution dist \
-            --base-url "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}"
+          cargo xtask dist distribution dist
           cat dist/distribution.json
       - name: SHA256SUMS
         working-directory: dist
@@ -214,8 +213,8 @@ jobs:
             echo "A match is a pure function of (this patch, bots, seed). Replays record the patch they"
             echo "were played on; keep this build to re-verify them."
             echo
-            echo "Participants get \`ibc\` from the template repository, which carries the six"
-            echo "\`ibc-<version>-<target>.tar.gz\` archives unpacked (\`ibc\` and the replay viewer)."
+            echo "Participants get \`ibc\` through the template repository: its setup script downloads"
+            echo "the \`ibc-<version>-<target>.tar.gz\` for their machine from the template's own release."
             echo "Organisers: \`ibc-server-<version>-<target>.tar.gz\`, Linux only (docs/DEPLOY.md)."
             echo
             echo "Verify a download: \`sha256sum -c SHA256SUMS --ignore-missing\`"

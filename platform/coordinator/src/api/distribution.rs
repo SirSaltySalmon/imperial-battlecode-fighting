@@ -1,6 +1,6 @@
-//! `GET /v1/distribution`: the current `ibc` release, its patch and one download per platform with its
-//! SHA-256, as written by `cargo xtask dist` (`distribution.json`). `ibc` reads it to tell participants
-//! that they are out of date and how to upgrade.
+//! `GET /v1/distribution`: the version and patch of the `ibc` the ladder runs, as written by
+//! `cargo xtask dist` (`distribution.json`). `ibc` reads it to tell participants that they are out of
+//! date; they upgrade from the template repository, so the file names no downloads.
 //!
 //! The file named by `IBC_DISTRIBUTION` is read on every request, so publishing a release is replacing that
 //! file: no restart. It is small and requested at most once a day per participant.
@@ -27,7 +27,7 @@ pub async fn distribution(State(app): AppState) -> ApiResult<Json<Value>> {
     Ok(Json(doc))
 }
 
-/// Read and check the file: a `version` string and an `artifacts` list of `{target, url, sha256}`. A file
+/// Read and check the file: an object with a `version` string. A file
 /// that is not there yet is a 404, like no file configured; one that cannot be read or is malformed is a
 /// 500, for the operator to fix.
 pub fn load(path: &Path) -> ApiResult<Value> {
@@ -50,18 +50,6 @@ fn check(doc: &Value) -> Result<(), String> {
     if !doc["version"].as_str().is_some_and(|v| !v.is_empty()) {
         return Err("`version` must be a non-empty string".into());
     }
-    let artifacts = doc["artifacts"]
-        .as_array()
-        .ok_or("`artifacts` must be a list")?;
-    for (i, a) in artifacts.iter().enumerate() {
-        let field = |k: &str| a[k].as_str().is_some_and(|v| !v.is_empty());
-        let sha_ok = a["sha256"].as_str().is_some_and(crate::util::is_sha256);
-        if !(field("target") && field("url") && sha_ok) {
-            return Err(format!(
-                "artifacts[{i}] needs `target`, `url` and a 64-hex-digit `sha256`"
-            ));
-        }
-    }
     Ok(())
 }
 
@@ -71,16 +59,10 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_distribution_needs_a_version_and_well_formed_artifacts() {
-        let sha = "a".repeat(64);
-        let good = json!({"version": "0.2.0", "patch": {}, "artifacts": [
-            {"target": "x86_64-pc-windows-msvc", "url": "https://x/ibc.tar.gz", "sha256": sha}]});
-        assert!(check(&good).is_ok());
-        assert!(check(&json!({"version": "0.2.0", "artifacts": []})).is_ok());
-        assert!(check(&json!({"artifacts": []})).is_err());
-        assert!(check(&json!({"version": "0.2.0"})).is_err());
-        let bad_sha =
-            json!({"version": "1", "artifacts": [{"target": "t", "url": "u", "sha256": "xyz"}]});
-        assert!(check(&bad_sha).unwrap_err().contains("artifacts[0]"));
+    fn a_distribution_needs_a_version() {
+        assert!(check(&json!({"version": "0.2.0", "patch": {}})).is_ok());
+        assert!(check(&json!({"version": "0.2.0"})).is_ok());
+        assert!(check(&json!({"version": ""})).is_err());
+        assert!(check(&json!({"patch": {}})).is_err());
     }
 }

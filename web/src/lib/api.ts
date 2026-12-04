@@ -342,13 +342,6 @@ export interface DeviceApproveResponse {
   approved?: boolean;
 }
 
-export interface Distribution {
-  version: string;
-  patch: string | null;
-  /** The participant archives (`ibc` and the viewer), one per platform. */
-  artifacts: { target: string; file: string; url: string; sha256: string }[];
-}
-
 // ---- errors ----
 
 export class ApiError extends Error {
@@ -588,9 +581,5 @@ export class Api {
   }
   moderate(teamId: string, action: ModerationAction, req: ModerationRequest): Promise<unknown> {
     return this.request("POST", `admin/teams/${encodeURIComponent(teamId)}/${action}`, { json: req });
-  }
-
-  distribution(): Promise<Distribution> {
-    return this.request("GET", "distribution");
   }
 }
