@@ -108,13 +108,19 @@ lint clean-up commit, add `--strict` to the CI step.
 
 ## Release checklist
 
-1. **Scope.** One patch, one purpose. Decide the version from the table above and bump `version` in the
-   root `Cargo.toml` (and the Wasmtime pin, constant and lockfile together, if that is the change).
+1. **Scope.** One patch, one purpose. Decide the version from the table above. On a clean checkout of the
+   patch's changes (a Wasmtime bump moves the pin, constant and lockfile together, in its own commit),
+   `cargo xtask release-prep X.Y.Z` does the rest of the release diff: it sets `version` in the root
+   `Cargo.toml`, refreshes `Cargo.lock` and `bots/*/Cargo.lock`, builds the release `ibc`, re-records the
+   goldens with it and regenerates `docs/generated`. It does not commit; it prints the commands to open the PR.
 2. **Measure** (balance and mechanics patches). League table before and after on the whole reference pool,
    both sides, several seeds: `cargo run -p ibc-sim --release -- league --seeds 20`. It runs the bots
    natively, without fuel; a change that can move fuel (the SDK, host-call prices, a bot near its budget)
    also needs wasm matches with `ibc run-batch`. Put both tables in the PR, with the number of matches.
-3. **Goldens re-recorded and reviewed.** `cargo xtask golden record`; the diff is in the PR and a second
+3. **Goldens re-recorded and reviewed.** `release-prep` (step 1) recorded them and says what moved since
+   the previous release's tag (or `HEAD`, if the clone lacks the tag): for a version-only bump, just the
+   engine version and each wasm case's `replay_sha256`. If it reports changed state hashes, scores or
+   turns, that is a mechanics or balance change, and the PR explains it. The diff is in the PR and a second
    person has read it. `ci.yml` is green on the merge commit.
 4. **Cross-platform determinism green.** Run `determinism.yml` by hand on the release commit and wait for
    all four platforms. Do not tag on a red or missing run.
@@ -124,8 +130,8 @@ lint clean-up commit, add `--strict` to the CI step.
    KO and by the turn limit, out-of-fuel turns and faults per match, and how many results flipped. A balance patch is
    expected to move some of these, by about the amount the PR predicted; faults, out-of-fuel turns or
    unfinished matches appearing where there were none is a stop. Results of shadow jobs are never rated.
-6. **Tag** `v<engine version>` on `main`. `release.yml` builds the six targets and opens a draft release
-   whose notes contain the patch identity. Check that the identity in the notes is the one from step 3,
+6. **Tag** `v<engine version>` on `main`, once the release-prep PR is merged. `release.yml` builds the six
+   targets and opens a draft release whose notes contain the patch identity. Check that the identity in the notes is the one from step 3,
    check `SHA256SUMS`, then publish the draft.
 7. **Keep the build forever.** Release assets are never deleted or replaced, and the worker image or
    binary of every patch that ever rated a match is kept. Old replays can only be re-verified, and old

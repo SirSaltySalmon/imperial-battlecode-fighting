@@ -9,6 +9,7 @@ mod engine_wasm;
 mod golden;
 mod patch_id;
 mod python_runtime;
+mod release_prep;
 mod util;
 
 use std::process::ExitCode;
@@ -24,7 +25,8 @@ const USAGE: &str = "usage: cargo xtask <task>
        [--viewer DIR | --no-viewer] [--server]                    (the server archive on Linux, or --server)
   dist sums [dir]                                                 write SHA256SUMS
   patch-id [--json | --markdown] [--bin <ibc>]                    engine, ruleset hash, wasmtime and ABI versions
-  python-runtime [--check] [--wasi-sdk DIR]                       build sdk/python/prebuilt/runtime.wasm (--check: compare)";
+  python-runtime [--check] [--wasi-sdk DIR]                       build sdk/python/prebuilt/runtime.wasm (--check: compare)
+  release-prep <X.Y.Z>                                            bump the version; lockfiles, goldens, docs (no commit)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -38,6 +40,7 @@ fn main() -> ExitCode {
         Some("dist") => dist::main(rest),
         Some("patch-id") => patch_id::main(rest),
         Some("python-runtime") => python_runtime::main(rest),
+        Some("release-prep") => release_prep::main(rest),
         _ => Err(USAGE.to_string()),
     };
     match result {

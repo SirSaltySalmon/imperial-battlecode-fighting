@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Repository tasks: `cargo xtask check | deps | golden | docs | engine-wasm | dist | patch-id | python-runtime`."
+description = "Repository tasks: `cargo xtask check | deps | golden | docs | engine-wasm | dist | patch-id | python-runtime | release-prep`."
 
 # No wasmtime here on purpose: the native goldens, the docs and the patch identity must build in seconds.
 # The wasm goldens shell out to a built `ibc` instead.
