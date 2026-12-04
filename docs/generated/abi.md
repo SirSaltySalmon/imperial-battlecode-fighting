@@ -2,11 +2,11 @@
 
 # Bot ABI reference
 
-Every constant and every `repr(C)` record of the ABI, read from its source. `docs/ABI.md` explains how a bot uses them; words are defined in `docs/GLOSSARY.md`.
+Every constant and every `repr(C)` record of the ABI, read from its source. [ABI.md](../ABI.md) explains how a bot uses them; words are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Overview
 
-The bot ABI of Duel: everything a bot and the host agree on. `docs/ABI.md` explains it; this file is the
+The bot ABI of Duel: everything a bot and the host agree on. ABI.md (in the docs) explains it; this file is the
 source of truth, and the C++ and Python SDKs mirror it.
 
 A bot is a wasm module that imports its host calls from module `IMPORT_MODULE`. Every call takes `i32`
@@ -178,7 +178,7 @@ One finished turn, as the calling robot sees it.
 
 ### Rules
 
-Every number of the game, as `rules/duel.toml` sets it. Costs and damage are indexed by action id.
+Every number of the game, as the ruleset sets it (`ibc rules` prints them). Costs and damage are indexed by action id.
 
 136 bytes, 13 fields.
 

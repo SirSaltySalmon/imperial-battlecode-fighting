@@ -9,14 +9,15 @@ Start with the glossary: every page uses its words in exactly its sense.
 | [GLOSSARY.md](GLOSSARY.md) | Exact definitions: turn, tick, action, outcome, energy, rebooting, match, series, patch, ... |
 | [RULES.md](RULES.md) | Duel: the arena, the actions, how a turn plays out, how a match ends |
 | [ABI.md](ABI.md) | What bots see and do: host calls, records, action ids, outcome flags, fuel |
-| [PARTICIPANTS.md](PARTICIPANTS.md) | Writing a bot: set up, the loop, reading a match, strategy, comparing bots, submitting |
+| [PARTICIPANTS.md](PARTICIPANTS.md) | Writing a bot: set up, the loop, reading a match, comparing bots, submitting |
+| [STRATEGY.md](STRATEGY.md) | How to play Duel well, for organisers only: never shipped to participants |
 | [REPLAY.md](REPLAY.md) | The replay format, and the frame, summary and rules JSON that tools and the viewer read |
 
 Participants read these in the template repository
 ([SirSaltySalmon/ibc-fighting-template](https://github.com/SirSaltySalmon/ibc-fighting-template)), which is
-what `ibc init` writes into an empty directory: RULES.md, ABI.md and PARTICIPANTS.md with the ruleset in
-`sdk/docs/`, and each SDK's README in its own directory (`sdk/rust/README.md`, `sdk/cpp/README.md`,
-`sdk/python/README.md`). The template's own README is [apps/cli/templates/workspace/README.md](../apps/cli/templates/workspace/README.md).
+what `ibc init` writes into an empty directory: RULES.md, ABI.md, PARTICIPANTS.md and CLI.md with the
+ruleset in `sdk/docs/`, the pages of `generated/` in `sdk/docs/generated/`, and each SDK's README in its own
+directory (`sdk/rust/README.md`, `sdk/cpp/README.md`, `sdk/python/README.md`). The template's own README is [apps/cli/templates/workspace/README.md](../apps/cli/templates/workspace/README.md).
 
 ## Running the platform and a contest
 

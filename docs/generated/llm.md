@@ -2,19 +2,17 @@
 
 # Duel: everything in one file
 
-For AI agents and for reading offline: the rules of Duel, the bot ABI and the Rust SDK. Use the words exactly as the glossary defines them. Links inside the parts are relative to the file each part came from.
+For AI agents and for reading offline: the rules of Duel, the bot ABI and the Rust SDK. Use the words exactly as the glossary defines them. It is meant to be read alone, so links to other files are left as their text.
 
-1. `docs/GLOSSARY.md`
-2. `docs/RULES.md`
-3. `docs/ABI.md`
-4. `docs/generated/rules.md`
-5. `docs/generated/abi.md`
-6. `docs/PARTICIPANTS.md`
-7. `sdk/rust/src/lib.rs`
+1. Glossary
+2. Duel: the rules
+3. What a bot sees: the ABI
+4. Ruleset reference
+5. Bot ABI reference
+6. Writing a bot
+7. Rust SDK quick reference
 
 ---
-
-<!-- part: docs/GLOSSARY.md -->
 
 # Glossary
 
@@ -22,13 +20,13 @@ The exact meaning of the words used in this repository, its docs, the API and th
 agents should use these words this way and no other; where two words name the same thing, the preferred one
 is first.
 
-This file holds words, not numbers. Every number of the game is in [`rules/duel.toml`](../rules/duel.toml)
-(`ibc rules` prints them); every id and flag is in [`game/abi/src/lib.rs`](../game/abi/src/lib.rs).
+This file holds words, not numbers. Every number of the game is in the ruleset, duel.toml
+(`ibc rules` prints them); every id and flag is in the ABI crate.
 
 ## Turns and ticks
 
 **Turn.** One step of a match. Both bots choose an action, then the engine plays both at once
-(`resolve.rs`, [RULES.md](RULES.md) "How a turn plays out"). Turns count from 0 (`State.turn`). A match lasts
+(`resolve.rs`, RULES.md "How a turn plays out"). Turns count from 0 (`State.turn`). A match lasts
 at most `max_turns` turns. "Turn" is also one bot's share of that step: from the moment the host resumes the
 bot until it calls `end_turn` or runs out of fuel. Duel has one robot a side, so the two meanings never
 differ. `Bot::turn` in the Rust SDK is one turn.
@@ -39,15 +37,15 @@ replay stores events "per tick"), the runner summary (`ticks`), `ibc run --max-t
 `max_ticks`, and the line `ibc run` prints (`draw 0-0 in 20 ticks`). Use "turn" everywhere else, and write
 "tick" only when quoting one of those names.
 
-**Frame.** The state of a match before a turn is played, as JSON (`report.rs`, [REPLAY.md](REPLAY.md)). A
+**Frame.** The state of a match before a turn is played, as JSON (`ibc replay dump` prints them). A
 match of N turns has N + 1 frames: frame 0 is the start, frame N the end. Frame `t` also carries the turn
 that led to it (`last`).
 
 ## The game
 
 **Duel.** The game this repository puts on the platform: a deterministic 1v1 fighting game between two
-robots ([RULES.md](RULES.md)). Its code is under `game/`, with `sdk/`, `bots/`, `rules/` and `viewer/`.
-"A game" and "games" in the platform's sense are matches (below); say "Duel" for the title.
+robots (RULES.md). "A game" and "games" in the platform's sense are matches (below); say "Duel"
+for the title.
 
 **Robot.** One fighter. Each bot controls one robot for the whole match. Robot 0 starts on the left, robot
 1 on the right.
@@ -113,7 +111,7 @@ other penalty (outcome `unaffordable`).
 
 ### What happens
 
-**Outcome.** What happened to one robot in one turn: a set of flag bits (`O_*`, [ABI.md](ABI.md) "Outcome
+**Outcome.** What happened to one robot in one turn: a set of flag bits (`O_*`, ABI.md "Outcome
 flags"). A frame, a `TurnRecord` and `last_outcome` carry one per robot.
 
 **Hit.** A robot is hit when a strike lands on it: it loses HP (the damage of the strike, `damage[action]`)
@@ -271,32 +269,16 @@ bracket only moves on revealed results, so a reveal is what fills the next seat;
 pairing finishes the tournament. A revealed result stands.
 
 **Worker.** A machine process (`ibc-worker`) that leases match jobs from the coordinator and plays them with
-`ibc` ([JOBS.md](JOBS.md)). **Trusted** workers give final results and spot-check untrusted ones.
+`ibc`. **Trusted** workers give final results and spot-check untrusted ones.
 
 **Coordinator.** The one always-on service (`ibc-coordinator`): API, job queue, ranked scheduler, ladder,
 tournaments, and the web front end and viewer it serves.
 
 **Replay.** A `.ibcr` file: everything needed to re-simulate a match without the bots, with the state hash
-after every turn, plus each team's private records ([REPLAY.md](REPLAY.md)). **Verifying** a replay
+after every turn, plus each team's private records. **Verifying** a replay
 re-simulates it and compares every hash (`ibc replay verify`).
 
-**Summary.** `summary.json`: the result of a match and its statistics, written next to the replay
-([REPLAY.md](REPLAY.md) "Match summary").
-
-## The code
-
-**Platform.** The competition platform: the site and services where teams submit bots and matches are
-played. In the code, the part of it that serves any bot game and names none: the crates under `platform/`
-(the bot runner, replays, the coordinator, the worker, ratings, the seam `ibc-game` and the test game). It
-meets a game only through `ibc_game::Game` and, outside a game, `ibc_game::GameInfo`. A platform crate
-depends on platform crates only (`cargo xtask deps`).
-
-**Binding** (app). A crate that puts the game on the platform and so depends on both: the binaries under
-`apps/` (`ibc`, and `ibc-coordinator` in package `ibc-server`) and `xtask`. Which game they link is the one
-line `the-game` in the root `Cargo.toml`.
-
-**Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
-platform's own tests play so that they need no real game. It is never played on a ladder.
+**Summary.** `summary.json`: the result of a match and its statistics, written next to the replay.
 
 **Workspace.** A participant's directory: a clone of the template repository
 (`SirSaltySalmon/ibc-fighting-template`), which is what `ibc init` writes into an empty directory. It holds
@@ -310,36 +292,30 @@ names the `ibc` that wrote `sdk/`, the one setup downloads.
 
 **Engine version.** `version` in the root `Cargo.toml` (`ibc_engine::ENGINE_VERSION`). Names the mechanics.
 
-**Ruleset.** Every tunable number of the game, parsed from `rules/duel.toml` (`ibc_engine::Ruleset`). A
+**Ruleset.** Every tunable number of the game, parsed from duel.toml (`ibc_engine::Ruleset`). A
 replay carries its text as one rules source named `duel`.
 
 **Ruleset hash.** 16 hex digits hashed from every number of the parsed ruleset (`Ruleset::hash`). Changes
 with any balance change, not with comments or formatting.
 
 **Patch.** The identity a match is played under: engine version, ruleset hash, Wasmtime version and ABI
-version (`ibc version --json`, [release.md](release.md)). Two binaries with the same patch play every match
+version (`ibc version --json`). Two binaries with the same patch play every match
 identically. Do not use "patch" for a code change in general.
 
-**ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). From the
+**ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do (ABI.md). From the
 first release, grows only by addition.
 
-## Keeping this file honest
-
-Each entry was checked against the code when written. When a word changes meaning in the code, change it
-here in the same commit; when a thing is removed, remove its entry.
-
 ---
-
-<!-- part: docs/RULES.md -->
 
 # Duel: the rules
 
 Two robots fight on a line of tiles. Every turn each bot picks one action; both actions happen at the same
 time. A robot wins by taking the other's HP to 0, or by having more HP when the turns run out.
 
-Every number (arena size, HP, energy, costs, damage, turn limit) is in [`rules/duel.toml`](../rules/duel.toml)
-and a bot can read all of them at run time; `ibc rules` prints them. This page gives the rules; that file
-gives the values. The rules are implemented in one place, `game/engine/src/resolve.rs` in the repository.
+Every number (arena size, HP, energy, costs, damage, turn limit) is in the ruleset,
+duel.toml, and a bot can read all of them at run time; `ibc rules` prints them. This
+page gives the rules; that file gives the values. The rules are implemented in one place in the engine
+(`resolve.rs`).
 
 ## The arena
 
@@ -424,7 +400,7 @@ A match's score is each robot's HP at the end.
 ## What a bot knows
 
 Nothing is hidden. Each turn a bot can read both robots' position, HP, energy and reboot state, what both
-chose on every earlier turn and what came of it, and every number of the rules ([ABI.md](ABI.md)). What it
+chose on every earlier turn and what came of it, and every number of the rules (ABI.md). What it
 cannot know is what the opponent chooses this turn.
 
 A bot that runs out of fuel in a turn is paused and continues next turn; if it had not chosen an action yet,
@@ -439,15 +415,13 @@ opponent's numbers.
 
 ---
 
-<!-- part: docs/ABI.md -->
-
 # What a bot sees: the ABI
 
 A bot is a WebAssembly module (`wasm32-wasip1`). It exports `_start` and `memory`, and it runs for the whole
 match: `_start` is a loop that reads the state, chooses an action and ends its turn. The SDKs write that loop
 for you; this page is for people writing an SDK or reading one.
 
-The source of truth is the ABI crate, [`game/abi/src/lib.rs`](../game/abi/src/lib.rs). From the first
+The source of truth is the ABI crate. From the first
 release, changes to it are additive: new fields go at the end of a record and new ids after the last one.
 
 ## Host calls
@@ -536,7 +510,7 @@ An outcome is a set of bits: what happened to one robot in one turn.
 
 ## Fuel, memory and other limits
 
-Each bot gets a fuel budget every turn (`fuel_per_turn` in [`rules/duel.toml`](../rules/duel.toml)). Fuel is
+Each bot gets a fuel budget every turn (`fuel_per_turn` in duel.toml). Fuel is
 a deterministic count of the wasm instructions executed, plus the price of each host call. A bot that runs
 out is paused where it is and resumes next turn with a new budget; unused fuel is not carried over.
 
@@ -559,13 +533,9 @@ A bot may import the usual `wasi_snapshot_preview1` functions a standard library
 
 ---
 
-<!-- part: docs/generated/rules.md -->
-
-<!-- Generated by `cargo xtask docs` from `rules/duel.toml` (through the engine's `Ruleset`) and `game/abi/src/lib.rs`. Do not edit: change the source and regenerate. CI runs `cargo xtask docs --check`. -->
-
 # Ruleset reference
 
-Ruleset hash `60e8d8d9d1406ebb`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
+Ruleset hash `60e8d8d9d1406ebb`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. RULES.md explains what they do.
 
 ## Actions
 
@@ -635,17 +605,13 @@ A bot's language is the `ibc.language` section `ibc build` writes; a module of a
 
 ---
 
-<!-- part: docs/generated/abi.md -->
-
-<!-- Generated by `cargo xtask docs` from `game/abi/src/lib.rs` and the engine's host call table. Do not edit: change the source and regenerate. CI runs `cargo xtask docs --check`. -->
-
 # Bot ABI reference
 
-Every constant and every `repr(C)` record of the ABI, read from its source. `docs/ABI.md` explains how a bot uses them; words are defined in `docs/GLOSSARY.md`.
+Every constant and every `repr(C)` record of the ABI, read from its source. ABI.md explains how a bot uses them; words are defined in GLOSSARY.md.
 
 ## Overview
 
-The bot ABI of Duel: everything a bot and the host agree on. `docs/ABI.md` explains it; this file is the
+The bot ABI of Duel: everything a bot and the host agree on. ABI.md (in the docs) explains it; this file is the
 source of truth, and the C++ and Python SDKs mirror it.
 
 A bot is a wasm module that imports its host calls from module `IMPORT_MODULE`. Every call takes `i32`
@@ -817,7 +783,7 @@ One finished turn, as the calling robot sees it.
 
 ### Rules
 
-Every number of the game, as `rules/duel.toml` sets it. Costs and damage are indexed by action id.
+Every number of the game, as the ruleset sets it (`ibc rules` prints them). Costs and damage are indexed by action id.
 
 136 bytes, 13 fields.
 
@@ -839,18 +805,16 @@ Every number of the game, as `rules/duel.toml` sets it. Costs and damage are ind
 
 ---
 
-<!-- part: docs/PARTICIPANTS.md -->
-
 # Writing a bot
 
-You write a bot that fights another bot in [Duel](RULES.md): two robots on a line of tiles, one action
+You write a bot that fights another bot in Duel: two robots on a line of tiles, one action
 each per turn, both played at once. This page takes you from nothing to a bot you can measure and submit,
 in the order a short contest needs it.
 
 | Time | What you do | Section |
 |---|---|---|
 | First 10 minutes | get the template, play your first match | [Set up](#set-up), [The loop](#the-loop) |
-| Next 20 minutes | read the rules and a replay, change a starter | [Reading a match](#reading-a-match), [Strategy](#strategy) |
+| Next 20 minutes | read the rules and a replay, change a starter | [Reading a match](#reading-a-match), [A bot](#a-bot) |
 | From then on | compare versions fairly, submit, scrim | [Comparing bots](#comparing-bots), [Submitting](#submitting) |
 
 ## Set up
@@ -917,9 +881,9 @@ installs the first time it builds such a bot, or `./setup.sh` ahead of time.
 
 | Language | Installed on the first build | Guide |
 |---|---|---|
-| Python | nothing: the interpreter is inside `ibc`, and `ibc build` adds your `.py` files to it | [sdk/python/README.md](../sdk/python/README.md) |
-| Rust | nothing if your `cargo` can build for `wasm32-wasip1`; the `wasm32-wasip1` target if you have rustup without it; otherwise Rust itself, with the official rustup installer, into `~/.cargo` and `~/.rustup` | [sdk/rust/README.md](../sdk/rust/README.md) |
-| C++ | the pinned wasi-sdk, clang for WebAssembly (173 MB on macOS arm64), into ibc's cache | [sdk/cpp/README.md](../sdk/cpp/README.md) |
+| Python | nothing: the interpreter is inside `ibc`, and `ibc build` adds your `.py` files to it | sdk/python/README.md |
+| Rust | nothing if your `cargo` can build for `wasm32-wasip1`; the `wasm32-wasip1` target if you have rustup without it; otherwise Rust itself, with the official rustup installer, into `~/.cargo` and `~/.rustup` | sdk/rust/README.md |
+| C++ | the pinned wasi-sdk, clang for WebAssembly (173 MB on macOS arm64), into ibc's cache | sdk/cpp/README.md |
 
 A Rust that `ibc` installs is an ordinary Rust install of your own: rustup adds `~/.cargo/bin` to your PATH
 in your shell's profile, as it always does, and `rustup self uninstall` removes it. On a slow network,
@@ -972,24 +936,18 @@ of the game, and `ibc view` plays the last match in your browser.
 
 Start with `summary.json`. Its `game` part says how the match ended (`end`: `ko`, `double_ko`, `turn_limit`)
 and, per robot, the count of each action and of each outcome: `landed`, `hit`, `blocked`, `was_blocked`,
-`whiffed`, `block_failed`, `unaffordable`, `reboots`, `turns_rebooting` and more. Questions it answers:
-
-- Many `whiffed`: you strike out of range, or feint into things that are not blocks.
-- Many `block_failed`: you block when no attack comes, and pay for it.
-- Many `unaffordable` or `reboots`: you run out of energy. Every one of those turns is free for the
-  opponent.
-- `hit` far above `landed`: the opponent reads you. Look at what you chose just before.
+`whiffed`, `block_failed`, `unaffordable`, `reboots`, `turns_rebooting` and more.
 
 Then read the turns. `ibc replay dump out/run/replay.ibcr` prints one JSON line per turn: both robots'
 position, HP, energy and reboot state, and in `last` the actions both chose and the outcome flags of each
-(numbers; `ibc rules` lists their names in order). [ABI.md](ABI.md) explains every field and flag. Log from
+(numbers; `ibc rules` lists their names in order). ABI.md explains every field and flag. Log from
 your bot to see why it chose what it chose: `ibc.log("energy " + str(state.me.energy))` in Python,
 `ibc::log!("energy {}", state.me.energy)` in Rust, `ibc::log("energy ", state.me.energy)` in C++; the line
 goes to `team-a.log` or `team-b.log`, and the viewer shows it too.
 
 ## A bot
 
-In Rust (the [Python](../sdk/python/README.md) and [C++](../sdk/cpp/README.md) SDKs have the same calls):
+In Rust (the Python and C++ SDKs have the same calls):
 
 ```rust
 use ibc::{Action, Bot, Rules, State};
@@ -1018,59 +976,9 @@ impl Bot for Player {
 
 `turn` is called once per turn and returns what your robot does. `state` has both robots' position, HP,
 energy, reboot state and last action and outcome. `ibc::history(turn)` gives what both robots chose on any
-earlier turn and what came of it, which is how a bot learns its opponent's habits. `ibc::random_below(n)`
+earlier turn and what came of it. `ibc::random_below(n)`
 gives random numbers that replay exactly and change with the seed. Your bot value lives for the whole match,
 so anything you store in it is still there next turn. The SDK pages list everything, for each language.
-
-## Strategy
-
-This section explains how the game works. It does not give you a winning bot.
-
-**The triangle.** In range, three actions beat each other in a circle: block beats attack, feint beats
-block, attack beats feint. Against a bot that always does the same thing, the answer is obvious and wins
-every exchange. That is why a good bot is hard to predict and why it watches what the opponent does.
-
-**Mixing.** If you choose by a fixed rule, a bot that reads `history` will find the rule and answer it.
-Choosing at random with the right weights cannot be exploited this way. This is the mixed strategy of
-rock-paper-scissors in game theory. The weights should depend on what each choice costs and gains: the
-actions do not cost the same or do the same damage, so the best mix is not one third each. Work it out from
-the numbers ([duel.toml](../rules/duel.toml), or `ibc rules`), or measure it. Then lean away from that mix, a
-little, toward what beats the opponent's habits, and keep enough randomness that the opponent cannot do the
-same to you.
-
-**Reading history.** Count what the opponent did in situations like the current one: at this distance,
-with this much energy, after it was hit, after it was blocked. A bot that repeats itself after a given event
-is easy to read. Make sure yours is not.
-
-**Charged actions.** A charged strike costs more and does more damage (with the current numbers, more for
-its energy than the plain form), and when it lands it drains the opponent's energy too, but it puts more
-energy on one guess. A charged feint beats a plain feint.
-A charged attack against a plain attack does not avoid the hit: both robots are hit, but the charged
-attacker holds its ground and follows the plain attacker, who is pushed back. Otherwise a charged action
-loses to the same things as the plain form: a block stops a charged attack, and an attack hits a charged
-feint.
-
-**Spacing.** A strike only connects at distance 1, and movement happens before combat. If you step back as
-the opponent strikes, its strike whiffs and its energy is gone. Stepping forward into range is risky for the
-same reason: you arrive and the opponent's strike lands on you.
-
-**Ground.** A robot that lands a strike pushes the other back a tile and steps after it, so the two stay in
-range and the fight moves toward the wall of the robot that was hit. Only a trade of attacks of equal charge
-separates them: both are pushed back. A robot with its wall directly behind it is not pushed, but it cannot
-step back out of range either; in a trade it is the other robot that is pushed, and the one at the wall
-follows it out. Keep room behind you; push the opponent toward its wall.
-
-**Energy is tempo.** Every action but idle, moving and blocking costs energy, and energy comes back slowly.
-A block gains energy when it stops an attack and costs some when it stops nothing. An action you cannot pay
-for is a wasted turn. Reaching 0 costs you several turns of reboot, during which the opponent strikes for
-free. The opponent can take you there: a charged strike that lands and a block that stops your attack both
-drain your energy (`rules.drain`), so keeping a little energy back is not enough when you attack into a
-block or stand in front of a charged strike. Do the same to the opponent when its energy is low. Watch its
-energy for another reason too: an opponent that cannot afford to attack is not going to attack, so do not
-pay to block.
-
-**The turn limit.** A match that reaches the last turn goes to the robot with more HP. A robot that is ahead
-does not need to fight.
 
 ## Comparing bots
 
@@ -1110,14 +1018,14 @@ opponent instead.
 
 ## Limits
 
-A bot gets a fuel budget every turn and a memory cap ([ABI.md](ABI.md), "Fuel, memory and other limits").
+A bot gets a fuel budget every turn and a memory cap (ABI.md, "Fuel, memory and other limits").
 A simple bot uses a few hundred fuel a turn, a small part of the budget. A bot that runs out of fuel is
 paused and resumes next turn; its robot idles that turn unless it had already chosen an action.
 `summary.json` reports how many turns that happened (`teams[i].fuel.out_of_fuel_turns`). A bot that crashes
 idles for the rest of the match. The budgets are scaled per language, since interpreted code costs more
 fuel for the same work; `ibc rules` prints them. So a Python bot gets more fuel per turn than a compiled
 one, because interpreted code is slower. A Python bot's top-level code runs at the start of the match, within
-the first turn's budget ([sdk/python/README.md](../sdk/python/README.md), "Fuel and memory").
+the first turn's budget (sdk/python/README.md, "Fuel and memory").
 
 Build with `ibc build` (optimised) for anything you measure. `ibc build --debug` is for finding a crash: an
 arithmetic overflow panics with its file and line in your log, but the build costs more fuel and can play a
@@ -1136,13 +1044,10 @@ ibc replay download MATCH_ID      # then ibc replay dump, as for a local match
 
 Your live submission plays ranked matches against teams near your rating, on its own. Scrims do not change
 ratings. Without `--live`, `ibc submit` stores the bot without playing it; `ibc submissions --live ID` makes
-an older one live. `ibc <command> --help` lists every option; the platform's
-[CLI guide](https://github.com/SirSaltySalmon/imperial-battlecode-fighting/blob/main/docs/CLI.md) describes
-them all.
+an older one live. `ibc <command> --help` lists every option; the platform's CLI guide
+describes them all.
 
 ---
-
-<!-- part: sdk/rust/src/lib.rs -->
 
 # Rust SDK quick reference
 

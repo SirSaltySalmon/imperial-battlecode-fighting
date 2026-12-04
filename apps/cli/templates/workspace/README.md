@@ -61,7 +61,7 @@ ibc report                                         # the same match as a table, 
 bots and seed always play the same match: change the seed (`--seed 2`) or swap the sides to learn
 something new.
 
-[sdk/docs/PARTICIPANTS.md](sdk/docs/PARTICIPANTS.md) is the full guide: reading a match, strategy,
+[sdk/docs/PARTICIPANTS.md](sdk/docs/PARTICIPANTS.md) is the full guide: reading a match and
 comparing two bots fairly. [sdk/docs/RULES.md](sdk/docs/RULES.md) has the rules of the game. The API of
 each language is in [sdk/python/README.md](sdk/python/README.md), [sdk/rust/README.md](sdk/rust/README.md)
 and [sdk/cpp/README.md](sdk/cpp/README.md).

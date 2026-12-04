@@ -4,8 +4,8 @@ The exact meaning of the words used in this repository, its docs, the API and th
 agents should use these words this way and no other; where two words name the same thing, the preferred one
 is first.
 
-This file holds words, not numbers. Every number of the game is in [`rules/duel.toml`](../rules/duel.toml)
-(`ibc rules` prints them); every id and flag is in [`game/abi/src/lib.rs`](../game/abi/src/lib.rs).
+This file holds words, not numbers. Every number of the game is in the ruleset, [duel.toml](../rules/duel.toml)
+(`ibc rules` prints them); every id and flag is in the [ABI crate](../game/abi/src/lib.rs).
 
 ## Turns and ticks
 
@@ -21,15 +21,15 @@ replay stores events "per tick"), the runner summary (`ticks`), `ibc run --max-t
 `max_ticks`, and the line `ibc run` prints (`draw 0-0 in 20 ticks`). Use "turn" everywhere else, and write
 "tick" only when quoting one of those names.
 
-**Frame.** The state of a match before a turn is played, as JSON (`report.rs`, [REPLAY.md](REPLAY.md)). A
+**Frame.** The state of a match before a turn is played, as JSON (`ibc replay dump` prints them). A
 match of N turns has N + 1 frames: frame 0 is the start, frame N the end. Frame `t` also carries the turn
 that led to it (`last`).
 
 ## The game
 
 **Duel.** The game this repository puts on the platform: a deterministic 1v1 fighting game between two
-robots ([RULES.md](RULES.md)). Its code is under `game/`, with `sdk/`, `bots/`, `rules/` and `viewer/`.
-"A game" and "games" in the platform's sense are matches (below); say "Duel" for the title.
+robots ([RULES.md](RULES.md)). "A game" and "games" in the platform's sense are matches (below); say "Duel"
+for the title.
 
 **Robot.** One fighter. Each bot controls one robot for the whole match. Robot 0 starts on the left, robot
 1 on the right.
@@ -253,32 +253,16 @@ bracket only moves on revealed results, so a reveal is what fills the next seat;
 pairing finishes the tournament. A revealed result stands.
 
 **Worker.** A machine process (`ibc-worker`) that leases match jobs from the coordinator and plays them with
-`ibc` ([JOBS.md](JOBS.md)). **Trusted** workers give final results and spot-check untrusted ones.
+`ibc`. **Trusted** workers give final results and spot-check untrusted ones.
 
 **Coordinator.** The one always-on service (`ibc-coordinator`): API, job queue, ranked scheduler, ladder,
 tournaments, and the web front end and viewer it serves.
 
 **Replay.** A `.ibcr` file: everything needed to re-simulate a match without the bots, with the state hash
-after every turn, plus each team's private records ([REPLAY.md](REPLAY.md)). **Verifying** a replay
+after every turn, plus each team's private records. **Verifying** a replay
 re-simulates it and compares every hash (`ibc replay verify`).
 
-**Summary.** `summary.json`: the result of a match and its statistics, written next to the replay
-([REPLAY.md](REPLAY.md) "Match summary").
-
-## The code
-
-**Platform.** The competition platform: the site and services where teams submit bots and matches are
-played. In the code, the part of it that serves any bot game and names none: the crates under `platform/`
-(the bot runner, replays, the coordinator, the worker, ratings, the seam `ibc-game` and the test game). It
-meets a game only through `ibc_game::Game` and, outside a game, `ibc_game::GameInfo`. A platform crate
-depends on platform crates only (`cargo xtask deps`).
-
-**Binding** (app). A crate that puts the game on the platform and so depends on both: the binaries under
-`apps/` (`ibc`, and `ibc-coordinator` in package `ibc-server`) and `xtask`. Which game they link is the one
-line `the-game` in the root `Cargo.toml`.
-
-**Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
-platform's own tests play so that they need no real game. It is never played on a ladder.
+**Summary.** `summary.json`: the result of a match and its statistics, written next to the replay.
 
 **Workspace.** A participant's directory: a clone of the template repository
 (`SirSaltySalmon/ibc-fighting-template`), which is what `ibc init` writes into an empty directory. It holds
@@ -292,20 +276,42 @@ names the `ibc` that wrote `sdk/`, the one setup downloads.
 
 **Engine version.** `version` in the root `Cargo.toml` (`ibc_engine::ENGINE_VERSION`). Names the mechanics.
 
-**Ruleset.** Every tunable number of the game, parsed from `rules/duel.toml` (`ibc_engine::Ruleset`). A
+**Ruleset.** Every tunable number of the game, parsed from [duel.toml](../rules/duel.toml) (`ibc_engine::Ruleset`). A
 replay carries its text as one rules source named `duel`.
 
 **Ruleset hash.** 16 hex digits hashed from every number of the parsed ruleset (`Ruleset::hash`). Changes
 with any balance change, not with comments or formatting.
 
 **Patch.** The identity a match is played under: engine version, ruleset hash, Wasmtime version and ABI
-version (`ibc version --json`, [release.md](release.md)). Two binaries with the same patch play every match
+version (`ibc version --json`). Two binaries with the same patch play every match
 identically. Do not use "patch" for a code change in general.
 
 **ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). From the
 first release, grows only by addition.
 
+<!-- developers only: ibc init and llm.md leave out everything below this line -->
+
+## The code
+
+**Platform.** The competition platform: the site and services where teams submit bots and matches are
+played. In the code, the part of it that serves any bot game and names none: the crates under `platform/`
+(the bot runner, replays, the coordinator, the worker, ratings, the seam `ibc-game` and the test game). It
+meets a game only through `ibc_game::Game` and, outside a game, `ibc_game::GameInfo`. A platform crate
+depends on platform crates only (`cargo xtask deps`).
+
+**Binding** (app). A crate that puts the game on the platform and so depends on both: the binaries under
+`apps/` (`ibc`, and `ibc-coordinator` in package `ibc-server`) and `xtask`. Which game they link is the one
+line `the-game` in the root `Cargo.toml`.
+
+**Game code.** Duel's code is under `game/`, with `sdk/`, `bots/`, `rules/` and `viewer/`.
+
+**Test game.** `ibc-testgame` (`platform/testgame`): the smallest game behind `ibc_game::Game`, which the
+platform's own tests play so that they need no real game. It is never played on a ladder.
+
 ## Keeping this file honest
 
 Each entry was checked against the code when written. When a word changes meaning in the code, change it
 here in the same commit; when a thing is removed, remove its entry.
+
+The sections after the `developers only` comment (this one and "The code") are for this repository's
+developers: `ibc init` and `llm.md` cut the glossary at that comment. Put a word participants need above it.

@@ -7,7 +7,7 @@ in the order a short contest needs it.
 | Time | What you do | Section |
 |---|---|---|
 | First 10 minutes | get the template, play your first match | [Set up](#set-up), [The loop](#the-loop) |
-| Next 20 minutes | read the rules and a replay, change a starter | [Reading a match](#reading-a-match), [Strategy](#strategy) |
+| Next 20 minutes | read the rules and a replay, change a starter | [Reading a match](#reading-a-match), [A bot](#a-bot) |
 | From then on | compare versions fairly, submit, scrim | [Comparing bots](#comparing-bots), [Submitting](#submitting) |
 
 ## Set up
@@ -129,13 +129,7 @@ of the game, and `ibc view` plays the last match in your browser.
 
 Start with `summary.json`. Its `game` part says how the match ended (`end`: `ko`, `double_ko`, `turn_limit`)
 and, per robot, the count of each action and of each outcome: `landed`, `hit`, `blocked`, `was_blocked`,
-`whiffed`, `block_failed`, `unaffordable`, `reboots`, `turns_rebooting` and more. Questions it answers:
-
-- Many `whiffed`: you strike out of range, or feint into things that are not blocks.
-- Many `block_failed`: you block when no attack comes, and pay for it.
-- Many `unaffordable` or `reboots`: you run out of energy. Every one of those turns is free for the
-  opponent.
-- `hit` far above `landed`: the opponent reads you. Look at what you chose just before.
+`whiffed`, `block_failed`, `unaffordable`, `reboots`, `turns_rebooting` and more.
 
 Then read the turns. `ibc replay dump out/run/replay.ibcr` prints one JSON line per turn: both robots'
 position, HP, energy and reboot state, and in `last` the actions both chose and the outcome flags of each
@@ -175,59 +169,9 @@ impl Bot for Player {
 
 `turn` is called once per turn and returns what your robot does. `state` has both robots' position, HP,
 energy, reboot state and last action and outcome. `ibc::history(turn)` gives what both robots chose on any
-earlier turn and what came of it, which is how a bot learns its opponent's habits. `ibc::random_below(n)`
+earlier turn and what came of it. `ibc::random_below(n)`
 gives random numbers that replay exactly and change with the seed. Your bot value lives for the whole match,
 so anything you store in it is still there next turn. The SDK pages list everything, for each language.
-
-## Strategy
-
-This section explains how the game works. It does not give you a winning bot.
-
-**The triangle.** In range, three actions beat each other in a circle: block beats attack, feint beats
-block, attack beats feint. Against a bot that always does the same thing, the answer is obvious and wins
-every exchange. That is why a good bot is hard to predict and why it watches what the opponent does.
-
-**Mixing.** If you choose by a fixed rule, a bot that reads `history` will find the rule and answer it.
-Choosing at random with the right weights cannot be exploited this way. This is the mixed strategy of
-rock-paper-scissors in game theory. The weights should depend on what each choice costs and gains: the
-actions do not cost the same or do the same damage, so the best mix is not one third each. Work it out from
-the numbers ([duel.toml](../rules/duel.toml), or `ibc rules`), or measure it. Then lean away from that mix, a
-little, toward what beats the opponent's habits, and keep enough randomness that the opponent cannot do the
-same to you.
-
-**Reading history.** Count what the opponent did in situations like the current one: at this distance,
-with this much energy, after it was hit, after it was blocked. A bot that repeats itself after a given event
-is easy to read. Make sure yours is not.
-
-**Charged actions.** A charged strike costs more and does more damage (with the current numbers, more for
-its energy than the plain form), and when it lands it drains the opponent's energy too, but it puts more
-energy on one guess. A charged feint beats a plain feint.
-A charged attack against a plain attack does not avoid the hit: both robots are hit, but the charged
-attacker holds its ground and follows the plain attacker, who is pushed back. Otherwise a charged action
-loses to the same things as the plain form: a block stops a charged attack, and an attack hits a charged
-feint.
-
-**Spacing.** A strike only connects at distance 1, and movement happens before combat. If you step back as
-the opponent strikes, its strike whiffs and its energy is gone. Stepping forward into range is risky for the
-same reason: you arrive and the opponent's strike lands on you.
-
-**Ground.** A robot that lands a strike pushes the other back a tile and steps after it, so the two stay in
-range and the fight moves toward the wall of the robot that was hit. Only a trade of attacks of equal charge
-separates them: both are pushed back. A robot with its wall directly behind it is not pushed, but it cannot
-step back out of range either; in a trade it is the other robot that is pushed, and the one at the wall
-follows it out. Keep room behind you; push the opponent toward its wall.
-
-**Energy is tempo.** Every action but idle, moving and blocking costs energy, and energy comes back slowly.
-A block gains energy when it stops an attack and costs some when it stops nothing. An action you cannot pay
-for is a wasted turn. Reaching 0 costs you several turns of reboot, during which the opponent strikes for
-free. The opponent can take you there: a charged strike that lands and a block that stops your attack both
-drain your energy (`rules.drain`), so keeping a little energy back is not enough when you attack into a
-block or stand in front of a charged strike. Do the same to the opponent when its energy is low. Watch its
-energy for another reason too: an opponent that cannot afford to attack is not going to attack, so do not
-pay to block.
-
-**The turn limit.** A match that reaches the last turn goes to the robot with more HP. A robot that is ahead
-does not need to fight.
 
 ## Comparing bots
 
@@ -293,6 +237,5 @@ ibc replay download MATCH_ID      # then ibc replay dump, as for a local match
 
 Your live submission plays ranked matches against teams near your rating, on its own. Scrims do not change
 ratings. Without `--live`, `ibc submit` stores the bot without playing it; `ibc submissions --live ID` makes
-an older one live. `ibc <command> --help` lists every option; the platform's
-[CLI guide](https://github.com/SirSaltySalmon/imperial-battlecode-fighting/blob/main/docs/CLI.md) describes
-them all.
+an older one live. `ibc <command> --help` lists every option; the platform's [CLI guide](CLI.md)
+describes them all.

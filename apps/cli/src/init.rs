@@ -374,6 +374,40 @@ pub(crate) mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
+    /// The source repository goes private at release, so a workspace (and the template repository made
+    /// from one) carries every doc it points to instead of linking back to it.
+    #[test]
+    fn no_file_in_the_workspace_points_to_the_source_repository() {
+        const SOURCE: &str = "SirSaltySalmon/imperial-battlecode-fighting";
+        let root = temp_dir("source-links");
+        init(&root).unwrap();
+        let offending: Vec<String> = listing(&root)
+            .into_iter()
+            .filter(|p| std::fs::read_to_string(root.join(p)).is_ok_and(|t| t.contains(SOURCE)))
+            .collect();
+        assert!(
+            offending.is_empty(),
+            "these name {SOURCE}, which participants cannot read: ship the doc in the kit (\
+             game/cli/participant_kit_files.rs) and link to it relatively: {offending:#?}"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_glossary_stops_where_its_developer_part_begins() {
+        let root = temp_dir("glossary");
+        init(&root).unwrap();
+        let glossary = read(&root.join("sdk/docs/GLOSSARY.md"));
+        assert!(
+            glossary.contains("## Versions"),
+            "the participants' part is kept"
+        );
+        assert!(!glossary.contains("## The code") && !glossary.contains("developers only"));
+        let llm = read(&root.join("sdk/docs/generated/llm.md"));
+        assert!(!llm.contains("## The code") && !llm.contains("developers only"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn workspace_templates_are_written_by_their_rules() {
         let root = temp_dir("templates");

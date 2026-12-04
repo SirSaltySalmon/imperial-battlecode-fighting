@@ -2,7 +2,7 @@
 
 # Ruleset reference
 
-Ruleset hash `60e8d8d9d1406ebb`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they do.
+Ruleset hash `60e8d8d9d1406ebb`. Every number as the engine loads it. Bots read the same numbers at run time with the `rules` host call (the `Rules` record): never hard-code them. [RULES.md](../RULES.md) explains what they do.
 
 ## Actions
 
