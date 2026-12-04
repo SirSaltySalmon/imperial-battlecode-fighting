@@ -21,7 +21,7 @@ replay stores events "per tick"), the runner summary (`ticks`), `ibc run --max-t
 `max_ticks`, and the line `ibc run` prints (`draw 0-0 in 20 ticks`). Use "turn" everywhere else, and write
 "tick" only when quoting one of those names.
 
-**Frame.** The state of a match before a turn is played, as JSON (`report.rs`, [REPLAY.md](REPLAY.md)). A
+**Frame.** The state of a match before a turn is played, as JSON (`ibc replay dump` prints them). A
 match of N turns has N + 1 frames: frame 0 is the start, frame N the end. Frame `t` also carries the turn
 that led to it (`last`).
 
@@ -253,17 +253,16 @@ bracket only moves on revealed results, so a reveal is what fills the next seat;
 pairing finishes the tournament. A revealed result stands.
 
 **Worker.** A machine process (`ibc-worker`) that leases match jobs from the coordinator and plays them with
-`ibc` ([JOBS.md](JOBS.md)). **Trusted** workers give final results and spot-check untrusted ones.
+`ibc`. **Trusted** workers give final results and spot-check untrusted ones.
 
 **Coordinator.** The one always-on service (`ibc-coordinator`): API, job queue, ranked scheduler, ladder,
 tournaments, and the web front end and viewer it serves.
 
 **Replay.** A `.ibcr` file: everything needed to re-simulate a match without the bots, with the state hash
-after every turn, plus each team's private records ([REPLAY.md](REPLAY.md)). **Verifying** a replay
+after every turn, plus each team's private records. **Verifying** a replay
 re-simulates it and compares every hash (`ibc replay verify`).
 
-**Summary.** `summary.json`: the result of a match and its statistics, written next to the replay
-([REPLAY.md](REPLAY.md) "Match summary").
+**Summary.** `summary.json`: the result of a match and its statistics, written next to the replay.
 
 ## The code
 
@@ -299,7 +298,7 @@ replay carries its text as one rules source named `duel`.
 with any balance change, not with comments or formatting.
 
 **Patch.** The identity a match is played under: engine version, ruleset hash, Wasmtime version and ABI
-version (`ibc version --json`, [release.md](release.md)). Two binaries with the same patch play every match
+version (`ibc version --json`). Two binaries with the same patch play every match
 identically. Do not use "patch" for a code change in general.
 
 **ABI version.** `ibc_abi::ABI_VERSION`: what bots can see and do ([ABI.md](ABI.md)). From the

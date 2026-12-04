@@ -11,6 +11,7 @@ tools work, not what to play.
 
 | Read | For |
 |---|---|
+| [sdk/docs/GLOSSARY.md](../../../docs/GLOSSARY.md) | What every word of the docs means, exactly |
 | [sdk/docs/RULES.md](../../../docs/RULES.md) | The game. Every number is in [sdk/docs/duel.toml](../../../rules/duel.toml); `ibc rules` prints them |
 | [sdk/rust/README.md](../../../sdk/rust/README.md), [sdk/cpp/README.md](../../../sdk/cpp/README.md), [sdk/python/README.md](../../../sdk/python/README.md) | The API a bot uses, per language |
 | `bots/rust-starter`, `bots/cpp-starter`, `bots/py-starter` | One working bot in three languages; each uses every call of its SDK |

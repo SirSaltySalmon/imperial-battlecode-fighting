@@ -148,8 +148,8 @@ fn record(abi: &Module, s: &Struct) -> String {
 pub fn render(abi: &Module) -> String {
     let mut out = md::banner("`game/abi/src/lib.rs` and the engine's host call table");
     out += "# Bot ABI reference\n\n";
-    out += "Every constant and every `repr(C)` record of the ABI, read from its source. `docs/ABI.md` explains \
-            how a bot uses them; words are defined in `docs/GLOSSARY.md`.\n\n";
+    out += "Every constant and every `repr(C)` record of the ABI, read from its source. [ABI.md](../ABI.md) explains \
+            how a bot uses them; words are defined in [GLOSSARY.md](../GLOSSARY.md).\n\n";
     out += "## Overview\n\n";
     out += &abi.doc;
     out += "\n\n";

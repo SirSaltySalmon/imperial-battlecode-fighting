@@ -281,7 +281,12 @@ mod tests {
         let (pages, missing) = generate(&src).unwrap();
         assert_eq!(missing, ["docs/PARTICIPANTS.md"]);
         let llm = page(&pages, "llm.md");
-        assert!(llm.contains("<!-- part: docs/GLOSSARY.md -->\n\n# Glossary"));
+        assert!(llm.contains("\n1. Glossary\n"));
+        assert!(llm.contains("---\n\n# Glossary\n\nWords."));
+        assert!(
+            !llm.contains("<!-- part"),
+            "parts are named by title, not by path"
+        );
         assert!(llm.contains("do not exist yet: `docs/PARTICIPANTS.md`"));
         assert!(llm.contains("# Rust SDK quick reference") && llm.contains("`Action::Attack`"));
     }

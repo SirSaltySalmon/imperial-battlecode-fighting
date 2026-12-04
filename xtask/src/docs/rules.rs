@@ -199,7 +199,7 @@ pub fn render(i: &Inputs) -> Result<String> {
     out += "# Ruleset reference\n\n";
     out += &format!(
         "Ruleset hash `{}`. Every number as the engine loads it. Bots read the same numbers at run time with \
-         the `rules` host call (the `Rules` record): never hard-code them. `docs/RULES.md` explains what they \
+         the `rules` host call (the `Rules` record): never hard-code them. [RULES.md](../RULES.md) explains what they \
          do.\n\n",
         ibc_replay::hash_hex(r.hash())
     );
